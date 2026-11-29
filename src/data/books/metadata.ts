@@ -16,7 +16,7 @@ export interface BookMeta {
 }
 
 /** Reduz a imagem da capa para ~240 px de largura: cabe no documento e vai junto na sincronização. */
-async function thumbnail(bytes: Uint8Array, name: string): Promise<string | undefined> {
+export async function thumbnail(bytes: Uint8Array, name: string): Promise<string | undefined> {
   const tmp = new File(Paths.cache, `cover-${Date.now()}.${name.split('.').pop() ?? 'jpg'}`);
   try {
     tmp.create({ overwrite: true });

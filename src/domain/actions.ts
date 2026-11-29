@@ -2,6 +2,7 @@ import { docStore } from '@/data/docStore';
 import { getDeviceId } from '@/data/server/session';
 import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
+import { mergeBookMeta, type MetaPatch } from './meta';
 import type { Book, Bookmark, Collection, Note, ReadingSession } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
@@ -181,4 +182,11 @@ export async function addBookmark(bookId: string, page: number): Promise<Bookmar
 
 export function removeBookmark(id: string) {
   return docStore.remove(COLL.bookmarks, id);
+}
+
+/** Completa páginas, gênero e capa que faltam (veja `mergeBookMeta`). Devolve o que foi preenchido. */
+export async function fillBookMeta(book: Book, patch: MetaPatch): Promise<string[]> {
+  const { book: next, filled } = mergeBookMeta(book, patch);
+  if (filled.length) await docStore.put(COLL.books, next);
+  return filled;
 }

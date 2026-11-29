@@ -71,6 +71,7 @@ Os testes do servidor são independentes: `cd server && npm test`.
 | Notas | `notes` | grifos e anotações, filtro, segure para apagar; **exportar em Markdown** pela tela do livro |
 | Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas (dia, semana, ano) |
 | Backup | `backup` | exportar e restaurar tudo num arquivo `.json` (sem servidor) e importar a planilha CSV do Goodreads |
+| Dados online | `online-metadata` | opcional e **desligado por padrão**: com a opção ligada nos Ajustes, um botão na tela do livro completa páginas, gênero e capa pela Open Library (só preenche o que está vazio; só envia título e autor ao tocar) |
 | Lembrete | `reminder` | aviso diário no horário que você escolher; some quando a meta do dia já foi batida |
 | Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
 | Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |

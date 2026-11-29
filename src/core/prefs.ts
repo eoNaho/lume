@@ -18,6 +18,8 @@ export interface Prefs extends Doc {
   /** Meta de minutos por semana (últimos 7 dias). */
   weeklyGoalMin: number;
   yearGoalBooks: number;
+  /** Libera o botão que busca dados do livro na Open Library. Desligado: nada sai do aparelho. */
+  onlineMetadata: boolean;
   /** Desgaste visual das capas e lombadas. */
   coverEffect: CoverEffect;
   /** Id do tema escolhido ('builtin:…' ou 'th_…'). Vazio = usar `mode` e `accent`. */
@@ -36,6 +38,7 @@ export const defaultPrefs: Prefs = {
   dailyGoalMin: 30,
   weeklyGoalMin: 150,
   yearGoalBooks: 30,
+  onlineMetadata: false,
   coverEffect: 'vhs',
   themeId: '',
 };
