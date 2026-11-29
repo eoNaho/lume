@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
 import { renderChapter } from '@/data/books/epubRender';
 import { openZipFile } from '@/data/books/source';
+import { resolveLink } from '@/data/books/links';
 import { findSnippets, htmlToText } from '@/data/books/search';
 import { readToc } from '@/data/books/toc';
 import type { ZipFile } from '@/data/books/zip';
@@ -27,6 +28,10 @@ interface Loaded {
   pages: number; // páginas estimadas
 }
 
+/** Rola até o elemento com esse `id` (ou `name`), se existir no capítulo. */
+const scrollToAnchor = (id: string) =>
+  `(function(){var i=${JSON.stringify(id)};var e=document.getElementById(i)||document.getElementsByName(i)[0];if(e)e.scrollIntoView();})();true;`;
+
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
 export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, highlights, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
@@ -42,6 +47,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   const marked = useRef(new Set<string>());
   const tocRef = useRef<Awaited<ReturnType<typeof readToc>>>([]);
   const pendingMark = useRef<string | null>(null);
+  const pendingAnchor = useRef<string | null>(null);
 
   // 1) abre o arquivo e lê o pacote
   useEffect(() => {
@@ -146,7 +152,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
       if (!loaded) return;
-      let m: { t: string; r?: number; d?: number; q?: string };
+      let m: { t: string; r?: number; d?: number; q?: string; h?: string };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -156,6 +162,10 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       if (m.t === 'scroll' || m.t === 'ready') {
         live.current.ratio = m.r ?? 0;
         report(index, live.current.ratio);
+        if (m.t === 'ready' && pendingAnchor.current) {
+          web.current?.injectJavaScript(scrollToAnchor(pendingAnchor.current));
+          pendingAnchor.current = null;
+        }
         if (m.t === 'ready' && pendingMark.current) {
           web.current?.injectJavaScript(`window.__mark&&window.__mark(${JSON.stringify(pendingMark.current)});true;`);
           pendingMark.current = null;
@@ -167,12 +177,21 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
         live.current.ratio = m.d && m.d < 0 ? 1 : 0;
         setHtml(null);
         setChapter({ index: next, ratio: live.current.ratio });
+      } else if (m.t === 'link' && m.h) {
+        const target = resolveLink(m.h, loaded.pkg.spine[index].path, loaded.pkg.spine.map((s) => s.path));
+        if (!target) return;
+        if (target.kind === 'external') void Linking.openURL(target.url).catch(() => {});
+        else if (target.kind === 'anchor') web.current?.injectJavaScript(scrollToAnchor(target.anchor));
+        else {
+          pendingAnchor.current = target.anchor ?? null;
+          goTo(target.index);
+        }
       } else if (m.t === 'highlight' && m.q) {
         marked.current.add(m.q);
         onHighlight?.(m.q, Math.round((loaded.cum[index] / loaded.total) * loaded.pages));
       }
     },
-    [loaded, onHighlight, report],
+    [loaded, onHighlight, report, goTo],
   );
 
   const source = useMemo(() => (html ? { html, baseUrl: 'about:blank' } : null), [html]);

@@ -187,11 +187,10 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 
 - **CBR** (RAR de verdade) não abre; o app avisa para converter para CBZ.
 - **PDF grande** (acima de 40 MB) não abre; EPUB e CBZ não têm esse limite.
-- **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto; os links dentro dos capítulos ainda não funcionam (o sumário sim).
+- **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto. Links do livro funcionam (outro capítulo, nota de rodapé, endereço externo no navegador), mas não há botão de "voltar" ao ponto de onde você veio.
 - **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. Em PDF, a busca e o sumário vêm do próprio pdf.js: o sumário só existe se o arquivo tiver marcadores, e a busca só acha texto de verdade (PDF escaneado, só imagem, não tem).
 - **Livros do CSV** entram sem arquivo (só título, autor, páginas, nota e status): abrir um deles mostra "arquivo ausente".
 - **Citações** compartilham como texto, não como imagem.
-- Ícone do app e splash são os do template do Expo.
 
 ## Como foi verificado
 

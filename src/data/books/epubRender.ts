@@ -124,7 +124,7 @@ export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
   `;
 }
 
-/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado). */
+/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), link (href tocado). */
 const BRIDGE = `
 (function(){
   var cfg=window.__cfg||{r:0,hl:[]};
@@ -150,6 +150,14 @@ const BRIDGE = `
     if(e.target.closest&&e.target.closest('a')) return;
     turn(p.clientX/window.innerWidth<0.35?-1:1);
   },{passive:true});
+
+  // links do livro: a página não navega sozinha; o app decide (outro capítulo, nota de rodapé ou navegador)
+  document.addEventListener('click',function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a'):null;
+    if(!a) return;
+    var h=a.getAttribute('href'); if(!h) return;
+    e.preventDefault(); post({t:'link',h:h});
+  },true);
 
   var sel;
   document.addEventListener('selectionchange',function(){
