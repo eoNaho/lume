@@ -2,7 +2,6 @@ import { memo } from 'react';
 import { Image, View } from 'react-native';
 import type { CoverSpec } from '@/domain/types';
 import { usePrefs } from '@/core/prefs';
-import { fonts } from '@/theme/tokens';
 import type { CoverEffect } from '@/theme/fx';
 import { CoverFx } from './CoverFx';
 import { Text } from './Text';
@@ -72,14 +71,14 @@ export const Cover = memo(function Cover({ cover, title, author, width, thumb, e
     >
       <Text
         numberOfLines={1}
-        style={{ color: cover.fg, fontFamily: fonts.sans800, fontSize: Math.max(6, Math.round(width * 0.075)), letterSpacing: 1, textTransform: 'uppercase', lineHeight: Math.max(8, Math.round(width * 0.1)) }}
+        style={{ color: cover.fg, fontWeight: '800', fontSize: Math.max(6, Math.round(width * 0.075)), letterSpacing: 1, textTransform: 'uppercase', lineHeight: Math.max(8, Math.round(width * 0.1)) }}
       >
         {author}
       </Text>
       <View style={[{ backgroundColor: cover.fg }, shape]} />
       <Text
         numberOfLines={3}
-        style={{ color: cover.fg, fontFamily: fonts.display, fontSize: Math.round(width * 0.22), lineHeight: Math.round(width * 0.21) }}
+        style={{ color: cover.fg, fontWeight: '800', letterSpacing: -0.3, fontSize: Math.round(width * 0.17), lineHeight: Math.round(width * 0.2) }}
       >
         {title}
       </Text>

@@ -55,14 +55,15 @@ export function ${C}Section() {
 export function registerInIndex(src: string, name: string): string {
   const id = camel(name);
   if (new RegExp(`^import ${id} from '\\./${name}';`, 'm').test(src)) return src;
-  const lines = src.split('\n');
+  const eol = src.includes('\r\n') ? '\r\n' : '\n';
+  const lines = src.split(/\r?\n/);
   const lastImport = lines.map((l, i) => (l.startsWith('import ') ? i : -1)).filter((i) => i >= 0).pop();
   if (lastImport === undefined) throw new Error('Não achei os imports em src/modules/index.ts.');
   lines.splice(lastImport + 1, 0, `import ${id} from './${name}';`);
   const close = lines.lastIndexOf('];');
   if (close < 0) throw new Error('Não achei o fim da lista `modules` em src/modules/index.ts.');
   lines.splice(close, 0, `  ${id},`);
-  return lines.join('\n');
+  return lines.join(eol);
 }
 
 /** Para o teste de integridade: nomes de pasta em src/modules referenciados no registro. */

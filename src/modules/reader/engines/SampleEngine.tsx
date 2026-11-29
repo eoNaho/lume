@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { Platform, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { ReaderEngineProps } from '@/core/module';
-import { fonts } from '@/theme/tokens';
+import { MONO, SERIF } from '@/ui/fontFamilies';
 import { Text } from '@/ui/Text';
 import { pageTurn } from '@/ui/motion';
 
@@ -27,8 +27,6 @@ const PAGES: string[][] = [
   ],
 ];
 
-const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
-
 export function SampleEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, highlights }: ReaderEngineProps) {
   const [page, setPage] = useState(Math.min(initialPage, PAGES.length - 1));
   const width = useRef(1);
@@ -40,7 +38,7 @@ export function SampleEngine({ book, fontFamily, fontSize, theme, initialPage, o
     onPage(next, PAGES.length);
   };
 
-  const family = fontFamily === 'serif' ? fonts.read : fontFamily === 'sans' ? fonts.sans500 : MONO;
+  const family = fontFamily === 'serif' ? SERIF : fontFamily === 'sans' ? undefined : MONO;
 
   // Toque curto vira página (35% esquerdo volta, o resto avança); pressão longa no texto vira grifo.
   const onStart = (e: GestureResponderEvent) => {
@@ -63,7 +61,7 @@ export function SampleEngine({ book, fontFamily, fontSize, theme, initialPage, o
     >
       <Animated.View key={page} entering={pageTurn} style={{ paddingHorizontal: 28, paddingTop: 26 }}>
         {page === 0 ? (
-          <Text style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: theme.fg, marginBottom: 6 }}>
+          <Text style={{ fontWeight: '800', fontSize: 28, lineHeight: 34, color: theme.fg, marginBottom: 6 }}>
             {book.id === 'b1' ? 'O que a água devolve' : book.title}
           </Text>
         ) : null}

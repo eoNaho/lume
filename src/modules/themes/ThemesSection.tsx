@@ -9,7 +9,6 @@ import { docStore } from '@/data/docStore';
 import { THEMES_COLLECTION, useCustomThemes } from '@/theme/custom';
 import { COVER_EFFECTS, type CoverEffect } from '@/theme/fx';
 import { BUILTIN_THEMES, checkTheme, derivePalette, exportTheme, isHex, parseTheme, type ThemePack } from '@/theme/packs';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
@@ -51,7 +50,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
           autoCapitalize="characters"
           autoCorrect={false}
           accessibilityLabel={label}
-          style={{ flex: 1, height: 42, borderRadius: 21, paddingHorizontal: 12, backgroundColor: c.surface2, color: ok ? c.text : '#E0645A', fontFamily: fonts.sans600, fontSize: 13 }}
+          style={{ flex: 1, height: 42, borderRadius: 21, paddingHorizontal: 12, backgroundColor: c.surface2, color: ok ? c.text : '#E0645A', fontWeight: '600', fontSize: 13 }}
         />
       </View>
     </View>
@@ -87,7 +86,7 @@ function Editor({ draft, onClose }: { draft: ThemePack | null; onClose: () => vo
           placeholder="Nome do tema"
           placeholderTextColor={c.faint}
           accessibilityLabel="Nome do tema"
-          style={{ height: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: c.surface2, color: c.text, fontFamily: fonts.sans600, fontSize: 15 }}
+          style={{ height: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: c.surface2, color: c.text, fontWeight: '600', fontSize: 15 }}
         />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['dark', 'light'] as const).map((b) => (

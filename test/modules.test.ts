@@ -36,7 +36,8 @@ test('nomes do gerador', () => {
 
 test('registrar é idempotente e mantém a lista válida', () => {
   const once = registerInIndex(indexSrc, 'metas-semanais');
-  assert.match(once, /^import metasSemanais from '\.\/metas-semanais';$/m);
-  assert.match(once, /^  metasSemanais,\n\];/m);
+  const lf = once.replace(/\r\n/g, '\n');
+  assert.match(lf, /^import metasSemanais from '\.\/metas-semanais';$/m);
+  assert.match(lf, /^  metasSemanais,\n\];/m);
   assert.equal(registerInIndex(once, 'metas-semanais'), once);
 });

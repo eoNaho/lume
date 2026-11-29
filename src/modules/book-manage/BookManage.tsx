@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, ScrollView, TextInput, View } from 'react-native';
 import { useNav } from '@/core/routes';
-import { deleteBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
+import { deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
+import { parseTags } from '@/domain/tags';
 import { statusOf, type Book } from '@/domain/types';
 import { removeLocalFile } from '@/data/server/files';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { haptic } from '@/ui/haptics';
+import { toast } from '@/ui/Toast';
 
 /** Encaixado em `detail.actions`: nota, marcar como lido, editar e apagar. */
 export function BookManage({ book }: { book: Book }) {
@@ -21,20 +22,34 @@ export function BookManage({ book }: { book: Book }) {
   const rounded = Math.round(book.rating);
 
   const confirmDelete = () =>
-    Alert.alert(`Apagar "${book.title}"?`, 'Some da estante, das coleções e das notas. O arquivo deste aparelho também é removido.', [
+    Alert.alert(`Apagar "${book.title}"?`, 'Some da estante, das coleções e das notas. Dá para desfazer logo depois.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',
         style: 'destructive',
         onPress: () => {
           haptic.success();
-          try {
-            removeLocalFile(book);
-          } catch {
-            /* arquivo já não existe */
-          }
           nav.goBack();
-          void deleteBook(book);
+          void deleteBook(book).then((deleted) => {
+            // o arquivo só some depois do aviso: desfazer precisa dele
+            let undone = false;
+            setTimeout(() => {
+              if (undone) return;
+              try {
+                removeLocalFile(book);
+              } catch {
+                /* arquivo já não existe */
+              }
+            }, 5500);
+            toast.show(`"${book.title}" apagado`, {
+              label: 'Desfazer',
+              onPress: () => {
+                undone = true;
+                haptic.success();
+                void restoreBook(deleted);
+              },
+            });
+          });
         },
       },
     ]);
@@ -86,6 +101,9 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
   const [author, setAuthor] = useState(book.author);
   const [genre, setGenre] = useState(book.genre);
   const [pages, setPages] = useState(String(book.pages));
+  const [series, setSeries] = useState(book.series ?? '');
+  const [seriesIndex, setSeriesIndex] = useState(book.seriesIndex ? String(book.seriesIndex) : '');
+  const [tags, setTags] = useState((book.tags ?? []).join(', '));
 
   const field = (label: string, value: string, set: (v: string) => void, numeric = false) => (
     <TextInput
@@ -95,22 +113,35 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
       placeholderTextColor={faint}
       accessibilityLabel={label}
       keyboardType={numeric ? 'number-pad' : 'default'}
-      style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: bg, color: text, fontFamily: fonts.sans500, fontSize: 15 }}
+      style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: bg, color: text, fontWeight: '500', fontSize: 15 }}
     />
   );
 
   return (
     <Sheet open={open} onClose={onClose} title="Editar livro">
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 330 }} contentContainerStyle={{ gap: 12 }}>
       {field('Título', title, setTitle)}
       {field('Autor', author, setAuthor)}
       {field('Gênero', genre, setGenre)}
       {field('Páginas', pages, setPages, true)}
+      {field('Série (opcional)', series, setSeries)}
+      {field('Número na série', seriesIndex, setSeriesIndex, true)}
+      {field('Tags separadas por vírgula', tags, setTags)}
+      </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
           label="Salvar"
           variant="accent"
           onPress={() => {
-            void updateBookInfo(book, { title, author, genre, pages: Number(pages.replace(/\D/g, '')) });
+            void updateBookInfo(book, {
+              title,
+              author,
+              genre,
+              pages: Number(pages.replace(/\D/g, '')),
+              series,
+              seriesIndex: Number(seriesIndex.replace(/\D/g, '')),
+              tags: parseTags(tags),
+            });
             onClose();
           }}
         />

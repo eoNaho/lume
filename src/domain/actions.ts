@@ -2,7 +2,8 @@ import { docStore } from '@/data/docStore';
 import { getDeviceId } from '@/data/server/session';
 import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
-import type { Book, Collection, Note, ReadingSession } from './types';
+import { mergeBookMeta, type MetaPatch } from './meta';
+import type { Book, Bookmark, Collection, Note, ReadingSession } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
 export const COLL = {
@@ -10,6 +11,7 @@ export const COLL = {
   notes: 'notes',
   sessions: 'sessions',
   collections: 'collections',
+  bookmarks: 'bookmarks',
 } as const;
 
 /**
@@ -117,7 +119,7 @@ export function setRating(book: Book, rating: number) {
   return docStore.put(COLL.books, { ...book, rating: Math.max(0, Math.min(5, rating)) });
 }
 
-export type BookInfo = Pick<Book, 'title' | 'author' | 'genre' | 'pages' | 'description'>;
+export type BookInfo = Pick<Book, 'title' | 'author' | 'genre' | 'pages' | 'description' | 'series' | 'seriesIndex' | 'tags'>;
 
 /** Edita os dados do livro. Texto vazio de título/autor/gênero é ignorado; páginas nunca ficam abaixo do que já foi lido. */
 export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
@@ -128,17 +130,70 @@ export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
     author: info.author?.trim() || book.author,
     genre: info.genre?.trim() || book.genre,
     description: info.description ?? book.description,
+    // série e tags podem ser esvaziadas de propósito (string vazia / lista vazia)
+    series: info.series !== undefined ? info.series.trim() || undefined : book.series,
+    seriesIndex: info.series !== undefined && !info.series.trim() ? undefined : info.seriesIndex !== undefined ? info.seriesIndex || undefined : book.seriesIndex,
+    tags: info.tags !== undefined ? (info.tags.length ? info.tags : undefined) : book.tags,
     pages,
     read: Math.min(book.read, pages),
   };
   return docStore.put(COLL.books, next);
 }
 
+/** O que `deleteBook` apagou, para `restoreBook` devolver. */
+export interface DeletedBook {
+  book: Book;
+  notes: Note[];
+  bookmarks: Bookmark[];
+  collectionIds: string[];
+}
+
 /** Apaga o livro, as notas dele e tira o livro das coleções. As horas lidas (sessões) ficam nas estatísticas. */
-export async function deleteBook(book: Book) {
-  for (const n of docStore.snapshot<Note>(COLL.notes)) if (n.bookId === book.id) await docStore.remove(COLL.notes, n.id);
-  for (const col of docStore.snapshot<Collection>(COLL.collections)) {
-    if (col.bookIds.includes(book.id)) await setBookInCollection(col, book.id, false);
-  }
+export async function deleteBook(book: Book): Promise<DeletedBook> {
+  const notes = docStore.snapshot<Note>(COLL.notes).filter((n) => n.bookId === book.id);
+  const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
+  const bookmarks = docStore.snapshot<Bookmark>(COLL.bookmarks).filter((m) => m.bookId === book.id);
+  for (const n of notes) await docStore.remove(COLL.notes, n.id);
+  for (const m of bookmarks) await docStore.remove(COLL.bookmarks, m.id);
+  for (const col of cols) await setBookInCollection(col, book.id, false);
   await docStore.remove(COLL.books, book.id);
+  return { book, notes, bookmarks, collectionIds: cols.map((col) => col.id) };
+}
+
+/** Desfaz `deleteBook`: o livro, as notas, os marcadores e as coleções voltam como estavam. */
+export async function restoreBook(d: DeletedBook) {
+  await docStore.put(COLL.books, d.book);
+  for (const n of d.notes) await docStore.put(COLL.notes, n);
+  for (const m of d.bookmarks) await docStore.put(COLL.bookmarks, m);
+  for (const id of d.collectionIds) {
+    const col = docStore.get<Collection>(COLL.collections, id);
+    if (col) await setBookInCollection(col, d.book.id, true);
+  }
+}
+
+// ---------- marcadores ----------
+
+/** Marca uma página. Marcar de novo a mesma página não duplica. */
+export async function addBookmark(bookId: string, page: number): Promise<Bookmark> {
+  const p = Math.max(0, Math.round(page));
+  const same = docStore.snapshot<Bookmark>(COLL.bookmarks).find((b) => b.bookId === bookId && b.page === p);
+  if (same) return same;
+  const mark: Bookmark = { id: uid('bm'), bookId, page: p, createdAt: Date.now() };
+  await docStore.put(COLL.bookmarks, mark);
+  return mark;
+}
+
+export function removeBookmark(id: string) {
+  return docStore.remove(COLL.bookmarks, id);
+}
+
+/** Completa páginas, gênero e capa que faltam (veja `mergeBookMeta`). Devolve o que foi preenchido. */
+export async function fillBookMeta(book: Book, patch: MetaPatch): Promise<string[]> {
+  // a busca na internet demora: mescla no livro como ele está AGORA (nota, favorito, edições feitas enquanto esperava)
+  // e não recria um livro que foi apagado nesse meio tempo
+  const current = docStore.get<Book>(COLL.books, book.id);
+  if (!current) return [];
+  const { book: next, filled } = mergeBookMeta(current, patch);
+  if (filled.length) await docStore.put(COLL.books, next);
+  return filled;
 }

@@ -3,11 +3,7 @@ import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
-import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
-import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
-import { Newsreader_400Regular, Newsreader_400Regular_Italic } from '@expo-google-fonts/newsreader';
 import { boot } from '@/core/boot';
 import { AppShell } from '@/core/AppShell';
 import { useTheme } from '@/theme/useTheme';
@@ -29,17 +25,6 @@ function Root() {
 }
 
 export default function App() {
-  const [fontsReady] = useFonts({
-    InstrumentSerif_400Regular,
-    InstrumentSerif_400Regular_Italic,
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
-    Manrope_800ExtraBold,
-    Newsreader_400Regular,
-    Newsreader_400Regular_Italic,
-  });
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,8 +35,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if ((fontsReady && ready) || error) void SplashScreen.hideAsync();
-  }, [fontsReady, ready, error]);
+    if (ready || error) void SplashScreen.hideAsync();
+  }, [ready, error]);
 
   if (error) {
     return (
@@ -61,7 +46,7 @@ export default function App() {
       </View>
     );
   }
-  if (!fontsReady || !ready) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
 
   return (
     <SafeAreaProvider>

@@ -5,7 +5,6 @@ import { useNav } from '@/core/routes';
 import { accents, type ThemeMode } from '@/theme/tokens';
 import { COVER_EFFECTS } from '@/theme/fx';
 import { Cover } from '@/ui/Cover';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -66,7 +65,7 @@ export function SettingsScreen() {
           maxLength={24}
           accessibilityLabel="Seu nome"
           placeholderTextColor={c.faint}
-          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontFamily: fonts.sans600, fontSize: 15 }}
+          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '600', fontSize: 15 }}
         />
       </Reveal>
 
@@ -79,7 +78,8 @@ export function SettingsScreen() {
               <PressableScale
                 key={m.id}
                 accessibilityState={{ selected: on }}
-                onPress={() => set({ mode: m.id })}
+                // escolher um modo desfaz o tema escolhido: com tema ativo, o modo (AMOLED, Escuro...) seria ignorado
+                onPress={() => set({ mode: m.id, themeId: '' })}
                 style={{ width: '48.5%', borderRadius: 20, padding: 14, backgroundColor: on ? accent : c.surface2 }}
               >
                 <Text variant="body" weight={800} color={on ? c.onAccent : c.text}>{m.label}</Text>
@@ -135,6 +135,7 @@ export function SettingsScreen() {
       <Reveal i={5} style={{ gap: 10, marginTop: 8 }}>
         <Text variant="label" color="faint">Metas</Text>
         <Stepper label="Meta diária" value={prefs.dailyGoalMin} unit="min por dia" min={5} max={240} step={5} onChange={(v) => set({ dailyGoalMin: v })} />
+        <Stepper label="Meta semanal" value={prefs.weeklyGoalMin} unit="min por semana" min={30} max={1680} step={30} onChange={(v) => set({ weeklyGoalMin: v })} />
         <Stepper label="Meta anual" value={prefs.yearGoalBooks} unit="livros no ano" min={1} max={200} step={1} onChange={(v) => set({ yearGoalBooks: v })} />
       </Reveal>
 

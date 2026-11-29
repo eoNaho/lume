@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { useTheme } from '@/theme/useTheme';
+import { ToastHost } from '@/ui/Toast';
 import { FloatingTabBar } from './FloatingTabBar';
 import { registry } from './registry';
 
@@ -48,6 +49,7 @@ export function AppShell() {
           <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ animation: s.animation ?? 'slide_from_right' }} />
         ))}
       </Stack.Navigator>
+      <ToastHost />
     </NavigationContainer>
   );
 }

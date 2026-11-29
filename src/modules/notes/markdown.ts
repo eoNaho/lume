@@ -30,3 +30,12 @@ export function notesToMarkdown(book: Pick<Book, 'title' | 'author'>, notes: Not
 
 export const safeFileName = (title: string) =>
   (title.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'notas').toLowerCase();
+
+/** Citação pronta para compartilhar como texto: “trecho” — Autor, Título (pág. N). */
+export function quoteToShareText(note: Pick<Note, 'quote' | 'text' | 'page'>, book?: Pick<Book, 'title' | 'author'>): string {
+  const lines = [`“${note.quote.trim().replace(/\s+/g, ' ')}”`];
+  if (note.text?.trim()) lines.push('', note.text.trim());
+  const who = [book?.author, book?.title].filter(Boolean).join(', ');
+  if (who) lines.push('', `— ${who}${note.page > 0 ? ` (pág. ${note.page})` : ''}`);
+  return lines.join('\n');
+}

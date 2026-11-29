@@ -5,7 +5,6 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import type { Book, Collection } from '@/domain/types';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Cover } from '@/ui/Cover';
 import { Icon } from '@/ui/Icon';
@@ -29,7 +28,7 @@ export function ExploreScreen() {
     const q = plain(query.trim());
     return books
       .filter((b) => genre === 'Todos' || b.genre === genre)
-      .filter((b) => !q || plain(`${b.title} ${b.author} ${b.genre}`).includes(q))
+      .filter((b) => !q || plain(`${b.title} ${b.author} ${b.genre} ${b.series ?? ''} ${(b.tags ?? []).join(' ')}`).includes(q))
       .sort((a, b) => b.rating - a.rating);
   }, [books, query, genre]);
 
@@ -47,11 +46,11 @@ export function ExploreScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Título, autor ou gênero"
+            placeholder="Título, autor, gênero, série ou tag"
             placeholderTextColor={c.faint}
             accessibilityLabel="Buscar livros"
             returnKeyType="search"
-            style={{ flex: 1, color: c.text, fontFamily: fonts.sans500, fontSize: 14 }}
+            style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
           />
         </View>
       </Reveal>

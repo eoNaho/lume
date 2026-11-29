@@ -27,7 +27,7 @@ export const palettes: Record<ResolvedMode, Palette> = {
     border: '#1F1F22',
     text: '#EDE7DE',
     dim: '#9A968F',
-    faint: '#85817A',
+    faint: '#8C8881',
     onAccent: '#F5EFE6',
     overlay: 'rgba(0,0,0,0.6)',
   },
@@ -39,7 +39,7 @@ export const palettes: Record<ResolvedMode, Palette> = {
     border: '#2A2A2E',
     text: '#EDE7DE',
     dim: '#9A968F',
-    faint: '#85817A',
+    faint: '#8C8881',
     onAccent: '#F5EFE6',
     overlay: 'rgba(0,0,0,0.55)',
   },
@@ -51,7 +51,7 @@ export const palettes: Record<ResolvedMode, Palette> = {
     border: '#D6CFBC',
     text: '#1A1816',
     dim: '#5C5850',
-    faint: '#6B675F',
+    faint: '#625E56',
     onAccent: '#F5EFE6',
     overlay: 'rgba(26,24,22,0.35)',
   },
@@ -77,14 +77,3 @@ export const readerThemes: ReaderTheme[] = [
   { id: 'night', name: 'Noite', bg: '#000000', fg: '#E8E2D8', sub: '#9A968F', chip: '#1C1C1F', highlight: '#4A1A1A' },
 ];
 
-export const fonts = {
-  sans400: 'Manrope_400Regular',
-  sans500: 'Manrope_500Medium',
-  sans600: 'Manrope_600SemiBold',
-  sans700: 'Manrope_700Bold',
-  sans800: 'Manrope_800ExtraBold',
-  display: 'InstrumentSerif_400Regular',
-  displayItalic: 'InstrumentSerif_400Regular_Italic',
-  read: 'Newsreader_400Regular',
-  readItalic: 'Newsreader_400Regular_Italic',
-} as const;

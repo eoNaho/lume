@@ -19,6 +19,8 @@ interface ScreenProps {
   refreshControl?: ReactElement<RefreshControlProps>;
 }
 
+const isPureBlack = (hex: string) => hex.toLowerCase() === '#000000';
+
 /** Base de toda tela: fundo do tema (preto de verdade no AMOLED), área segura e rolagem. */
 export function Screen({ children, glow, scroll = true, tabBar = false, padded = true, contentStyle, refreshControl }: ScreenProps) {
   const { c, accent } = useTheme();
@@ -33,7 +35,8 @@ export function Screen({ children, glow, scroll = true, tabBar = false, padded =
   ];
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {glow ? (
+      {/* no AMOLED o fundo é preto de verdade (pixels apagados): o brilho colorido acenderia justamente os pixels que deveriam ficar desligados */}
+      {glow && !isPureBlack(c.bg) ? (
         <View
           pointerEvents="none"
           style={{

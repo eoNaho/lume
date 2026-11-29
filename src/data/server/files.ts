@@ -6,6 +6,7 @@ import { isLoggedIn } from './session';
 import { docStore } from '../docStore';
 import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
+import { findDuplicate } from '../books/duplicates';
 import { readMetadata } from '../books/metadata';
 import type { Book, BookFormat } from '@/domain/types';
 
@@ -85,16 +86,17 @@ const COVERS: [string, string][] = [
 ];
 const SHAPES = ['arch', 'dot', 'band'] as const;
 
-/** Escolhe um arquivo, guarda uma cópia no aparelho e cria o livro na estante. */
-export async function importBook(): Promise<Book | null> {
-  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
-  if (res.canceled || !res.assets?.[0]) return null;
-  const asset = res.assets[0];
+export interface ImportResult {
+  added: Book[];
+  /** Nomes dos arquivos que reconectaram um livro já na estante cujo arquivo não estava neste aparelho. */
+  restored: string[];
+  /** Nomes dos arquivos que já estavam na estante. */
+  duplicates: string[];
+  failed: { name: string; error: string }[];
+}
 
-  const ext = extOf(asset.name);
-  const format = EXT_FORMAT[ext];
-  if (!format) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ ou CBR.');
-
+/** Cria o livro a partir de um arquivo já escolhido: guarda a cópia no aparelho e grava na estante. */
+async function importAsset(asset: { uri: string; name: string; size?: number | null }, format: BookFormat, ext: string): Promise<Book> {
   const id = uid('bk');
   const dest = new File(booksDir(), `${id}.${ext}`);
   await new File(asset.uri).copy(dest);
@@ -114,11 +116,49 @@ export async function importBook(): Promise<Book | null> {
     cover: { bg, fg, shape: SHAPES[Math.floor(Math.random() * SHAPES.length)] },
     format,
     uri: asset.name, // só o nome original; o caminho real é calculado por aparelho
+    size: asset.size ?? undefined,
     addedAt: Date.now(),
   };
   await docStore.put(COLL.books, book);
-  new File(asset.uri).delete();
   return book;
+}
+
+/** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
+export async function importBooks(): Promise<ImportResult> {
+  const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
+  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: true });
+  if (res.canceled || !res.assets?.length) return result;
+
+  for (const asset of res.assets) {
+    try {
+      const ext = extOf(asset.name);
+      const format = EXT_FORMAT[ext];
+      if (!format) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ ou CBR.');
+      const dup = findDuplicate(docStore.snapshot<Book>(COLL.books), asset.name, asset.size ?? undefined);
+      if (dup) {
+        // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
+        // e não sincroniza, então escolher o mesmo arquivo de novo reconecta em vez de recusar como repetido
+        const dest = localFileOf(dup);
+        if (dest && !dest.exists) {
+          await new File(asset.uri).copy(dest);
+          result.restored.push(asset.name);
+        } else {
+          result.duplicates.push(asset.name);
+        }
+        continue;
+      }
+      result.added.push(await importAsset(asset, format, ext));
+    } catch (e) {
+      result.failed.push({ name: asset.name, error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      try {
+        new File(asset.uri).delete();
+      } catch {
+        /* a cópia temporária já não existe */
+      }
+    }
+  }
+  return result;
 }
 
 /** Envia o arquivo local para o servidor. */

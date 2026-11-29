@@ -28,6 +28,12 @@ export interface Book {
   thumb?: string;
   /** Caminho do arquivo no aparelho (ou URL), quando o livro veio de uma importação. */
   uri?: string;
+  /** Tamanho do arquivo importado, em bytes. Serve para reconhecer o mesmo arquivo importado de novo. */
+  size?: number;
+  /** Série e posição nela ("Duna", 1). */
+  series?: string;
+  seriesIndex?: number;
+  tags?: string[];
   favorite?: boolean;
   addedAt: number;
   lastReadAt?: number;
@@ -40,6 +46,14 @@ export interface Note {
   kind: 'highlight' | 'note';
   quote: string;
   text?: string;
+  page: number;
+  createdAt: number;
+}
+
+export interface Bookmark {
+  id: string;
+  bookId: string;
+  /** Página marcada (a mesma escala de `Book.read`). */
   page: number;
   createdAt: number;
 }
