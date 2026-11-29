@@ -78,7 +78,8 @@ export function SettingsScreen() {
               <PressableScale
                 key={m.id}
                 accessibilityState={{ selected: on }}
-                onPress={() => set({ mode: m.id })}
+                // escolher um modo desfaz o tema escolhido: com tema ativo, o modo (AMOLED, Escuro...) seria ignorado
+                onPress={() => set({ mode: m.id, themeId: '' })}
                 style={{ width: '48.5%', borderRadius: 20, padding: 14, backgroundColor: on ? accent : c.surface2 }}
               >
                 <Text variant="body" weight={800} color={on ? c.onAccent : c.text}>{m.label}</Text>

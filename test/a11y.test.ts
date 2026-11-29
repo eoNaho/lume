@@ -36,3 +36,8 @@ test('contraste AA: texto secundário dos temas de leitura sobre o fundo deles',
 test('temas prontos não geram aviso de contraste', () => {
   for (const t of BUILTIN_THEMES) assert.deepEqual(checkTheme(t), [], t.name);
 });
+
+test('AMOLED: o fundo é preto de verdade (#000000), para os pixels ficarem apagados', () => {
+  assert.equal(palettes.amoled.bg, '#000000');
+  assert.equal(readerThemes.find((t) => t.id === 'night')?.bg, '#000000');
+});
