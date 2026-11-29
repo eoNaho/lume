@@ -72,6 +72,14 @@ export function BookDetailScreen() {
       <Reveal i={2} style={{ alignItems: 'center', marginTop: 18 }}>
         <Text variant="headline" size={32} align="center">{book.title}</Text>
         <Text variant="body" color="dim">{book.author}</Text>
+        {book.series ? (
+          <Text variant="small" color="accent" weight={700} style={{ marginTop: 4 }}>
+            {book.series}{book.seriesIndex ? ` · Livro ${book.seriesIndex}` : ''}
+          </Text>
+        ) : null}
+        {book.tags && book.tags.length > 0 ? (
+          <Text variant="small" color="faint" align="center" style={{ marginTop: 4 }}>{book.tags.map((t) => `#${t}`).join('  ')}</Text>
+        ) : null}
       </Reveal>
 
       <Reveal i={3} style={{ flexDirection: 'row', marginTop: 18 }}>

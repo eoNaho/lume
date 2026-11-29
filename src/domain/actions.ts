@@ -118,7 +118,7 @@ export function setRating(book: Book, rating: number) {
   return docStore.put(COLL.books, { ...book, rating: Math.max(0, Math.min(5, rating)) });
 }
 
-export type BookInfo = Pick<Book, 'title' | 'author' | 'genre' | 'pages' | 'description'>;
+export type BookInfo = Pick<Book, 'title' | 'author' | 'genre' | 'pages' | 'description' | 'series' | 'seriesIndex' | 'tags'>;
 
 /** Edita os dados do livro. Texto vazio de título/autor/gênero é ignorado; páginas nunca ficam abaixo do que já foi lido. */
 export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
@@ -129,6 +129,10 @@ export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
     author: info.author?.trim() || book.author,
     genre: info.genre?.trim() || book.genre,
     description: info.description ?? book.description,
+    // série e tags podem ser esvaziadas de propósito (string vazia / lista vazia)
+    series: info.series !== undefined ? info.series.trim() || undefined : book.series,
+    seriesIndex: info.series !== undefined && !info.series.trim() ? undefined : info.seriesIndex !== undefined ? info.seriesIndex || undefined : book.seriesIndex,
+    tags: info.tags !== undefined ? (info.tags.length ? info.tags : undefined) : book.tags,
     pages,
     read: Math.min(book.read, pages),
   };

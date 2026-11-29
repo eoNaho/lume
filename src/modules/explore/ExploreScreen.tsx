@@ -29,7 +29,7 @@ export function ExploreScreen() {
     const q = plain(query.trim());
     return books
       .filter((b) => genre === 'Todos' || b.genre === genre)
-      .filter((b) => !q || plain(`${b.title} ${b.author} ${b.genre}`).includes(q))
+      .filter((b) => !q || plain(`${b.title} ${b.author} ${b.genre} ${b.series ?? ''} ${(b.tags ?? []).join(' ')}`).includes(q))
       .sort((a, b) => b.rating - a.rating);
   }, [books, query, genre]);
 
@@ -47,7 +47,7 @@ export function ExploreScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Título, autor ou gênero"
+            placeholder="Título, autor, gênero, série ou tag"
             placeholderTextColor={c.faint}
             accessibilityLabel="Buscar livros"
             returnKeyType="search"

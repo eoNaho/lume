@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, ScrollView, TextInput, View } from 'react-native';
 import { useNav } from '@/core/routes';
 import { deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
+import { parseTags } from '@/domain/tags';
 import { statusOf, type Book } from '@/domain/types';
 import { removeLocalFile } from '@/data/server/files';
 import { fonts } from '@/theme/tokens';
@@ -101,6 +102,9 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
   const [author, setAuthor] = useState(book.author);
   const [genre, setGenre] = useState(book.genre);
   const [pages, setPages] = useState(String(book.pages));
+  const [series, setSeries] = useState(book.series ?? '');
+  const [seriesIndex, setSeriesIndex] = useState(book.seriesIndex ? String(book.seriesIndex) : '');
+  const [tags, setTags] = useState((book.tags ?? []).join(', '));
 
   const field = (label: string, value: string, set: (v: string) => void, numeric = false) => (
     <TextInput
@@ -116,16 +120,29 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
 
   return (
     <Sheet open={open} onClose={onClose} title="Editar livro">
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 330 }} contentContainerStyle={{ gap: 12 }}>
       {field('Título', title, setTitle)}
       {field('Autor', author, setAuthor)}
       {field('Gênero', genre, setGenre)}
       {field('Páginas', pages, setPages, true)}
+      {field('Série (opcional)', series, setSeries)}
+      {field('Número na série', seriesIndex, setSeriesIndex, true)}
+      {field('Tags separadas por vírgula', tags, setTags)}
+      </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
           label="Salvar"
           variant="accent"
           onPress={() => {
-            void updateBookInfo(book, { title, author, genre, pages: Number(pages.replace(/\D/g, '')) });
+            void updateBookInfo(book, {
+              title,
+              author,
+              genre,
+              pages: Number(pages.replace(/\D/g, '')),
+              series,
+              seriesIndex: Number(seriesIndex.replace(/\D/g, '')),
+              tags: parseTags(tags),
+            });
             onClose();
           }}
         />

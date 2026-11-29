@@ -39,7 +39,7 @@ export function LibraryScreen() {
       if (filter === 2 && statusOf(b) !== 'unread') return false;
       if (filter === 3 && statusOf(b) !== 'finished') return false;
       if (filter === 4 && !b.favorite) return false;
-      return !q || plain(`${b.title} ${b.author} ${b.genre}`).includes(q);
+      return !q || plain(`${b.title} ${b.author} ${b.genre} ${b.series ?? ''} ${(b.tags ?? []).join(' ')}`).includes(q);
     });
     const sorted = visible.sort(
       sort === 1 ? (a, b) => byText(a.title, b.title)
