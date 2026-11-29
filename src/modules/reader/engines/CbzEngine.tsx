@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, Image, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ReaderEngineProps } from '@/core/module';
 import { cbzPages } from '@/data/books/cbz';
@@ -8,6 +8,7 @@ import type { ZipFile } from '@/data/books/zip';
 import { docStore } from '@/data/docStore';
 import { setPages } from '@/domain/actions';
 import { PressableScale } from '@/ui/Pressable';
+import { ZoomView } from '@/ui/ZoomView';
 import { Text } from '@/ui/Text';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
 import { useBookFile } from './useBookFile';
@@ -25,8 +26,6 @@ export function CbzEngine({ book, theme, initialPage, onPage }: ReaderEngineProp
   const zip = useRef<ZipFile | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
   const dir = useRef<Directory | null>(null);
-  const width = useRef(1);
-  const touch = useRef({ t: 0, x: 0, y: 0 });
 
   useEffect(() => {
     void docStore.getMeta(RTL_KEY).then((v) => setRtl(v === '1'));
@@ -115,35 +114,24 @@ export function CbzEngine({ book, theme, initialPage, onPage }: ReaderEngineProp
     if (next >= 0 && next < names.length) setIndex(next);
   };
 
-  const onStart = (e: GestureResponderEvent) => {
-    touch.current = { t: Date.now(), x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-  };
-  const onEnd = (e: GestureResponderEvent) => {
-    const { t, x, y } = touch.current;
-    if (Date.now() - t > 280 || Math.abs(e.nativeEvent.pageX - x) > 10 || Math.abs(e.nativeEvent.pageY - y) > 10) return;
-    const left = e.nativeEvent.pageX / width.current < 0.4;
-    go(left !== rtl ? -1 : 1); // modo mangá inverte os lados
-  };
+  /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. */
+  const onTap = (x: number) => go(x < 0.4 !== rtl ? -1 : 1);
 
   if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
   if (error) return <EngineMessage theme={theme} title="Não consegui abrir este arquivo" body={error} />;
   if (!names) return <EngineMessage theme={theme} title="Abrindo…" busy />;
 
   return (
-    <View
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      onLayout={(e: LayoutChangeEvent) => (width.current = e.nativeEvent.layout.width)}
-      onStartShouldSetResponder={() => true}
-      onResponderGrant={onStart}
-      onResponderRelease={onEnd}
-    >
-      {uri ? (
-        <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 1} de ${names.length}`} />
-      ) : (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.sub} />
-        </View>
-      )}
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <ZoomView key={index} onTap={onTap}>
+        {uri ? (
+          <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 1} de ${names.length}`} />
+        ) : (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={theme.sub} />
+          </View>
+        )}
+      </ZoomView>
       <PressableScale
         accessibilityLabel={rtl ? 'Modo mangá: direita para esquerda. Tocar para trocar' : 'Modo quadrinho: esquerda para direita. Tocar para trocar'}
         onPress={() => {
