@@ -65,7 +65,7 @@ Os testes do servidor são independentes: `cd server && npm test`.
 | Estante | `library` | prateleiras por gênero, livros "caem" na prateleira; busca (título, autor, gênero, série, tag), filtros Lendo / Quero ler / Lidos / Favoritos e ordenação |
 | Explorar | `explore` | busca sem acento, filtro por gênero, listas |
 | Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |
-| Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda, pinça para ampliar), painel de fonte/tamanho/tema e **escurecer**, cronômetro da sessão (pausa sozinho sem atividade), **sumário** e **busca no texto** (EPUB) e **marcadores de página** (todos os formatos). Reabre onde parou |
+| Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda, pinça para ampliar), painel de fonte/tamanho/tema e **escurecer**, cronômetro da sessão (pausa sozinho sem atividade), **sumário** e **busca no texto** (EPUB e PDF) e **marcadores de página** (todos os formatos). Reabre onde parou |
 | Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar, renomear, apagar e adicionar livros pela tela do livro; fileira de lombadas animada |
 | Estatísticas | `stats` | anel da meta anual, meta semanal, barras da semana, recorde, gêneros, resumo do ano e conquistas |
 | Notas | `notes` | grifos e anotações, filtro, segure para apagar; **exportar em Markdown** pela tela do livro |
@@ -188,7 +188,7 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 - **CBR** (RAR de verdade) não abre; o app avisa para converter para CBZ.
 - **PDF grande** (acima de 40 MB) não abre; EPUB e CBZ não têm esse limite.
 - **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto; os links dentro dos capítulos ainda não funcionam (o sumário sim).
-- **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. A **busca no texto** e o **sumário** ainda não existem para PDF.
+- **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. Em PDF, a busca e o sumário vêm do próprio pdf.js: o sumário só existe se o arquivo tiver marcadores, e a busca só acha texto de verdade (PDF escaneado, só imagem, não tem).
 - **Livros do CSV** entram sem arquivo (só título, autor, páginas, nota e status): abrir um deles mostra "arquivo ausente".
 - **Citações** compartilham como texto, não como imagem.
 - Ícone do app e splash são os do template do Expo.

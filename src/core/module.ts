@@ -55,7 +55,7 @@ export interface ReaderTools {
   /** Vai ao início do capítulo; com `mark`, destaca a primeira ocorrência desse texto. */
   goTo: (target: number, mark?: string) => void;
   /** Procura um texto no livro inteiro. */
-  search?: (query: string) => Promise<{ target: number; snippet: string }[]>;
+  search?: (query: string) => Promise<{ target: number; snippet: string; /** Rótulo do lugar ("Página 12"); sem ele, a folha mostra "Capítulo N". */ where?: string }[]>;
 }
 
 /** Contrato de um motor de leitura. Um por formato: texto de exemplo, EPUB, PDF, CBZ... */

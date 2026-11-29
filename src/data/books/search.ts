@@ -17,6 +17,10 @@ export function htmlToText(html: string): string {
 export function fold(s: string): string {
   let out = '';
   for (const ch of s) {
+    if (ch.length > 1) {
+      out += ch; // fora do plano básico (emoji etc.): não mexe, para os índices continuarem batendo
+      continue;
+    }
     const base = ch.normalize('NFD')[0] ?? ch;
     out += base.toLowerCase().length === 1 ? base.toLowerCase() : ch;
   }

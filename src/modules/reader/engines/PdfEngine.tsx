@@ -17,13 +17,39 @@ const isDark = (hex: string) => {
 };
 
 /** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
-export function PdfEngine({ book, theme, initialPage, onPage }: ReaderEngineProps) {
+export function PdfEngine({ book, theme, initialPage, onPage, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const web = useRef<WebViewHandle>(null);
   const bytes = useRef<string | null>(null);
   const started = useRef(false);
+  // sumário e busca: o pdf.js mora dentro da WebView, então a busca é um pedido (com id) e uma resposta
+  const toc = useRef<{ label: string; depth: number; target: number }[]>([]);
+  const searches = useRef(new Map<number, (hits: { target: number; snippet: string; where: string }[]) => void>());
+  const nextId = useRef(0);
+
+  const publishTools = useCallback(() => {
+    onTools?.({
+      toc: toc.current,
+      goTo: (page: number) => web.current?.injectJavaScript(`window.__goto(${Math.max(1, Math.round(page))});true;`),
+      search: (q: string) =>
+        new Promise((resolve) => {
+          const id = ++nextId.current;
+          const timer = setTimeout(() => {
+            searches.current.delete(id);
+            resolve([]);
+          }, 90_000);
+          searches.current.set(id, (hits) => {
+            clearTimeout(timer);
+            resolve(hits);
+          });
+          web.current?.injectJavaScript(`window.__search(${id},${JSON.stringify(q)});true;`);
+        }),
+    });
+  }, [onTools]);
+
+  useEffect(() => () => onTools?.(null), [onTools]);
 
   const html = useMemo(() => {
     // lazy: só carrega 1,4 MB de pdf.js quando alguém abre um PDF
@@ -44,7 +70,7 @@ export function PdfEngine({ book, theme, initialPage, onPage }: ReaderEngineProp
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; n?: number; p?: number; m?: string };
+      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[] };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -54,11 +80,20 @@ export function PdfEngine({ book, theme, initialPage, onPage }: ReaderEngineProp
         started.current = true;
         const first = Math.max(1, initialPage || 1);
         web.current?.injectJavaScript(`window.__load(${JSON.stringify(bytes.current)},${first});true;`);
-      } else if (m.t === 'pages' && m.n) void setPages(book, m.n);
-      else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
+      } else if (m.t === 'pages' && m.n) {
+        void setPages(book, m.n);
+        publishTools();
+      } else if (m.t === 'toc' && m.items) {
+        toc.current = m.items.map((i) => ({ label: i.label, depth: i.depth, target: i.p }));
+        publishTools();
+      } else if (m.t === 'search' && m.id !== undefined) {
+        const done = searches.current.get(m.id);
+        searches.current.delete(m.id);
+        done?.((m.hits ?? []).map((h) => ({ target: h.p, snippet: h.s, where: `Página ${h.p}` })));
+      } else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
       else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
     },
-    [book, initialPage, onPage],
+    [book, initialPage, onPage, publishTools],
   );
 
   if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;

@@ -23,7 +23,7 @@ interface Props {
   onJumpPage: (page: number) => void;
 }
 
-type Hit = { target: number; snippet: string };
+type Hit = { target: number; snippet: string; where?: string };
 const TABS = ['Sumário', 'Busca', 'Marcadores'];
 
 /** Folha do leitor: pular de capítulo, procurar um trecho e voltar a páginas marcadas. */
@@ -101,7 +101,7 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
                 {hits.map((h, i) => (
                   <PressableScale
                     key={`${h.target}-${i}`}
-                    accessibilityLabel={`Capítulo ${h.target + 1}: ${h.snippet}`}
+                    accessibilityLabel={`${h.where ?? `Capítulo ${h.target + 1}`}: ${h.snippet}`}
                     pressedScale={0.98}
                     onPress={() => {
                       onClose();
@@ -109,7 +109,7 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
                     }}
                     style={row}
                   >
-                    <Text variant="caption" color="faint">Capítulo {h.target + 1}</Text>
+                    <Text variant="caption" color="faint">{h.where ?? `Capítulo ${h.target + 1}`}</Text>
                     <Text variant="small" numberOfLines={2}>{h.snippet}</Text>
                   </PressableScale>
                 ))}
