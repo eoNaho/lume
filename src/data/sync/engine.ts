@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { config } from '@/config';
 import { docStore } from '../docStore';
+import { detectConflicts, docKey, type SyncConflict } from './conflicts';
 import type { SyncAdapter, SyncStatus } from './types';
 
 const CURSOR_KEY = 'sync.cursor';
@@ -11,11 +12,15 @@ interface Snapshot {
   status: SyncStatus;
   lastSyncAt: number | null;
   error: string | null;
+  /** Versões minhas que a nuvem substituiu por outras mais novas, ainda não resolvidas (as mais novas primeiro). */
+  conflicts: SyncConflict[];
 }
+
+const MAX_CONFLICTS = 20;
 
 class SyncEngine {
   private adapter: SyncAdapter | null = null;
-  private snap: Snapshot = { status: 'disabled', lastSyncAt: null, error: null };
+  private snap: Snapshot = { status: 'disabled', lastSyncAt: null, error: null, conflicts: [] };
   private listeners = new Set<() => void>();
   private running = false;
   private again = false;
@@ -64,10 +69,12 @@ class SyncEngine {
         return;
       }
       // 1) envia o que mudou aqui
+      const pushedKeys = new Set<string>();
       for (;;) {
         const dirty = await docStore.dirtyDocs(BATCH);
         if (dirty.length === 0) break;
         await adapter.push(dirty);
+        for (const d of dirty) pushedKeys.add(docKey(d.collection, d.id));
         await docStore.markClean(dirty);
         if (dirty.length < BATCH) break;
       }
@@ -75,7 +82,7 @@ class SyncEngine {
       let cursor = await docStore.getMeta(CURSOR_KEY);
       for (;;) {
         const res = await adapter.pull(cursor);
-        if (res.docs.length) await docStore.applyRemote(res.docs);
+        if (res.docs.length) this.addConflicts(detectConflicts(await docStore.applyRemote(res.docs), pushedKeys, Date.now()));
         cursor = res.cursor ?? cursor;
         if (cursor) await docStore.setMeta(CURSOR_KEY, cursor);
         if (!res.hasMore) break;
@@ -92,6 +99,26 @@ class SyncEngine {
         void this.sync();
       }
     }
+  }
+
+  private addConflicts(found: SyncConflict[]) {
+    if (found.length === 0) return;
+    const keys = new Set(found.map((c) => c.key));
+    this.set({ conflicts: [...found, ...this.snap.conflicts.filter((c) => !keys.has(c.key))].slice(0, MAX_CONFLICTS) });
+  }
+
+  /**
+   * Resolve um conflito. `keepMine`: grava de novo a versão que ficou para trás, que agora é a mais nova
+   * e vai para os outros aparelhos. Senão, só aceita a versão que veio da nuvem.
+   */
+  async resolveConflict(key: string, keepMine: boolean) {
+    const c = this.snap.conflicts.find((x) => x.key === key);
+    this.set({ conflicts: this.snap.conflicts.filter((x) => x.key !== key) });
+    if (c && keepMine) await docStore.put(c.collection, JSON.parse(c.localJson));
+  }
+
+  dismissConflicts() {
+    this.set({ conflicts: [] });
   }
 
   private set(patch: Partial<Snapshot>) {

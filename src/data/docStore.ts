@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import type { Replaced } from './sync/conflicts';
 
 /**
  * Armazenamento por documentos em cima do SQLite.
@@ -176,14 +177,25 @@ class DocStore {
   }
 
   /** Aplica o que veio da nuvem. Vence a alteração mais recente (last-write-wins). */
-  async applyRemote(docs: RemoteDoc[]) {
+  async applyRemote(docs: RemoteDoc[]): Promise<Replaced[]> {
     const touched = new Set<string>();
+    const replaced: Replaced[] = [];
     for (const d of docs) {
       const local = await this.db.getFirstAsync<Row>(
-        'SELECT updated_at FROM docs WHERE collection = ? AND id = ?',
+        'SELECT updated_at, json, dirty, deleted FROM docs WHERE collection = ? AND id = ?',
         [d.collection, d.id],
       );
       if (local && local.updated_at > d.updatedAt) continue;
+      if (local && local.deleted === 0 && (local.json !== d.json || d.deleted)) {
+        replaced.push({
+          collection: d.collection,
+          id: d.id,
+          localJson: local.json,
+          remoteJson: d.json,
+          remoteDeleted: d.deleted,
+          localDirty: local.dirty === 1,
+        });
+      }
       this.stamps.set(`${d.collection}/${d.id}`, d.updatedAt);
       await this.db.runAsync(
         `INSERT INTO docs (collection, id, json, updated_at, deleted, dirty) VALUES (?, ?, ?, ?, ?, 0)
@@ -197,6 +209,7 @@ class DocStore {
       }
     }
     touched.forEach((c) => this.notify(c));
+    return replaced;
   }
 
   // ---------- meta (chave/valor, não sincroniza) ----------
