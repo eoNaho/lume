@@ -55,6 +55,26 @@ npm test
 
 Os testes do servidor são independentes: `cd server && npm test`.
 
+### Gerar um APK
+
+`npm run release` compila o APK **localmente** (precisa de JDK 17 e do Android SDK; sem EAS) e cuida do resto: sobe a versão, escreve o `CHANGELOG.md` a partir dos commits e guarda o arquivo em `releases/`.
+
+```bash
+npm run release -- status              # versão atual, o que entraria no changelog e se o ambiente está pronto
+npm run release -- patch --dry-run     # simula, sem escrever nada
+npm run release                        # 0.1.0 -> 0.1.1: versão, changelog, APK, commit e tag (não envia nada)
+npm run release -- minor --install     # 0.1.x -> 0.2.0 e instala no celular por USB (adb)
+npm run release -- --github            # sobe o commit e a tag e cria o release no GitHub com o APK anexado
+npm run release -- build               # só compila o APK atual, sem mexer em versão nem no Git
+npm run release -- install             # instala o APK mais novo de releases/
+```
+
+- O `versionCode` do Android sobe a cada release; é isso que permite instalar uma versão por cima da outra.
+- O APK sai só com **arm64-v8a** (menor e mais rápido). Use `--all-abis` para emulador x86 ou aparelhos antigos de 32 bits.
+- A assinatura é a chave de debug do template, que é estável: as versões novas atualizam as antigas. Para a Play Store será preciso uma chave própria.
+- Se o build falhar, o CLI desfaz as mudanças em `app.json`, `package.json` e `CHANGELOG.md` e não faz commit. Se o projeto nativo ficar estragado, rode com `--clean`.
+- `android/` e `releases/` não vão para o Git. A lógica de versão e changelog está em `scripts/release-lib.ts`, com testes.
+
 ## Recursos
 
 ### Recursos por tela

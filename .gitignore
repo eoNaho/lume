@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# APKs gerados por `npm run release`
+/releases
+
 # generated native folders
 /ios
 /android

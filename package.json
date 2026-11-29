@@ -43,7 +43,8 @@
     "web": "expo start --web",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "new:module": "tsx scripts/new-module.ts"
+    "new:module": "tsx scripts/new-module.ts",
+    "release": "tsx scripts/release.ts"
   },
   "private": true
 }
