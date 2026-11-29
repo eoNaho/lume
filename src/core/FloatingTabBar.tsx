@@ -22,7 +22,7 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const x = useSharedValue(0);
 
   useEffect(() => {
-    x.value = withSpring(state.index * slot, { damping: 13, stiffness: 150 });
+    x.value = withSpring(state.index * slot, { damping: 22, stiffness: 260 });
   }, [state.index, slot, x]);
 
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

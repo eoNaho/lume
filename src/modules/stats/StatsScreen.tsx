@@ -21,8 +21,8 @@ function Bar({ minutes, max, index, active }: { minutes: number; max: number; in
   const h = useSharedValue(0);
   useEffect(() => {
     h.value = withDelay(
-      300 + index * 70,
-      withTiming((minutes / max) * BAR_MAX, { duration: 900, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }),
+      120 + index * 40,
+      withTiming((minutes / max) * BAR_MAX, { duration: 500, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }),
     );
   }, [minutes, max, index, h]);
   const style = useAnimatedStyle(() => ({ height: h.value }));

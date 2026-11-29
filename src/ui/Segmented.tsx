@@ -20,7 +20,7 @@ export function Segmented({ options, index, onChange, width = 216 }: Props) {
   const slot = (w - 8) / options.length;
   const x = useSharedValue(index * slot);
   useEffect(() => {
-    x.value = withSpring(index * slot, { damping: 14, stiffness: 180 });
+    x.value = withSpring(index * slot, { damping: 20, stiffness: 260 });
   }, [index, slot, x]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (

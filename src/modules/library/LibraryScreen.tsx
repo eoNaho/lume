@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Slot } from '@/core/Slot';
@@ -10,22 +10,36 @@ import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { Cover } from '@/ui/Cover';
 import { Screen, Reveal } from '@/ui/Screen';
+import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
 import { PressableScale } from '@/ui/Pressable';
-import { drop, growX } from '@/ui/motion';
+import { drop, growX, stagger } from '@/ui/motion';
 
 const COVER_W = 74;
+const SORTS = ['Recentes', 'Título', 'Autor'] as const;
+const byText = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
 
 export function LibraryScreen() {
   const nav = useNav();
   const { c, accent } = useTheme();
   const books = useDocs<Book>(COLL.books);
 
+  const [sort, setSort] = useState(0);
+
   const shelves = useMemo(() => {
+    const sorted = [...books].sort(
+      sort === 1 ? (a, b) => byText(a.title, b.title)
+      : sort === 2 ? (a, b) => byText(a.author, b.author)
+      : (a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt),
+    );
     const map = new Map<string, Book[]>();
-    for (const b of books) map.set(b.genre, [...(map.get(b.genre) ?? []), b]);
-    return Array.from(map.entries());
-  }, [books]);
+    for (const b of sorted) {
+      const list = map.get(b.genre);
+      if (list) list.push(b);
+      else map.set(b.genre, [b]);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => byText(a, b));
+  }, [books, sort]);
 
   const ledge = [accent, c.surface3, '#D9CFC0', '#2A1416'];
 
@@ -48,6 +62,18 @@ export function LibraryScreen() {
         </Text>
       </Reveal>
 
+      {books.length > 1 ? (
+        <Reveal i={1} style={{ alignItems: 'center', marginTop: 14 }}>
+          <Segmented options={[...SORTS]} index={sort} onChange={setSort} width={264} />
+        </Reveal>
+      ) : null}
+
+      {books.length === 0 ? (
+        <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>
+          Sua estante está vazia. Importe um EPUB, PDF ou CBZ pelo botão no topo.
+        </Text>
+      ) : null}
+
       {shelves.map(([genre, list], si) => (
         <View key={genre} style={{ marginTop: 18 }}>
           <Reveal i={si} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -56,7 +82,7 @@ export function LibraryScreen() {
           </Reveal>
           <View style={{ height: 150 }}>
             <Animated.View
-              entering={growX(si * 120)}
+              entering={growX(stagger(si, 80, 4))}
               style={{
                 position: 'absolute',
                 left: 0,
@@ -75,7 +101,7 @@ export function LibraryScreen() {
               contentContainerStyle={{ gap: 10, paddingHorizontal: 4, alignItems: 'flex-end' }}
             >
               {list.map((b, k) => (
-                <Animated.View key={b.id} entering={drop(250 + si * 120 + k * 70)}>
+                <Animated.View key={b.id} entering={drop(120 + stagger(si, 80, 4) + stagger(k, 40, 8))}>
                   <PressableScale
                     pressedScale={0.94}
                     accessibilityLabel={`${b.title}, de ${b.author}`}

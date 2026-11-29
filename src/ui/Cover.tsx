@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Image, View } from 'react-native';
 import type { CoverSpec } from '@/domain/types';
 import { usePrefs } from '@/core/prefs';
@@ -21,7 +22,7 @@ interface CoverProps {
  * Capa gerada por código: cor de fundo, uma forma e a tipografia. Serve de capa provisória
  * até o livro ter imagem própria (EPUB traz a capa dentro do arquivo).
  */
-export function Cover({ cover, title, author, width, thumb, effect }: CoverProps) {
+export const Cover = memo(function Cover({ cover, title, author, width, thumb, effect }: CoverProps) {
   const userEffect = usePrefs((s) => s.prefs.coverEffect);
   const fx = effect ?? userEffect;
   const height = Math.round(width * 1.5);
@@ -85,4 +86,4 @@ export function Cover({ cover, title, author, width, thumb, effect }: CoverProps
       <CoverFx effect={fx} seed={`${title}|${author}`} width={width} height={height} radius={radius} />
     </View>
   );
-}
+});

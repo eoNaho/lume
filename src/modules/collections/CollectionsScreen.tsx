@@ -104,7 +104,7 @@ export function CollectionsScreen() {
     const h = 196 + (hash(s.book.id) % 44);
     const w = 30 + (hash(s.book.id) % 12);
     return (
-      <Animated.View key={s.book.id} entering={slideIn(side * 50, 90 + s.dist * 80)}>
+      <Animated.View key={s.book.id} entering={slideIn(side * 50, 60 + s.dist * 45)}>
         <PressableScale
           pressedScale={0.96}
           accessibilityLabel={`Trazer ${s.book.title} para o centro`}

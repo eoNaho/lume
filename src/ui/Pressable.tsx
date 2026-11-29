@@ -24,7 +24,7 @@ export function PressableScale({ children, style, pressedScale = 0.95, onPressIn
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        s.value = withSpring(1, { damping: 12, stiffness: 300 });
+        s.value = withSpring(1, { damping: 16, stiffness: 400 });
         onPressOut?.(e);
       }}
       style={[style, anim]}

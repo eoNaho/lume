@@ -64,7 +64,7 @@ export function BookDetailScreen() {
       </View>
 
       <View style={{ alignItems: 'center', marginTop: 8 }}>
-        <FlipIn delay={80}>
+        <FlipIn delay={40}>
           <Cover cover={book.cover} thumb={book.thumb} title={book.title} author={book.author} width={150} />
         </FlipIn>
       </View>
@@ -110,7 +110,7 @@ export function BookDetailScreen() {
             <Text variant="body" weight={700}>Progresso</Text>
             <Text variant="body" weight={700}>{pct}%</Text>
           </View>
-          <ProgressBar value={progressOf(book)} height={10} delay={650} />
+          <ProgressBar value={progressOf(book)} height={10} delay={250} />
           <Text variant="small" color="dim">p. {book.read} de {book.pages}</Text>
         </View>
 

@@ -101,3 +101,44 @@ export function setBookInCollection(col: Collection, bookId: string, inside: boo
   const bookIds = inside ? [...col.bookIds, bookId] : col.bookIds.filter((id) => id !== bookId);
   return docStore.put(COLL.collections, { ...col, bookIds });
 }
+
+// ---------- gerenciar livro ----------
+
+/** Marca como lido (todas as páginas) ou volta ao zero. Não mexe nas sessões de leitura já registradas. */
+export function setFinished(book: Book, finished: boolean) {
+  const now = Date.now();
+  if (finished) {
+    return docStore.put(COLL.books, { ...book, read: book.pages, lastReadAt: now, finishedAt: book.finishedAt ?? now });
+  }
+  return docStore.put(COLL.books, { ...book, read: 0, finishedAt: undefined });
+}
+
+export function setRating(book: Book, rating: number) {
+  return docStore.put(COLL.books, { ...book, rating: Math.max(0, Math.min(5, rating)) });
+}
+
+export type BookInfo = Pick<Book, 'title' | 'author' | 'genre' | 'pages' | 'description'>;
+
+/** Edita os dados do livro. Texto vazio de título/autor/gênero é ignorado; páginas nunca ficam abaixo do que já foi lido. */
+export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
+  const pages = info.pages !== undefined && info.pages > 0 ? Math.round(info.pages) : book.pages;
+  const next: Book = {
+    ...book,
+    title: info.title?.trim() || book.title,
+    author: info.author?.trim() || book.author,
+    genre: info.genre?.trim() || book.genre,
+    description: info.description ?? book.description,
+    pages,
+    read: Math.min(book.read, pages),
+  };
+  return docStore.put(COLL.books, next);
+}
+
+/** Apaga o livro, as notas dele e tira o livro das coleções. As horas lidas (sessões) ficam nas estatísticas. */
+export async function deleteBook(book: Book) {
+  for (const n of docStore.snapshot<Note>(COLL.notes)) if (n.bookId === book.id) await docStore.remove(COLL.notes, n.id);
+  for (const col of docStore.snapshot<Collection>(COLL.collections)) {
+    if (col.bookIds.includes(book.id)) await setBookInCollection(col, book.id, false);
+  }
+  await docStore.remove(COLL.books, book.id);
+}

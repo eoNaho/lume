@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { rise } from '@/ui/motion';
+import { rise, stagger } from '@/ui/motion';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -78,7 +78,7 @@ export function NotesScreen() {
       ) : (
         <View style={{ gap: 10 }}>
           {rows.map((n, k) => (
-            <Animated.View key={n.id} entering={rise(140 + k * 80)}>
+            <Animated.View key={n.id} entering={rise(80 + stagger(k, 40, 8))}>
               <PressableScale
                 pressedScale={0.98}
                 onLongPress={() => confirmDelete(n)}

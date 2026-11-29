@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -12,7 +12,7 @@ import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { rise } from '@/ui/motion';
+import { rise, stagger } from '@/ui/motion';
 
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -82,10 +82,17 @@ export function ExploreScreen() {
       {results.length === 0 ? (
         <Text variant="body" color="dim" style={{ marginVertical: 24 }}>Nenhum livro encontrado.</Text>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 10 }} style={{ marginHorizontal: -22 }}>
-          <View style={{ width: 8 }} />
-          {results.map((b, k) => (
-            <Animated.View key={b.id} entering={rise(260 + k * 60)}>
+        <FlatList
+          horizontal
+          data={results}
+          keyExtractor={(b) => b.id}
+          showsHorizontalScrollIndicator={false}
+          initialNumToRender={5}
+          windowSize={5}
+          contentContainerStyle={{ gap: 14, paddingBottom: 10, paddingHorizontal: 30 }}
+          style={{ marginHorizontal: -22 }}
+          renderItem={({ item: b, index: k }) => (
+            <Animated.View entering={k < 8 ? rise(120 + stagger(k, 40, 8)) : undefined}>
               <PressableScale
                 accessibilityLabel={`${b.title}, de ${b.author}`}
                 onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
@@ -96,9 +103,8 @@ export function ExploreScreen() {
                 <Text variant="small" color="dim" numberOfLines={1}>{b.author} · ★ {b.rating.toFixed(1)}</Text>
               </PressableScale>
             </Animated.View>
-          ))}
-          <View style={{ width: 8 }} />
-        </ScrollView>
+          )}
+        />
       )}
 
       {lists.length > 0 ? (
@@ -108,7 +114,7 @@ export function ExploreScreen() {
           </Reveal>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {lists.map((l, k) => (
-              <Animated.View key={l.id} entering={rise(380 + k * 70)} style={{ width: '48.5%' }}>
+              <Animated.View key={l.id} entering={rise(200 + stagger(k, 40, 6))} style={{ width: '48.5%' }}>
                 <PressableScale
                   accessibilityLabel={`${l.name}, ${l.bookIds.length} livros`}
                   onPress={() => nav.navigate('Collections', { collectionId: l.id })}

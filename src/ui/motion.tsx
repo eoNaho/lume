@@ -18,14 +18,17 @@ import Animated, {
  * Todos respeitam "reduzir movimento" do sistema.
  */
 
-export const STAGGER = 70;
+export const STAGGER = 40;
+
+/** Atraso de entrada do item `i`, com teto: listas longas não podem fazer o último esperar segundos. */
+export const stagger = (i: number, step = STAGGER, max = 6) => Math.min(i, max) * step;
 
 /** Sobe de baixo para o lugar, com fade. O padrão para qualquer coisa que entra. */
 export const rise =
-  (delay = 0, dy = 22): EntryExitAnimationFunction =>
+  (delay = 0, dy = 14): EntryExitAnimationFunction =>
   () => {
     'worklet';
-    const cfg = { duration: 600, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
+    const cfg = { duration: 320, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
     return {
       initialValues: { opacity: 0, transform: [{ translateY: dy }] },
       animations: {
@@ -41,12 +44,12 @@ export const drop =
   () => {
     'worklet';
     return {
-      initialValues: { opacity: 0, transform: [{ translateY: -70 }, { rotate: '-8deg' }] },
+      initialValues: { opacity: 0, transform: [{ translateY: -40 }, { rotate: '-6deg' }] },
       animations: {
-        opacity: withDelay(delay, withTiming(1, { duration: 250, reduceMotion: ReduceMotion.System })),
+        opacity: withDelay(delay, withTiming(1, { duration: 160, reduceMotion: ReduceMotion.System })),
         transform: [
-          { translateY: withDelay(delay, withSpring(0, { damping: 11, stiffness: 140, reduceMotion: ReduceMotion.System })) },
-          { rotate: withDelay(delay, withSpring('0deg', { damping: 11, stiffness: 140, reduceMotion: ReduceMotion.System })) },
+          { translateY: withDelay(delay, withSpring(0, { damping: 16, stiffness: 260, reduceMotion: ReduceMotion.System })) },
+          { rotate: withDelay(delay, withSpring('0deg', { damping: 16, stiffness: 260, reduceMotion: ReduceMotion.System })) },
         ],
       },
     };
@@ -57,7 +60,7 @@ export const slideIn =
   (from: number, delay = 0): EntryExitAnimationFunction =>
   () => {
     'worklet';
-    const cfg = { duration: 600, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
+    const cfg = { duration: 340, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
     const tilt = from < 0 ? '-6deg' : '6deg';
     return {
       initialValues: { opacity: 0, transform: [{ translateX: from }, { rotate: tilt }] },
@@ -76,7 +79,7 @@ export const growX =
   (delay = 0): EntryExitAnimationFunction =>
   () => {
     'worklet';
-    const cfg = { duration: 1000, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
+    const cfg = { duration: 450, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
     return {
       initialValues: { transform: [{ scaleX: 0.001 }] },
       animations: { transform: [{ scaleX: withDelay(delay, withTiming(1, cfg)) }] },
@@ -86,7 +89,7 @@ export const growX =
 /** Entrada de página virando, ancorada na lombada. */
 export const pageTurn: EntryExitAnimationFunction = () => {
   'worklet';
-  const cfg = { duration: 500, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
+  const cfg = { duration: 260, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
   return {
     initialValues: { opacity: 0, transform: [{ perspective: 1000 }, { translateX: 40 }, { rotateY: '-22deg' }] },
     animations: {
@@ -108,7 +111,7 @@ export function FlipIn({ children, delay = 0, style }: FlipInProps) {
   useEffect(() => {
     p.value = withDelay(
       delay,
-      withTiming(1, { duration: 700, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }),
+      withTiming(1, { duration: 420, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }),
     );
   }, [delay, p]);
   const anim = useAnimatedStyle(() => ({

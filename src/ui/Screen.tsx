@@ -3,7 +3,7 @@ import { ScrollView, View, type RefreshControlProps, type StyleProp, type ViewSt
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
-import { rise } from './motion';
+import { rise, stagger } from './motion';
 import { SCREEN_PADDING, TAB_BAR_SPACE } from './layout';
 
 interface ScreenProps {
@@ -59,10 +59,10 @@ export function Screen({ children, glow, scroll = true, tabBar = false, padded =
   );
 }
 
-/** Entrada escalonada: `<Reveal i={0}>`, `<Reveal i={1}>`... cada um 70 ms depois do anterior. */
+/** Entrada escalonada: `<Reveal i={0}>`, `<Reveal i={1}>`... cada um 40 ms depois do anterior (no máximo 6 degraus). */
 export function Reveal({ i = 0, children, style }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <Animated.View entering={rise(i * 70)} style={style}>
+    <Animated.View entering={rise(stagger(i))} style={style}>
       {children}
     </Animated.View>
   );

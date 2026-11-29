@@ -32,7 +32,7 @@ export function SettingsSheet({ open, onClose }: Props) {
 
   useEffect(() => {
     y.value = withTiming(open ? 0 : HIDDEN, {
-      duration: open ? 550 : 380,
+      duration: open ? 300 : 220,
       easing: Easing.bezier(0.22, 1, 0.36, 1),
       reduceMotion: ReduceMotion.System,
     });

@@ -12,7 +12,7 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/theme/useTheme';
 
-const OUT = { duration: 1100, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
+const OUT = { duration: 600, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
 
 interface BarProps {
   /** 0 a 1. */
@@ -24,7 +24,7 @@ interface BarProps {
 }
 
 /** Barra que se preenche da esquerda para a direita ao aparecer e quando o valor muda. */
-export function ProgressBar({ value, height = 8, color, track, delay = 350 }: BarProps) {
+export function ProgressBar({ value, height = 8, color, track, delay = 120 }: BarProps) {
   const { c, accent } = useTheme();
   const p = useSharedValue(0);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function Ring({ value, size = 116, stroke = 12, children }: RingProps) {
   const circ = 2 * Math.PI * r;
   const p = useSharedValue(0);
   useEffect(() => {
-    p.value = withDelay(250, withTiming(Math.max(0, Math.min(1, value)), { ...OUT, duration: 1500 }));
+    p.value = withDelay(120, withTiming(Math.max(0, Math.min(1, value)), { ...OUT, duration: 800 }));
   }, [value, p]);
   const props = useAnimatedProps(() => ({ strokeDashoffset: circ * (1 - p.value) }));
   return (
