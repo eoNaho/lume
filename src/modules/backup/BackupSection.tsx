@@ -5,6 +5,8 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { buildBackup, countDocs, parseBackup, type BackupData } from '@/data/backup';
 import { docStore, type Doc } from '@/data/docStore';
+import { parseCsv, rowsToBooks } from '@/data/importCsv';
+import type { Book } from '@/domain/types';
 import { COLL } from '@/domain/actions';
 import { THEMES_COLLECTION } from '@/theme/custom';
 import { useTheme } from '@/theme/useTheme';
@@ -72,6 +74,29 @@ export function BackupSection() {
     }
   };
 
+  const importCsv = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
+      if (res.canceled || !res.assets?.[0]) return;
+      const picked = new File(res.assets[0].uri);
+      const text = await picked.text();
+      picked.delete();
+      const { books, skipped } = rowsToBooks(parseCsv(text), docStore.snapshot<Book>(COLL.books));
+      for (const b of books) await docStore.put(COLL.books, b);
+      toast.show(
+        books.length === 0
+          ? 'Nenhum livro novo na planilha'
+          : `${books.length} ${books.length === 1 ? 'livro importado' : 'livros importados'}${skipped ? ` · ${skipped} pulados` : ''}`,
+      );
+    } catch (e) {
+      fail('Não deu para importar a planilha', e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Reveal i={6} style={{ gap: 10, marginTop: 8 }}>
       <Text variant="label" color="faint">BACKUP</Text>
@@ -82,7 +107,11 @@ export function BackupSection() {
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button label={busy ? 'Aguarde…' : 'Exportar backup'} icon="upload" variant="accent" size="sm" onPress={() => void exportAll()} />
           <Button label="Restaurar de arquivo" icon="download" size="sm" onPress={() => void restore()} />
+          <Button label="Importar do Goodreads (CSV)" size="sm" onPress={() => void importCsv()} />
         </View>
+        <Text variant="caption" color="faint">
+          O CSV cria livros sem arquivo (título, autor, páginas, nota e status). Exporte o seu em goodreads.com/review/import.
+        </Text>
       </View>
     </Reveal>
   );
