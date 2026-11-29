@@ -62,14 +62,15 @@ Os testes do servidor são independentes: `cd server && npm test`.
 | Tela | Módulo | Destaques |
 |---|---|---|
 | Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
-| Estante | `library` | prateleiras por gênero, livros "caem" na prateleira |
+| Estante | `library` | prateleiras por gênero, livros "caem" na prateleira; busca (título, autor, gênero, série, tag), filtros Lendo / Quero ler / Lidos / Favoritos e ordenação |
 | Explorar | `explore` | busca sem acento, filtro por gênero, listas |
-| Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas |
-| Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda), painel de fonte/tamanho/tema. Reabre onde parou |
+| Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |
+| Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda, pinça para ampliar), painel de fonte/tamanho/tema e **escurecer**, cronômetro da sessão (pausa sozinho sem atividade), **sumário** e **busca no texto** (EPUB) e **marcadores de página** (todos os formatos). Reabre onde parou |
 | Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar, renomear, apagar e adicionar livros pela tela do livro; fileira de lombadas animada |
-| Estatísticas | `stats` | anel da meta anual, barras da semana, recorde, gêneros |
+| Estatísticas | `stats` | anel da meta anual, meta semanal, barras da semana, recorde, gêneros, resumo do ano e conquistas |
 | Notas | `notes` | grifos e anotações, filtro, segure para apagar; **exportar em Markdown** pela tela do livro |
-| Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas |
+| Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas (dia, semana, ano) |
+| Backup | `backup` | exportar e restaurar tudo num arquivo `.json` (sem servidor) e importar a planilha CSV do Goodreads |
 | Lembrete | `reminder` | aviso diário no horário que você escolher; some quando a meta do dia já foi batida |
 | Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
 | Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |
@@ -183,10 +184,12 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 
 ## O que ainda NÃO está pronto
 
-- **CBR** (RAR de verdade) não abre; o app avisa para converter para CBZ. CBZ também não tem zoom por pinça.
+- **CBR** (RAR de verdade) não abre; o app avisa para converter para CBZ.
 - **PDF grande** (acima de 40 MB) não abre; EPUB e CBZ não têm esse limite.
-- **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto; links internos do livro e sumário ainda não têm tela.
-- **Metadados de PDF e CBR**: título vem do nome do arquivo; o PDF ganha o número de páginas na primeira abertura, mas não ganha capa.
+- **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto; os links dentro dos capítulos ainda não funcionam (o sumário sim).
+- **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. A **busca no texto** e o **sumário** ainda não existem para PDF.
+- **Livros do CSV** entram sem arquivo (só título, autor, páginas, nota e status): abrir um deles mostra "arquivo ausente".
+- **Citações** compartilham como texto, não como imagem.
 - Ícone do app e splash são os do template do Expo.
 
 ## Como foi verificado
@@ -194,7 +197,7 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 - `tsc --noEmit` sem erros.
 - Bundle Android (Metro + Hermes) gerado com sucesso, 1460 módulos.
 - Testes automatizados fora do celular: o banco por documentos e o motor de sincronização contra um servidor simulado (envio, cursor, conflito por data, exclusão nos dois sentidos, offline) e o registro de módulos (ordem por dependência, slots, erros de manifesto).
-- App: 8 testes em Node (`npm test`): zip, EPUB, CBZ, renderização de capítulo, base64, notas em Markdown e plano do lembrete.
+- App: testes em Node (`npm test`): zip, EPUB e sumário, CBZ, renderização de capítulo, base64, notas e citações, plano do lembrete, estatísticas (conquistas e resumo do ano), busca no texto, relógio da sessão, backup, CSV do Goodreads, duplicados, tags, PDF, zoom, conflitos de sincronização e contraste (AA).
 - Páginas de leitura abertas num Chrome real: o EPUB (tema AMOLED, grifo, virar página, fim de capítulo) e o PDF (pdf.js, página 2, cores invertidas no tema escuro).
 - Servidor: 25 testes de integração (contas, convites, sessões, sincronização, conflito, privacidade entre usuários, horas e sequência com vários aparelhos, placar, arquivos com `Range` e cota, backup e retenção). `cd server && npm test`.
 - Ponta a ponta: o código de dados do app (login, cadastro, sincronização, placar) rodou contra o servidor de verdade, com as bibliotecas nativas simuladas. Isso achou e corrigiu um bug de cadastro.
