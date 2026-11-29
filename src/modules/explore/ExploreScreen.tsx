@@ -1,0 +1,127 @@
+import { useMemo, useState } from 'react';
+import { ScrollView, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useNav } from '@/core/routes';
+import { useDocs } from '@/data/hooks';
+import { COLL } from '@/domain/actions';
+import type { Book, Collection } from '@/domain/types';
+import { fonts } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
+import { Cover } from '@/ui/Cover';
+import { Icon } from '@/ui/Icon';
+import { PressableScale } from '@/ui/Pressable';
+import { Reveal, Screen } from '@/ui/Screen';
+import { Text } from '@/ui/Text';
+import { rise } from '@/ui/motion';
+
+const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export function ExploreScreen() {
+  const nav = useNav();
+  const { c, accent } = useTheme();
+  const books = useDocs<Book>(COLL.books);
+  const lists = useDocs<Collection>(COLL.collections);
+  const [query, setQuery] = useState('');
+  const [genre, setGenre] = useState('Todos');
+
+  const genres = useMemo(() => ['Todos', ...Array.from(new Set(books.map((b) => b.genre)))], [books]);
+  const results = useMemo(() => {
+    const q = plain(query.trim());
+    return books
+      .filter((b) => genre === 'Todos' || b.genre === genre)
+      .filter((b) => !q || plain(`${b.title} ${b.author} ${b.genre}`).includes(q))
+      .sort((a, b) => b.rating - a.rating);
+  }, [books, query, genre]);
+
+  return (
+    <Screen tabBar>
+      <Reveal>
+        <Text variant="display">Explorar</Text>
+      </Reveal>
+
+      <Reveal i={1} style={{ marginTop: 16 }}>
+        <View
+          style={{ height: 52, borderRadius: 26, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 }}
+        >
+          <Icon name="search" size={20} color={c.dim} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Título, autor ou gênero"
+            placeholderTextColor={c.faint}
+            accessibilityLabel="Buscar livros"
+            returnKeyType="search"
+            style={{ flex: 1, color: c.text, fontFamily: fonts.sans500, fontSize: 14 }}
+          />
+        </View>
+      </Reveal>
+
+      <Reveal i={2}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 16 }}>
+          {genres.map((g) => {
+            const on = g === genre;
+            return (
+              <PressableScale
+                key={g}
+                onPress={() => setGenre(g)}
+                accessibilityState={{ selected: on }}
+                style={{ paddingHorizontal: 16, height: 40, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
+              >
+                <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{g}</Text>
+              </PressableScale>
+            );
+          })}
+        </ScrollView>
+      </Reveal>
+
+      <Reveal i={3} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+        <Text variant="title">{query || genre !== 'Todos' ? 'Resultados' : 'Em alta'}</Text>
+        <Text variant="small" color="dim">{results.length} {results.length === 1 ? 'livro' : 'livros'}</Text>
+      </Reveal>
+
+      {results.length === 0 ? (
+        <Text variant="body" color="dim" style={{ marginVertical: 24 }}>Nenhum livro encontrado.</Text>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 10 }} style={{ marginHorizontal: -22 }}>
+          <View style={{ width: 8 }} />
+          {results.map((b, k) => (
+            <Animated.View key={b.id} entering={rise(260 + k * 60)}>
+              <PressableScale
+                accessibilityLabel={`${b.title}, de ${b.author}`}
+                onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
+                style={{ width: 112 }}
+              >
+                <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={112} />
+                <Text variant="body" weight={700} size={13} numberOfLines={1} style={{ marginTop: 10 }}>{b.title}</Text>
+                <Text variant="small" color="dim" numberOfLines={1}>{b.author} · ★ {b.rating.toFixed(1)}</Text>
+              </PressableScale>
+            </Animated.View>
+          ))}
+          <View style={{ width: 8 }} />
+        </ScrollView>
+      )}
+
+      {lists.length > 0 ? (
+        <>
+          <Reveal i={5} style={{ marginTop: 18, marginBottom: 12 }}>
+            <Text variant="title">Listas para você</Text>
+          </Reveal>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {lists.map((l, k) => (
+              <Animated.View key={l.id} entering={rise(380 + k * 70)} style={{ width: '48.5%' }}>
+                <PressableScale
+                  accessibilityLabel={`${l.name}, ${l.bookIds.length} livros`}
+                  onPress={() => nav.navigate('Collections', { collectionId: l.id })}
+                  style={{ height: 110, borderRadius: 22, padding: 14, justifyContent: 'space-between', backgroundColor: l.color }}
+                >
+                  <Text variant="headline" size={22} color={l.onColor} numberOfLines={2}>{l.name}</Text>
+                  <Text variant="caption" weight={600} color={l.onColor} style={{ opacity: 0.8 }}>{l.bookIds.length} livros</Text>
+                </PressableScale>
+              </Animated.View>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

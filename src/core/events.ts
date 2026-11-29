@@ -1,0 +1,37 @@
+/**
+ * Barramento de eventos tipado. É assim que módulos conversam sem se importar:
+ * quem produz o evento não sabe quem escuta.
+ *
+ * Para criar um evento novo, amplie `EventMap` no seu módulo:
+ *   declare module '@/core/events' { interface EventMap { 'meu:evento': { id: string } } }
+ */
+export interface EventMap {
+  'book:opened': { bookId: string };
+  'session:logged': { bookId: string; minutes: number; pages: number };
+  'note:created': { noteId: string; bookId: string };
+}
+
+type Handler<K extends keyof EventMap> = (payload: EventMap[K]) => void;
+
+class EventBus {
+  private handlers = new Map<keyof EventMap, Set<Handler<any>>>();
+
+  on<K extends keyof EventMap>(event: K, fn: Handler<K>) {
+    let set = this.handlers.get(event);
+    if (!set) this.handlers.set(event, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+
+  emit<K extends keyof EventMap>(event: K, payload: EventMap[K]) {
+    this.handlers.get(event)?.forEach((fn) => {
+      try {
+        fn(payload);
+      } catch (e) {
+        console.warn(`[events] erro em "${String(event)}"`, e);
+      }
+    });
+  }
+}
+
+export const events = new EventBus();

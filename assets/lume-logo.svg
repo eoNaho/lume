@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 260" fill="none">
+  <title>Lume — aplicativo de leitura</title>
+  <g transform="translate(0 0) scale(.5)" stroke="#EDE7DE" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 174c54-28 113-28 180 8v195c-61-34-120-34-180-7V174Z" stroke-width="20" />
+    <path d="M436 174c-54-28-113-28-180 8v195c61-34 120-34 180-7V174Z" stroke-width="20" />
+    <path d="M93 397c56-20 109-17 163 13 54-30 107-33 163-13" stroke-width="14" />
+  </g>
+  <path d="m128 31 8 22 22 8-22 8-8 22-8-22-22-8 22-8 8-22Z" fill="#C8372D" />
+  <text x="245" y="174" fill="#EDE7DE" font-family="Georgia, 'Times New Roman', serif" font-size="132" letter-spacing="-4">Lume</text>
+</svg>

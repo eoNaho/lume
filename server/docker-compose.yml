@@ -1,0 +1,36 @@
+# Lume Server + Tailscale.
+#   1) cp .env.example .env  e preencha TS_AUTHKEY
+#   2) docker compose up -d --build
+# O servidor fica em https://lume.<seu-tailnet>.ts.net (só na sua tailnet).
+# Para abrir ao público (Funnel), troque SERVE_CONFIG no .env para serve.funnel.json.
+services:
+  lume:
+    build: .
+    restart: unless-stopped
+    environment:
+      LUME_REGISTRATION: ${LUME_REGISTRATION:-invite}
+      LUME_QUOTA_MB: ${LUME_QUOTA_MB:-0}
+      LUME_MAX_UPLOAD_MB: ${LUME_MAX_UPLOAD_MB:-512}
+      LUME_BACKUP_HOUR: ${LUME_BACKUP_HOUR:-4}
+      LUME_BACKUP_KEEP: ${LUME_BACKUP_KEEP:-14}
+      LUME_BACKUP_DIR: /backups
+    volumes:
+      - ./data:/data
+      - ${BACKUP_PATH:-./backups}:/backups
+    # Para acessar também pela LAN sem Tailscale, descomente:
+    # ports: ["3000:3000"]
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
+    hostname: ${TS_HOSTNAME:-lume}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_HOSTNAME: ${TS_HOSTNAME:-lume}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/${SERVE_CONFIG:-serve.tailnet.json}
+      TS_USERSPACE: "true"
+    volumes:
+      - ./tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    depends_on: [lume]

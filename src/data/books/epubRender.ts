@@ -1,0 +1,188 @@
+import { bytesToBase64 } from './base64';
+import { resolvePath, type EpubPackage } from './epub';
+import type { ZipFile } from './zip';
+
+/**
+ * Transforma um capítulo de EPUB em uma página HTML autossuficiente para a WebView:
+ * imagens e CSS entram embutidos (a WebView não enxerga dentro do zip), scripts do livro saem,
+ * e o tema/fonte do app vencem o estilo do livro. Sem DOM: tudo por expressões regulares.
+ */
+
+export interface RenderTheme {
+  bg: string;
+  fg: string;
+  sub: string;
+  highlight: string;
+}
+
+export interface RenderOpts {
+  theme: RenderTheme;
+  /** Valor CSS de font-family. */
+  fontFamily: string;
+  fontSize: number;
+}
+
+export interface RenderCfg {
+  /** Posição inicial dentro do capítulo, 0..1. */
+  ratio: number;
+  highlights: string[];
+}
+
+const MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+};
+const mimeOf = (p: string) => MIME[p.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
+const MAX_INLINE = 6 * 1024 * 1024;
+
+async function dataUri(zip: ZipFile, path: string, cache: Map<string, string>): Promise<string | null> {
+  if (cache.has(path)) return cache.get(path)!;
+  const entry = zip.find(path);
+  if (!entry || entry.size > MAX_INLINE) return null;
+  try {
+    const uri = `data:${mimeOf(path)};base64,${bytesToBase64(await zip.read(entry))}`;
+    cache.set(path, uri);
+    return uri;
+  } catch {
+    return null;
+  }
+}
+
+/** Troca cada correspondência (assíncrona) de um regex pelo resultado de `fn`. */
+async function replaceAsync(input: string, re: RegExp, fn: (m: RegExpExecArray) => Promise<string>): Promise<string> {
+  let out = '';
+  let last = 0;
+  let m: RegExpExecArray | null;
+  re.lastIndex = 0;
+  while ((m = re.exec(input))) {
+    out += input.slice(last, m.index) + (await fn(m));
+    last = m.index + m[0].length;
+  }
+  return out + input.slice(last);
+}
+
+/** CSS do livro sem o que quebra na WebView: @import, fontes embutidas e url() que não resolvemos. */
+function cleanCss(css: string): string {
+  return css
+    .replace(/@import[^;]+;/gi, '')
+    .replace(/@font-face\s*\{[^}]*\}/gi, '')
+    .replace(/url\(\s*(?!["']?data:)[^)]*\)/gi, 'none');
+}
+
+export const escapeScript = (s: string) => s.replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '');
+
+export async function renderChapter(zip: ZipFile, pkg: EpubPackage, index: number, opts: RenderOpts, cfg: RenderCfg): Promise<string> {
+  const item = pkg.spine[index];
+  const raw = await zip.readText(item.path);
+  const images = new Map<string, string>();
+
+  // CSS: <link rel="stylesheet"> vira <style>
+  const head = /<head[\s\S]*?<\/head>/i.exec(raw)?.[0] ?? '';
+  let css = '';
+  for (const m of head.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/stylesheet/i.test(m[0])) continue;
+    const href = /href\s*=\s*["']([^"']+)["']/i.exec(m[0])?.[1];
+    if (!href) continue;
+    try {
+      css += cleanCss(await zip.readText(resolvePath(item.path, href))) + '\n';
+    } catch {
+      /* folha de estilo ausente */
+    }
+  }
+  for (const m of head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) css += cleanCss(m[1]) + '\n';
+
+  let body = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(raw)?.[1] ?? raw.replace(/<head[\s\S]*?<\/head>/i, '');
+  body = body.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '');
+
+  // imagens (<img src>, <image href|xlink:href>)
+  body = await replaceAsync(body, /(<(?:img|image)\b[^>]*?\s(?:src|xlink:href|href)\s*=\s*)(["'])([^"']+)\2/gi, async (m) => {
+    if (/^data:/i.test(m[3])) return m[0];
+    const uri = await dataUri(zip, resolvePath(item.path, m[3]), images);
+    return uri ? `${m[1]}${m[2]}${uri}${m[2]}` : `${m[1]}${m[2]}${m[2]}`;
+  });
+
+  return buildDocument(body, css, opts, cfg);
+}
+
+export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
+  return `
+  html{background:${theme.bg};-webkit-text-size-adjust:100%}
+  body{margin:0;padding:28px 24px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;line-height:1.62!important;word-wrap:break-word;overflow-wrap:anywhere}
+  body *{color:${theme.fg}!important;background:transparent!important;font-family:${fontFamily}!important;max-width:100%}
+  p{margin:0 0 .9em;text-align:left}
+  h1,h2,h3,h4{line-height:1.25;margin:1.2em 0 .6em}
+  a{text-decoration:underline;text-decoration-color:${theme.sub}}
+  img,svg,video{max-width:100%!important;height:auto!important}
+  img{display:block;margin:1em auto}
+  pre,code{white-space:pre-wrap}
+  mark.lume{background:${theme.highlight}!important;color:inherit!important;border-radius:3px}
+  ::selection{background:${theme.highlight}}
+  `;
+}
+
+/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado). */
+const BRIDGE = `
+(function(){
+  var cfg=window.__cfg||{r:0,hl:[]};
+  function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
+  function maxScroll(){ return Math.max(0,document.documentElement.scrollHeight-window.innerHeight); }
+  function ratio(){ var m=maxScroll(); return m<=0?1:Math.min(1,Math.max(0,window.scrollY/m)); }
+  var st;
+  window.addEventListener('scroll',function(){clearTimeout(st);st=setTimeout(function(){post({t:'scroll',r:ratio()});},120);},{passive:true});
+
+  function turn(d){
+    var step=window.innerHeight*0.88, max=maxScroll();
+    if(d>0){ if(window.scrollY>=max-4){post({t:'edge',d:1});return;} window.scrollTo(0,Math.min(max,window.scrollY+step)); }
+    else { if(window.scrollY<=4){post({t:'edge',d:-1});return;} window.scrollTo(0,Math.max(0,window.scrollY-step)); }
+  }
+  window.__turn=turn;
+
+  var down=null;
+  window.addEventListener('touchstart',function(e){var p=e.changedTouches[0];down={x:p.clientX,y:p.clientY,t:Date.now()};},{passive:true});
+  window.addEventListener('touchend',function(e){
+    if(!down) return; var p=e.changedTouches[0];
+    var tap=Date.now()-down.t<280&&Math.abs(p.clientX-down.x)<10&&Math.abs(p.clientY-down.y)<10; down=null;
+    if(!tap||String(window.getSelection())) return;
+    if(e.target.closest&&e.target.closest('a')) return;
+    turn(p.clientX/window.innerWidth<0.35?-1:1);
+  },{passive:true});
+
+  var sel;
+  document.addEventListener('selectionchange',function(){
+    clearTimeout(sel);
+    sel=setTimeout(function(){
+      var s=String(window.getSelection()).replace(/\\s+/g,' ').trim();
+      if(s.length>=8){ post({t:'highlight',q:s.slice(0,600)}); window.getSelection().removeAllRanges(); }
+    },900);
+  });
+
+  function mark(q){
+    if(!q) return false;
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null);
+    var n;
+    while((n=w.nextNode())){
+      var i=n.nodeValue.indexOf(q);
+      if(i<0||(n.parentNode&&n.parentNode.className==='lume')) continue;
+      var r=document.createRange(); r.setStart(n,i); r.setEnd(n,i+q.length);
+      var m=document.createElement('mark'); m.className='lume'; r.surroundContents(m); return true;
+    }
+    return false;
+  }
+  window.__mark=mark;
+
+  function restore(){ window.scrollTo(0,cfg.r*maxScroll()); }
+  function start(){ (cfg.hl||[]).forEach(mark); restore(); setTimeout(restore,250); setTimeout(function(){post({t:'ready',r:ratio(),h:document.documentElement.scrollHeight});},300); }
+  if(document.readyState==='complete') start(); else window.addEventListener('load',start);
+})();
+`;
+
+export function buildDocument(body: string, bookCss: string, opts: RenderOpts, cfg: RenderCfg): string {
+  const json = escapeScript(JSON.stringify({ r: Math.min(1, Math.max(0, cfg.ratio)), hl: cfg.highlights }));
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>${bookCss}</style><style>${readerCss(opts)}</style></head><body>${body}
+<script>window.__cfg=${json};</script><script>${BRIDGE}</script></body></html>`;
+}

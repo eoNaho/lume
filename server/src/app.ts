@@ -1,0 +1,67 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { scheduleBackups } from './backup.js';
+import { loadConfig, type Config } from './config.js';
+import { openDb, type DB } from './db.js';
+import authPlugin from './plugins/auth.js';
+import adminRoutes from './routes/admin.js';
+import authRoutes from './routes/auth.js';
+import fileRoutes from './routes/files.js';
+import statsRoutes from './routes/stats.js';
+import syncRoutes from './routes/sync.js';
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  db: DB;
+  config: Config;
+}
+
+export async function buildApp(overrides: Partial<Config> = {}, opts: { logger?: boolean } = {}): Promise<BuiltApp> {
+  const config = loadConfig(process.env, overrides);
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  const db = openDb(path.join(config.dataDir, 'lume.db'));
+
+  const app = Fastify({
+    logger: opts.logger === false ? false : { level: config.logLevel },
+    // Atrás do Tailscale Serve/Funnel ou de um proxy, o IP real vem no cabeçalho.
+    trustProxy: true,
+    bodyLimit: 1024 * 1024,
+  });
+
+  app.decorate('db', db);
+  app.decorate('config', config);
+
+  await app.register(rateLimit, { global: false });
+  await app.register(authPlugin);
+
+  app.get('/health', async () => ({ ok: true }));
+
+  /** O app consulta isto ao digitar a URL do servidor: confirma que é um servidor Lume e diz como cadastrar. */
+  app.get('/v1/info', async () => {
+    const users = (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n;
+    return {
+      name: 'lume-server',
+      version: '0.1.0',
+      registration: users === 0 ? 'open' : config.registration,
+      needsFirstUser: users === 0,
+      maxUploadBytes: config.maxUploadBytes,
+      quotaBytes: config.quotaBytes,
+    };
+  });
+
+  await app.register(authRoutes);
+  await app.register(syncRoutes);
+  await app.register(fileRoutes);
+  await app.register(statsRoutes);
+  await app.register(adminRoutes);
+
+  const stopBackups = scheduleBackups(db, config, { info: (m) => app.log.info(m), error: (e) => app.log.error(e) });
+  app.addHook('onClose', async () => {
+    stopBackups();
+    db.close();
+  });
+
+  return { app, db, config };
+}

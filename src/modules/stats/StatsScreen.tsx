@@ -1,0 +1,129 @@
+import { useEffect, useMemo } from 'react';
+import { View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { usePrefs } from '@/core/prefs';
+import { weekdayLetter } from '@/core/date';
+import { useNav } from '@/core/routes';
+import { useDocs } from '@/data/hooks';
+import { COLL } from '@/domain/actions';
+import type { Book, ReadingSession } from '@/domain/types';
+import { useTheme } from '@/theme/useTheme';
+import { Button } from '@/ui/Button';
+import { Ring } from '@/ui/Progress';
+import { Reveal, Screen } from '@/ui/Screen';
+import { Text } from '@/ui/Text';
+import { finishedThisYear, genreShares, lastWeek, longestStreak, minutesByDay } from './calc';
+
+const BAR_MAX = 90;
+
+function Bar({ minutes, max, index, active }: { minutes: number; max: number; index: number; active: boolean }) {
+  const { c, accent } = useTheme();
+  const h = useSharedValue(0);
+  useEffect(() => {
+    h.value = withDelay(
+      300 + index * 70,
+      withTiming((minutes / max) * BAR_MAX, { duration: 900, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System }),
+    );
+  }, [minutes, max, index, h]);
+  const style = useAnimatedStyle(() => ({ height: h.value }));
+  return <Animated.View style={[{ width: '100%', borderRadius: 8, backgroundColor: active ? accent : c.surface3 }, style]} />;
+}
+
+export function StatsScreen() {
+  const nav = useNav();
+  const { c, accent } = useTheme();
+  const prefs = usePrefs((s) => s.prefs);
+  const books = useDocs<Book>(COLL.books);
+  const sessions = useDocs<ReadingSession>(COLL.sessions);
+
+  const byDay = useMemo(() => minutesByDay(sessions), [sessions]);
+  const week = useMemo(() => lastWeek(byDay), [byDay]);
+  const weekTotal = week.reduce((a, d) => a + d.minutes, 0);
+  const max = Math.max(...week.map((d) => d.minutes), 1);
+  const done = finishedThisYear(books);
+  const goal = prefs.yearGoalBooks;
+  const pagesRead = books.reduce((a, b) => a + b.read, 0);
+  const hours = Math.round(sessions.reduce((a, s) => a + s.minutes, 0) / 60);
+  const genres = useMemo(() => genreShares(books), [books]);
+  const genreColors = [accent, '#D9CFC0', '#6B675F', '#3A3A3E'];
+
+  const tiles: [string, string, string, string][] = [
+    [pagesRead.toLocaleString('pt-BR'), 'páginas', c.text, c.bg],
+    [`${hours} h`, 'lendo', c.surface3, c.text],
+    [String(longestStreak(byDay)), 'dias recorde', accent, c.onAccent],
+  ];
+
+  return (
+    <Screen tabBar glow="right" contentStyle={{ gap: 12 }}>
+      <Reveal style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <Text variant="display">Seu ano</Text>
+        <Text variant="small" color="dim">{new Date().getFullYear()}</Text>
+      </Reveal>
+
+      <Reveal i={1}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <Ring value={done / goal}>
+            <Text variant="headline" size={34}>{done}</Text>
+            <Text variant="caption" color="dim">de {goal} livros</Text>
+          </Ring>
+          <View style={{ flex: 1 }}>
+            <Text variant="title">Meta anual</Text>
+            <Text variant="small" color="dim" style={{ marginTop: 4, lineHeight: 19 }}>
+              {done >= goal ? 'Meta batida!' : `Faltam ${goal - done} ${goal - done === 1 ? 'livro' : 'livros'} para chegar lá.`}
+            </Text>
+          </View>
+        </View>
+      </Reveal>
+
+      <Reveal i={2}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 18 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text variant="title" size={15}>Minutos nesta semana</Text>
+            <Text variant="small" color="dim">{weekTotal} min</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 140, marginTop: 14 }}>
+            {week.map((d, i) => (
+              <View key={d.day} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+                <Text variant="caption" color="dim">{d.minutes}</Text>
+                <Bar minutes={d.minutes} max={max} index={i} active={d.today} />
+                <Text variant="caption" color="dim">{weekdayLetter(d.day)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </Reveal>
+
+      <Reveal i={3} style={{ flexDirection: 'row', gap: 8 }}>
+        {tiles.map(([v, k, bg, fg]) => (
+          <View key={k} style={{ flex: 1, backgroundColor: bg, borderRadius: 20, padding: 14 }}>
+            <Text variant="headline" size={26} color={fg}>{v}</Text>
+            <Text variant="caption" weight={600} color={fg}>{k}</Text>
+          </View>
+        ))}
+      </Reveal>
+
+      <Reveal i={4}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18 }}>
+          <Text variant="title" size={15}>Gêneros</Text>
+          <View style={{ flexDirection: 'row', height: 14, borderRadius: 8, overflow: 'hidden', gap: 3, marginTop: 12 }}>
+            {genres.map((g, i) => (
+              <View key={g.genre} style={{ flex: g.share, backgroundColor: genreColors[i % genreColors.length] }} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 }}>
+            {genres.map((g, i) => (
+              <View key={g.genre} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: genreColors[i % genreColors.length] }} />
+                <Text variant="small" color="dim">{g.genre} {g.pct}%</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </Reveal>
+
+      <Reveal i={5}>
+        <Button label="Ver coleção de lidos →" variant="light" size="lg" onPress={() => nav.navigate('Collections', {})} />
+      </Reveal>
+    </Screen>
+  );
+}

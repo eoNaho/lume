@@ -1,0 +1,59 @@
+import { create } from 'zustand';
+import { docStore, type Doc } from '@/data/docStore';
+import { DEFAULT_ACCENT, type ThemeMode } from '@/theme/tokens';
+import type { CoverEffect } from '@/theme/fx';
+
+/** Preferências do usuário. Ficam na coleção "settings", então também sincronizam. */
+export interface Prefs extends Doc {
+  id: 'prefs';
+  name: string;
+  mode: ThemeMode;
+  accent: string;
+  readerFont: 'serif' | 'sans' | 'mono';
+  readerSize: number;
+  readerTheme: number;
+  dailyGoalMin: number;
+  yearGoalBooks: number;
+  /** Desgaste visual das capas e lombadas. */
+  coverEffect: CoverEffect;
+  /** Id do tema escolhido ('builtin:…' ou 'th_…'). Vazio = usar `mode` e `accent`. */
+  themeId: string;
+}
+
+export const defaultPrefs: Prefs = {
+  id: 'prefs',
+  name: 'Leitor',
+  mode: 'amoled',
+  accent: DEFAULT_ACCENT,
+  readerFont: 'serif',
+  readerSize: 17,
+  readerTheme: 3,
+  dailyGoalMin: 30,
+  yearGoalBooks: 30,
+  coverEffect: 'vhs',
+  themeId: '',
+};
+
+interface PrefsStore {
+  prefs: Prefs;
+  hydrate: () => void;
+  set: (patch: Partial<Omit<Prefs, 'id'>>) => void;
+}
+
+export const usePrefs = create<PrefsStore>((set, get) => ({
+  prefs: defaultPrefs,
+  hydrate: () => {
+    const saved = docStore.get<Prefs>('settings', 'prefs');
+    set({ prefs: { ...defaultPrefs, ...saved } });
+    // se outra origem (a nuvem) alterar, reflete na hora
+    docStore.subscribe('settings', () => {
+      const next = docStore.get<Prefs>('settings', 'prefs');
+      if (next) set({ prefs: { ...defaultPrefs, ...next } });
+    });
+  },
+  set: (patch) => {
+    const next = { ...get().prefs, ...patch };
+    set({ prefs: next });
+    void docStore.put('settings', next);
+  },
+}));

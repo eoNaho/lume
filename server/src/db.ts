@@ -1,0 +1,119 @@
+import Database from 'better-sqlite3';
+
+export type DB = Database.Database;
+
+/**
+ * Migrações em ordem. NUNCA edite uma já publicada: acrescente uma nova no fim.
+ * A posição na lista é a versão (`PRAGMA user_version`).
+ */
+const MIGRATIONS: string[] = [
+  /* 1 — base */ `
+  CREATE TABLE users (
+    id            TEXT PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name  TEXT NOT NULL,
+    pass_hash     TEXT NOT NULL,
+    avatar_color  TEXT NOT NULL DEFAULT '#C8372D',
+    share         INTEGER NOT NULL DEFAULT 1,
+    is_admin      INTEGER NOT NULL DEFAULT 0,
+    disabled      INTEGER NOT NULL DEFAULT 0,
+    created_at    INTEGER NOT NULL
+  );
+
+  CREATE TABLE sessions (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash   TEXT NOT NULL UNIQUE,
+    device_name  TEXT NOT NULL DEFAULT '',
+    created_at   INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    expires_at   INTEGER NOT NULL
+  );
+  CREATE INDEX sessions_user ON sessions(user_id);
+
+  CREATE TABLE invites (
+    code       TEXT PRIMARY KEY,
+    created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+    used_at    INTEGER
+  );
+
+  -- Todas as coleções do app (livros, notas, sessões, preferências...) em uma tabela.
+  -- Coleção nova no app = zero migração aqui.
+  CREATE TABLE docs (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    collection TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    data       TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    seq        INTEGER NOT NULL,
+    PRIMARY KEY (user_id, collection, id)
+  );
+  CREATE INDEX docs_seq ON docs(user_id, seq);
+
+  CREATE TABLE counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+  INSERT INTO counters (name, value) VALUES ('seq', 0);
+
+  CREATE TABLE files (
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id     TEXT NOT NULL,
+    filename    TEXT NOT NULL,
+    mime        TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    sha256      TEXT NOT NULL,
+    uploaded_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, book_id)
+  );
+
+  -- Projeção das sessões de leitura (vem dos docs da coleção "sessions").
+  -- Um registro por aparelho, por dia e por livro, então vários aparelhos somam em vez de se sobrescrever.
+  CREATE TABLE reading_days (
+    user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day       TEXT NOT NULL,
+    book_id   TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    minutes   INTEGER NOT NULL,
+    pages     INTEGER NOT NULL,
+    PRIMARY KEY (user_id, day, book_id, device_id)
+  );
+  CREATE INDEX reading_days_day ON reading_days(day);
+
+  CREATE TABLE activity (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type    TEXT NOT NULL,
+    ref     TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    at      INTEGER NOT NULL,
+    UNIQUE (user_id, type, ref)
+  );
+  CREATE INDEX activity_at ON activity(at);
+  `,
+];
+
+export function openDb(file: string): DB {
+  const db = new Database(file);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  migrate(db);
+  return db;
+}
+
+function migrate(db: DB) {
+  const current = db.pragma('user_version', { simple: true }) as number;
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    db.transaction(() => {
+      db.exec(MIGRATIONS[v]);
+      db.pragma(`user_version = ${v + 1}`);
+    })();
+  }
+}
+
+export function nextSeq(db: DB): number {
+  const row = db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'seq' RETURNING value").get() as { value: number };
+  return row.value;
+}

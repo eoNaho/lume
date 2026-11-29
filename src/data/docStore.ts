@@ -1,0 +1,236 @@
+import * as SQLite from 'expo-sqlite';
+
+/**
+ * Armazenamento por documentos em cima do SQLite.
+ *
+ * Por que documentos e não uma tabela por entidade?
+ *  - Um módulo novo declara `collections: ['minhaColecao']` e já pode gravar, sem migração.
+ *  - Toda gravação marca o documento como "sujo" (dirty), e o motor de sincronização só
+ *    precisa enviar os sujos. A mesma estrutura serve ao app local e à nuvem.
+ *
+ * Leitura é síncrona (cache em memória carregado no boot); escrita atualiza o cache na hora
+ * e persiste em seguida, então a UI nunca espera o disco.
+ */
+
+export interface Doc {
+  id: string;
+}
+
+export interface RemoteDoc {
+  collection: string;
+  id: string;
+  /** JSON do documento já serializado. */
+  json: string;
+  updatedAt: number;
+  deleted: boolean;
+}
+
+interface Row {
+  collection: string;
+  id: string;
+  json: string;
+  updated_at: number;
+  deleted: number;
+  dirty: number;
+}
+
+type Listener = () => void;
+
+const SCHEMA = `
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS docs (
+  collection TEXT NOT NULL,
+  id         TEXT NOT NULL,
+  json       TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted    INTEGER NOT NULL DEFAULT 0,
+  dirty      INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (collection, id)
+);
+CREATE INDEX IF NOT EXISTS docs_dirty ON docs(dirty) WHERE dirty = 1;
+CREATE TABLE IF NOT EXISTS meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`;
+
+const EMPTY: readonly never[] = Object.freeze([]) as readonly never[];
+
+class DocStore {
+  private db!: SQLite.SQLiteDatabase;
+  private cache = new Map<string, Map<string, unknown>>();
+  private snaps = new Map<string, readonly unknown[]>();
+  private listeners = new Map<string, Set<Listener>>();
+  private anyListeners = new Set<Listener>();
+  /** Última data conhecida de cada documento. Garante que uma edição local sempre seja mais nova que a já vista. */
+  private stamps = new Map<string, number>();
+
+  async init(collections: string[]) {
+    this.db = await SQLite.openDatabaseAsync('lume.db');
+    await this.db.execAsync(SCHEMA);
+    for (const c of new Set(collections)) await this.load(c);
+  }
+
+  private async load(collection: string) {
+    const rows = await this.db.getAllAsync<Row>(
+      'SELECT * FROM docs WHERE collection = ? AND deleted = 0',
+      [collection],
+    );
+    const map = new Map<string, unknown>();
+    for (const r of rows) {
+      map.set(r.id, JSON.parse(r.json));
+      this.stamps.set(`${collection}/${r.id}`, r.updated_at);
+    }
+    this.cache.set(collection, map);
+    this.snaps.delete(collection);
+  }
+
+  // ---------- leitura (síncrona, vinda do cache) ----------
+
+  /** Lista estável: só muda de referência quando a coleção muda. Ideal para useSyncExternalStore. */
+  snapshot<T extends Doc>(collection: string): readonly T[] {
+    const cached = this.snaps.get(collection);
+    if (cached) return cached as readonly T[];
+    const map = this.cache.get(collection);
+    if (!map) return EMPTY;
+    const list = Array.from(map.values());
+    this.snaps.set(collection, list);
+    return list as readonly T[];
+  }
+
+  get<T extends Doc>(collection: string, id: string): T | undefined {
+    return this.cache.get(collection)?.get(id) as T | undefined;
+  }
+
+  // ---------- escrita ----------
+
+  /**
+   * Grava um documento. Por padrão fica "sujo" e será enviado na próxima sincronização.
+   * `seed: true` grava sem enviar e com data 0, assim qualquer dado real da nuvem vence os exemplos.
+   */
+  async put<T extends Doc>(collection: string, doc: T, opts: { seed?: boolean } = {}) {
+    const updatedAt = opts.seed ? 0 : this.nextStamp(collection, doc.id);
+    this.stamps.set(`${collection}/${doc.id}`, updatedAt);
+    const dirty = opts.seed ? 0 : 1;
+    this.cacheSet(collection, doc);
+    this.notify(collection);
+    await this.db.runAsync(
+      `INSERT INTO docs (collection, id, json, updated_at, deleted, dirty) VALUES (?, ?, ?, ?, 0, ?)
+       ON CONFLICT(collection, id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, deleted = 0, dirty = excluded.dirty`,
+      [collection, doc.id, JSON.stringify(doc), updatedAt, dirty],
+    );
+  }
+
+  /** Remove com "tombstone": a linha fica marcada como apagada para a exclusão chegar à nuvem. */
+  async remove(collection: string, id: string) {
+    this.cache.get(collection)?.delete(id);
+    this.snaps.delete(collection);
+    this.notify(collection);
+    const stamp = this.nextStamp(collection, id);
+    this.stamps.set(`${collection}/${id}`, stamp);
+    await this.db.runAsync(
+      `UPDATE docs SET deleted = 1, dirty = 1, updated_at = ? WHERE collection = ? AND id = ?`,
+      [stamp, collection, id],
+    );
+  }
+
+  // ---------- observação ----------
+
+  subscribe(collection: string, fn: Listener) {
+    let set = this.listeners.get(collection);
+    if (!set) this.listeners.set(collection, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+
+  /** Dispara em qualquer mudança de qualquer coleção. Usado pelo motor de sincronização. */
+  onAnyChange(fn: Listener) {
+    this.anyListeners.add(fn);
+    return () => this.anyListeners.delete(fn);
+  }
+
+  // ---------- suporte à sincronização ----------
+
+  async dirtyDocs(limit = 200): Promise<RemoteDoc[]> {
+    const rows = await this.db.getAllAsync<Row>(
+      'SELECT * FROM docs WHERE dirty = 1 ORDER BY updated_at ASC LIMIT ?',
+      [limit],
+    );
+    return rows.map((r) => ({
+      collection: r.collection,
+      id: r.id,
+      json: r.json,
+      updatedAt: r.updated_at,
+      deleted: r.deleted === 1,
+    }));
+  }
+
+  /** Só limpa o "sujo" se o documento não mudou durante o envio. */
+  async markClean(docs: RemoteDoc[]) {
+    for (const d of docs) {
+      await this.db.runAsync(
+        'UPDATE docs SET dirty = 0 WHERE collection = ? AND id = ? AND updated_at = ?',
+        [d.collection, d.id, d.updatedAt],
+      );
+    }
+  }
+
+  /** Aplica o que veio da nuvem. Vence a alteração mais recente (last-write-wins). */
+  async applyRemote(docs: RemoteDoc[]) {
+    const touched = new Set<string>();
+    for (const d of docs) {
+      const local = await this.db.getFirstAsync<Row>(
+        'SELECT updated_at FROM docs WHERE collection = ? AND id = ?',
+        [d.collection, d.id],
+      );
+      if (local && local.updated_at > d.updatedAt) continue;
+      this.stamps.set(`${d.collection}/${d.id}`, d.updatedAt);
+      await this.db.runAsync(
+        `INSERT INTO docs (collection, id, json, updated_at, deleted, dirty) VALUES (?, ?, ?, ?, ?, 0)
+         ON CONFLICT(collection, id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, deleted = excluded.deleted, dirty = 0`,
+        [d.collection, d.id, d.json, d.updatedAt, d.deleted ? 1 : 0],
+      );
+      if (this.cache.has(d.collection)) {
+        if (d.deleted) this.cache.get(d.collection)!.delete(d.id);
+        else this.cacheSet(d.collection, JSON.parse(d.json) as Doc);
+        touched.add(d.collection);
+      }
+    }
+    touched.forEach((c) => this.notify(c));
+  }
+
+  // ---------- meta (chave/valor, não sincroniza) ----------
+
+  async getMeta(key: string): Promise<string | null> {
+    const r = await this.db.getFirstAsync<{ value: string }>('SELECT value FROM meta WHERE key = ?', [key]);
+    return r?.value ?? null;
+  }
+
+  async setMeta(key: string, value: string) {
+    await this.db.runAsync(
+      'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      [key, value],
+    );
+  }
+
+  // ---------- internos ----------
+
+  /** Agora, ou 1 ms depois da última versão conhecida, o que for maior (protege contra relógio atrasado). */
+  private nextStamp(collection: string, id: string) {
+    return Math.max(Date.now(), (this.stamps.get(`${collection}/${id}`) ?? 0) + 1);
+  }
+
+  private cacheSet(collection: string, doc: Doc) {
+    let map = this.cache.get(collection);
+    if (!map) this.cache.set(collection, (map = new Map()));
+    map.set(doc.id, doc);
+    this.snaps.delete(collection);
+  }
+
+  private notify(collection: string) {
+    this.listeners.get(collection)?.forEach((fn) => fn());
+    this.anyListeners.forEach((fn) => fn());
+  }
+}
+
+export const docStore = new DocStore();

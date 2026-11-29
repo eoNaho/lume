@@ -1,0 +1,69 @@
+import { File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import type { BookFormat } from '@/domain/types';
+import { cbzPages, imageMime } from './cbz';
+import { estimatePages, parseEpub, spineWeights } from './epub';
+import { openZipFile } from './source';
+import type { ZipFile } from './zip';
+
+export interface BookMeta {
+  title?: string;
+  author?: string;
+  pages?: number;
+  /** data URI JPEG pequena. */
+  thumb?: string;
+}
+
+/** Reduz a imagem da capa para ~240 px de largura: cabe no documento e vai junto na sincronização. */
+async function thumbnail(bytes: Uint8Array, name: string): Promise<string | undefined> {
+  const tmp = new File(Paths.cache, `cover-${Date.now()}.${name.split('.').pop() ?? 'jpg'}`);
+  try {
+    tmp.create({ overwrite: true });
+    tmp.write(bytes);
+    const ctx = ImageManipulator.manipulate(tmp.uri);
+    ctx.resize({ width: 240 });
+    const img = await ctx.renderAsync();
+    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+    return out.base64 ? `data:image/jpeg;base64,${out.base64}` : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (tmp.exists) tmp.delete();
+  }
+}
+
+async function epubMeta(zip: ZipFile): Promise<BookMeta> {
+  const pkg = await parseEpub(zip);
+  let thumb: string | undefined;
+  if (pkg.coverPath) {
+    try {
+      thumb = await thumbnail(await zip.read(pkg.coverPath), pkg.coverPath);
+    } catch {
+      /* capa ilegível: segue com a capa gerada */
+    }
+  }
+  return { title: pkg.title, author: pkg.author, pages: estimatePages(spineWeights(zip, pkg)), thumb };
+}
+
+async function cbzMeta(zip: ZipFile): Promise<BookMeta> {
+  const pages = cbzPages(zip);
+  if (pages.length === 0) throw new Error('Nenhuma imagem encontrada neste arquivo.');
+  return { pages: pages.length, thumb: await thumbnail(await zip.read(pages[0]), pages[0]) };
+}
+
+/** Lê título, autor, páginas e capa de dentro do arquivo. Nunca falha: sem metadados, o livro entra com o nome do arquivo. */
+export async function readMetadata(file: File, format: BookFormat): Promise<BookMeta> {
+  if (format !== 'epub' && format !== 'cbz') return {};
+  let handle: Awaited<ReturnType<typeof openZipFile>> | null = null;
+  try {
+    handle = await openZipFile(file);
+    return format === 'epub' ? await epubMeta(handle.zip) : await cbzMeta(handle.zip);
+  } catch {
+    // .cbr é RAR de verdade (não zip): sem leitura de metadados por enquanto
+    return {};
+  } finally {
+    handle?.close();
+  }
+}
+
+export { imageMime };

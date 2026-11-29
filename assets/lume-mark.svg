@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <title>Lume — símbolo</title>
+  <g stroke="#EDE7DE" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 174c54-28 113-28 180 8v195c-61-34-120-34-180-7V174Z" stroke-width="20" />
+    <path d="M436 174c-54-28-113-28-180 8v195c61-34 120-34 180-7V174Z" stroke-width="20" />
+    <path d="M93 397c56-20 109-17 163 13 54-30 107-33 163-13" stroke-width="14" />
+  </g>
+  <path d="m256 67 15 43 43 15-43 15-15 43-15-43-43-15 43-15 15-43Z" fill="#C8372D" />
+</svg>

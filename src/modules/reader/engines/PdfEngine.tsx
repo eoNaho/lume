@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
+import type { ReaderEngineProps } from '@/core/module';
+import { bytesToBase64 } from '@/data/books/base64';
+import { buildPdfDocument } from '@/data/books/pdfHtml';
+import { setPages } from '@/domain/actions';
+import { EngineMessage, MISSING_FILE } from './EngineMessage';
+import { useBookFile } from './useBookFile';
+
+/** O PDF inteiro passa para a página como base64; acima disso a WebView costuma ficar sem memória. */
+const MAX_BYTES = 40 * 1024 * 1024;
+
+const isDark = (hex: string) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 90;
+};
+
+/** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
+export function PdfEngine({ book, theme, initialPage, onPage }: ReaderEngineProps) {
+  const fileState = useBookFile(book);
+  const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const web = useRef<WebViewHandle>(null);
+  const bytes = useRef<string | null>(null);
+  const started = useRef(false);
+
+  const html = useMemo(() => {
+    // lazy: só carrega 1,4 MB de pdf.js quando alguém abre um PDF
+    const { PDF_JS, PDF_WORKER_JS } = require('./pdfjs.generated') as typeof import('./pdfjs.generated');
+    return buildPdfDocument(PDF_JS, PDF_WORKER_JS, { bg: theme.bg, invert: isDark(theme.bg) });
+  }, [theme.bg]);
+
+  useEffect(() => {
+    if (fileState.state !== 'ready') return;
+    try {
+      if (fileState.file.size > MAX_BYTES) throw new Error('PDF maior que 40 MB. Divida o arquivo ou reduza o tamanho para ler aqui.');
+      bytes.current = bytesToBase64(fileState.file.bytesSync());
+      setReady(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [fileState.state, book.id]);
+
+  const onMessage = useCallback(
+    (e: WebViewMessageEvent) => {
+      let m: { t: string; n?: number; p?: number; m?: string };
+      try {
+        m = JSON.parse(e.nativeEvent.data);
+      } catch {
+        return;
+      }
+      if (m.t === 'ready' && bytes.current && !started.current) {
+        started.current = true;
+        const first = Math.max(1, initialPage || 1);
+        web.current?.injectJavaScript(`window.__load(${JSON.stringify(bytes.current)},${first});true;`);
+      } else if (m.t === 'pages' && m.n) void setPages(book, m.n);
+      else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
+      else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
+    },
+    [book, initialPage, onPage],
+  );
+
+  if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
+  if (error) return <EngineMessage theme={theme} title="Não consegui abrir este PDF" body={error} />;
+  if (!ready) return <EngineMessage theme={theme} title="Abrindo…" busy />;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <WebView
+        ref={web}
+        source={{ html, baseUrl: 'about:blank' }}
+        originWhitelist={['*']}
+        onMessage={onMessage}
+        javaScriptEnabled
+        allowFileAccess={false}
+        scalesPageToFit
+        setSupportMultipleWindows={false}
+        overScrollMode="never"
+        style={{ flex: 1, backgroundColor: theme.bg }}
+        containerStyle={{ backgroundColor: theme.bg }}
+      />
+    </View>
+  );
+}

@@ -1,0 +1,211 @@
+# Lume
+
+<p align="center">
+  <img src="assets/readme-banner.png" alt="Livros iluminados por uma luz quente sobre um fundo escuro" width="100%">
+</p>
+
+**Sua biblioteca, no seu ritmo.** Lume é um app open source de leitura para Android e iOS, feito com React Native e Expo. Organize livros, leia EPUB, PDF e CBZ, acompanhe seu progresso e mantenha seus dados no aparelho. Se quiser, conecte seu próprio servidor para sincronizar entre dispositivos.
+
+O projeto combina uma interface pensada para leitura — incluindo tema AMOLED — com uma arquitetura modular em que cada função pode ser adicionada sem acoplar os módulos entre si.
+
+## Navegação
+
+- [Começar](#começar)
+- [Recursos](#recursos)
+- [Arquitetura](#arquitetura)
+- [AMOLED](#amoled)
+- [Temas e efeitos de capa](#temas-e-efeito-de-capa)
+- [Dados e sincronização](#dados-e-sincronização)
+- [Servidor próprio](#servidor-próprio)
+- [Formatos de leitura](#formatos-de-leitura)
+- [Limitações conhecidas](#o-que-ainda-não-está-pronto)
+- [Contribuir](#contribuir)
+- [Licença](#licença)
+
+## Começar
+
+### Requisitos
+
+- Node.js e npm
+- Para rodar no Android localmente: Android SDK configurado (`ANDROID_HOME` ou `android/local.properties`)
+- Para rodar no iOS localmente: macOS e Xcode
+
+### Instalar e iniciar
+
+```bash
+npm install
+npx expo start
+```
+
+Abra o app no aparelho com **Expo Go** pelo QR code. Para um build nativo de desenvolvimento:
+
+```bash
+npx expo run:android
+npx expo run:ios
+```
+
+O endereço do servidor é opcional. Copie `.env.example` para `.env` para sugerir um endereço durante o desenvolvimento. Na primeira abertura, o app cria livros, notas e sessões fictícios de exemplo; para iniciar sem eles, defina `seedSampleData: false` em `src/config.ts`.
+
+### Verificações
+
+```bash
+npx tsc --noEmit
+npm test
+```
+
+Os testes do servidor são independentes: `cd server && npm test`.
+
+## Recursos
+
+### Recursos por tela
+
+| Tela | Módulo | Destaques |
+|---|---|---|
+| Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
+| Estante | `library` | prateleiras por gênero, livros "caem" na prateleira |
+| Explorar | `explore` | busca sem acento, filtro por gênero, listas |
+| Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas |
+| Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda), painel de fonte/tamanho/tema. Reabre onde parou |
+| Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar, renomear, apagar e adicionar livros pela tela do livro; fileira de lombadas animada |
+| Estatísticas | `stats` | anel da meta anual, barras da semana, recorde, gêneros |
+| Notas | `notes` | grifos e anotações, filtro, segure para apagar; **exportar em Markdown** pela tela do livro |
+| Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas |
+| Lembrete | `reminder` | aviso diário no horário que você escolher; some quando a meta do dia já foi batida |
+| Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
+| Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |
+| Arquivos | `files` | importar EPUB/PDF/CBZ do aparelho (título, autor, páginas e capa saem de dentro do arquivo); enviar e baixar do servidor na tela do livro |
+| Placar | `ranking` | horas por pessoa (7 dias, mês, ano, tudo), sequência e livros terminados, top 3 no Início |
+
+## AMOLED
+
+`src/theme/tokens.ts` define três paletas. A **AMOLED** usa `#000000` no fundo (pixels desligados) e sobe só um degrau de cinza para os cartões. É o tema padrão. Em **Ajustes → Tema** dá para trocar; "Sistema" segue o aparelho (escuro vira AMOLED). No leitor, o tema "Noite" também é preto puro. `app.json` já define `userInterfaceStyle: dark` e fundo preto na splash e no Android.
+
+## Arquitetura
+
+```
+src/
+  core/      registro de módulos, slots, eventos, rotas, preferências, boot
+  data/      banco por documentos (SQLite) + motor de sincronização
+  domain/    entidades compartilhadas e ações de escrita
+  theme/     paletas, fontes, useTheme
+  ui/        Text, Button, Cover, Screen, Progress, Segmented, motion...
+  modules/   uma pasta por função
+```
+
+### O contrato de módulo (`src/core/module.ts`)
+
+Um módulo é um objeto que **declara** o que oferece. O núcleo lê isso e monta tudo:
+
+```ts
+export default defineModule({
+  id: 'meu-modulo',
+  dependsOn: ['library'],                 // opcional: o app avisa no boot se faltar
+  collections: ['books', 'minhaColecao'], // coleções que lê ou grava
+  tabs:    [{ name: 'X', title: 'X', icon: 'home', order: 5, component: XScreen }],
+  screens: [{ name: 'XDetalhe', component: XDetalheScreen }],
+  slots:   [{ slot: 'home.body', order: 20, component: MeuWidget }],
+  formats: [{ id: 'epub', label: 'EPUB', extensions: ['.epub'], Reader: EpubReader }],
+  seed:    async () => { /* dados de exemplo */ },
+  setup:   () => { /* roda uma vez no boot */ },
+});
+```
+
+Na partida (`src/core/boot.ts`) o app valida os manifestos (id repetido, dependência faltando ou circular, rota duplicada dão erro claro), abre o banco com a **união** das coleções declaradas, roda os `seed` e `setup` e liga a sincronização. Abas e telas entram na navegação sozinhas.
+
+### Três jeitos de módulos conversarem (sem se importar)
+
+1. **Slots** — pontos de extensão nomeados. O Início renderiza `<Slot name="home.body" />`; o módulo `stats` encaixa a meta e a sequência ali sem o Início saber que ele existe. Slots atuais: `home.header`, `home.body`, `detail.actions`, `settings.sections`. Para criar um, acrescente a chave em `SlotPropsMap` e ponha `<Slot />` na tela.
+2. **Eventos** — `events.emit('session:logged', {...})` / `events.on(...)`. Atuais: `book:opened`, `session:logged`, `note:created`. Amplie `EventMap` para criar outros.
+3. **Rotas por nome** — `nav.navigate('BookDetail', { bookId })`. Cada módulo amplia `RouteMap` (veja `BookDetailScreen.tsx`), então a tipagem cresce junto.
+
+### Como adicionar uma função nova (exemplo: "Desafio de leitura")
+
+1. Crie `src/modules/challenge/index.ts`:
+   ```ts
+   import { defineModule } from '@/core/module';
+   import { ChallengeCard } from './ChallengeCard';
+
+   export default defineModule({
+     id: 'challenge',
+     collections: ['sessions', 'challenges'],
+     slots: [{ slot: 'home.body', order: 15, component: ChallengeCard }],
+   });
+   ```
+2. Em `src/modules/index.ts`, importe e acrescente `challenge` à lista.
+3. Pronto: o card aparece no Início, os dados entram no banco e **sincronizam sozinhos**. Para desligar, comente a linha.
+
+O mesmo vale para uma aba nova (`tabs`), uma tela (`screens`) ou um formato de livro (`formats`).
+
+## Temas e efeito de capa
+
+- **Efeito nas capas** (Ajustes): Nenhum, Fosco, Papel e **Fita VHS** (riscos, grão, vinco, desgaste de borda, brilho). Vale para a Estante, a Coleção (lombadas e a pilha de capas atrás da capa em foco) e qualquer lugar que use `Cover`. É desenhado por código (`src/theme/fx.ts` + `src/ui/CoverFx.tsx`), determinístico por livro: o mesmo livro tem sempre os mesmos riscos.
+- **Temas** (módulo `themes`): 5 prontos e os seus. Um tema são 3 cores (fundo, texto, destaque) + base clara/escura + efeito de capa; o resto da paleta é derivado (`src/theme/packs.ts`). Segure um tema para editar (nos prontos vira uma cópia). O editor avisa quando o contraste fica ruim. Seus temas sincronizam pela coleção `themes`. Exportar/Importar usa arquivo `.lumetheme.json`.
+- Sem tema escolhido, valem `mode` e `accent` como antes. Para remover o sistema de temas, comente `themes` em `src/modules/index.ts`.
+
+## Gerador de módulo
+
+`npm run new:module metas-semanais` cria `src/modules/metas-semanais/` (index + uma seção nos Ajustes) e registra em `src/modules/index.ts`. `test/modules.test.ts` garante que toda pasta está registrada, ids são únicos e `dependsOn` aponta para módulos existentes.
+
+## Dados e sincronização
+
+`src/data/docStore.ts` guarda tudo como **documentos por coleção** em SQLite. Uma coleção nova não exige migração. Toda gravação marca o documento como "sujo", e o motor (`src/data/sync/engine.ts`) envia os sujos e baixa as mudanças:
+
+- **Offline primeiro**: o app lê e grava no aparelho; a rede só entra em segundo plano. Sem internet, os documentos continuam sujos e vão na próxima tentativa.
+- **Quando sincroniza**: 2,5 s depois de uma mudança, ao voltar ao primeiro plano e a cada 60 s.
+- **Conflito**: vence a gravação mais recente (last-write-wins). Uma edição local sempre recebe data maior que a última versão conhecida, mesmo com o relógio do aparelho atrasado.
+- **Exclusão**: vira um "tombstone" que também chega à nuvem.
+
+### Servidor próprio
+
+O backend fica em `server/` (Fastify + SQLite, um contêiner) e fala com o app por HTTPS dentro do seu Tailscale. Passo a passo em [`server/README.md`](server/README.md). Resumo:
+
+1. No computador/VPS que vai guardar tudo: `cd server && cp .env.example .env`, preencha `TS_AUTHKEY` e rode `docker compose up -d --build`.
+2. No celular, instale o Tailscale e entre na mesma conta.
+3. No app: **Ajustes → Conta e servidor**, digite `https://lume.<sua-tailnet>.ts.net`, **Conectar** e crie a conta. A primeira conta vira administradora; as outras entram com convite (`docker compose exec lume node dist/cli.js invite`).
+
+**O que o servidor faz:** uma conta por pessoa (biblioteca, progresso e horas separados); sincroniza os documentos; guarda os arquivos dos livros; soma as horas de todos os aparelhos da pessoa (sequência e metas), monta o placar e a atividade entre perfis (só de quem deixou "Aparecer no placar" ligado); e faz backup diário do banco e dos arquivos.
+
+**Vários aparelhos:** cada sessão de leitura é gravada com o id do aparelho (`dia-livro-aparelho`), então ler no celular e no tablet no mesmo dia soma em vez de um sobrescrever o outro.
+
+**Sem servidor:** o app funciona 100% local; a sincronização só liga depois do login.
+
+Para outro backend, implemente `SyncAdapter` (`src/data/sync/types.ts`, são 3 métodos) e chame `syncEngine.setAdapter(...)`; o exemplo é `src/data/sync/serverAdapter.ts`.
+
+## Formatos de leitura
+
+O leitor cuida da moldura (barra, progresso, ajustes, tempo de leitura) e entrega o conteúdo ao motor do formato do livro. Um motor é um componente que recebe `ReaderEngineProps` e é registrado em `formats` no módulo `reader`. Os motores ficam em `src/modules/reader/engines/`; o que não depende de React Native (zip, EPUB, HTML) fica em `src/data/books/` e tem testes em Node.
+
+- **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Grifo: selecione o texto e espere um instante.
+- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `engines/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 40 MB por PDF.
+- **CBZ** (`CbzEngine`): lê as imagens do zip sob demanda, com as duas seguintes já preparadas. O botão no canto alterna quadrinho (→) e mangá (←).
+
+Novo formato = novo componente + um item em `formats`; nada mais muda.
+
+## O que ainda NÃO está pronto
+
+- **CBR** (RAR de verdade) não abre; o app avisa para converter para CBZ. CBZ também não tem zoom por pinça.
+- **PDF grande** (acima de 40 MB) não abre; EPUB e CBZ não têm esse limite.
+- **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto; links internos do livro e sumário ainda não têm tela.
+- **Metadados de PDF e CBR**: título vem do nome do arquivo; o PDF ganha o número de páginas na primeira abertura, mas não ganha capa.
+- Ícone do app e splash são os do template do Expo.
+
+## Como foi verificado
+
+- `tsc --noEmit` sem erros.
+- Bundle Android (Metro + Hermes) gerado com sucesso, 1460 módulos.
+- Testes automatizados fora do celular: o banco por documentos e o motor de sincronização contra um servidor simulado (envio, cursor, conflito por data, exclusão nos dois sentidos, offline) e o registro de módulos (ordem por dependência, slots, erros de manifesto).
+- App: 8 testes em Node (`npm test`): zip, EPUB, CBZ, renderização de capítulo, base64, notas em Markdown e plano do lembrete.
+- Páginas de leitura abertas num Chrome real: o EPUB (tema AMOLED, grifo, virar página, fim de capítulo) e o PDF (pdf.js, página 2, cores invertidas no tema escuro).
+- Servidor: 25 testes de integração (contas, convites, sessões, sincronização, conflito, privacidade entre usuários, horas e sequência com vários aparelhos, placar, arquivos com `Range` e cota, backup e retenção). `cd server && npm test`.
+- Ponta a ponta: o código de dados do app (login, cadastro, sincronização, placar) rodou contra o servidor de verdade, com as bibliotecas nativas simuladas. Isso achou e corrigiu um bug de cadastro.
+- **Não testado**: o app rodando em celular ou emulador (layout e animações), a WebView do Android/iOS (só o HTML dela foi testado no Chrome), importar/enviar/baixar arquivos de verdade (`expo-file-system` e `expo-document-picker` só rodam no aparelho), os lembretes (`expo-notifications`) e a miniatura da capa (`expo-image-manipulator`), a imagem Docker e o Tailscale (sem Docker nem Tailscale no ambiente de desenvolvimento; o `docker-compose.yml` foi só validado).
+
+## Contribuir
+
+Contribuições são bem-vindas: abra uma issue para discutir uma ideia ou relatar um problema, ou envie um pull request com a mudança. Para mudanças maiores, descreva primeiro o comportamento esperado e o escopo.
+
+Antes de contribuir, leia [`AGENTS.md`](AGENTS.md), que registra as convenções de arquitetura e desenvolvimento. Em especial, cada função vive em `src/modules/<nome>` e módulos não importam uns aos outros. Rode o typecheck e os testes relevantes antes de abrir o pull request; mudanças em `server/` também devem passar pelos testes do servidor.
+
+## Licença
+
+Lume é distribuído sob a licença [MIT](LICENSE).

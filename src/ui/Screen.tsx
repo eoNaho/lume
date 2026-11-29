@@ -1,0 +1,69 @@
+import type { ReactElement, ReactNode } from 'react';
+import { ScrollView, View, type RefreshControlProps, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme/useTheme';
+import { rise } from './motion';
+import { SCREEN_PADDING, TAB_BAR_SPACE } from './layout';
+
+interface ScreenProps {
+  children: ReactNode;
+  /** Sol vermelho translúcido ao fundo, vindo da referência visual. */
+  glow?: 'left' | 'right';
+  scroll?: boolean;
+  /** Reserva espaço para a barra de abas flutuante. */
+  tabBar?: boolean;
+  padded?: boolean;
+  contentStyle?: StyleProp<ViewStyle>;
+  /** Puxar para atualizar: `<RefreshControl ... />`. */
+  refreshControl?: ReactElement<RefreshControlProps>;
+}
+
+/** Base de toda tela: fundo do tema (preto de verdade no AMOLED), área segura e rolagem. */
+export function Screen({ children, glow, scroll = true, tabBar = false, padded = true, contentStyle, refreshControl }: ScreenProps) {
+  const { c, accent } = useTheme();
+  const insets = useSafeAreaInsets();
+  const content: StyleProp<ViewStyle> = [
+    {
+      paddingTop: insets.top + 12,
+      paddingBottom: (tabBar ? TAB_BAR_SPACE : 28) + insets.bottom,
+      paddingHorizontal: padded ? SCREEN_PADDING : 0,
+    },
+    contentStyle,
+  ];
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {glow ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 90,
+            [glow]: -140,
+            width: 300,
+            height: 300,
+            borderRadius: 150,
+            backgroundColor: accent,
+            opacity: 0.12,
+          }}
+        />
+      ) : null}
+      {scroll ? (
+        <ScrollView contentContainerStyle={content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[{ flex: 1 }, content]}>{children}</View>
+      )}
+    </View>
+  );
+}
+
+/** Entrada escalonada: `<Reveal i={0}>`, `<Reveal i={1}>`... cada um 70 ms depois do anterior. */
+export function Reveal({ i = 0, children, style }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Animated.View entering={rise(i * 70)} style={style}>
+      {children}
+    </Animated.View>
+  );
+}

@@ -1,0 +1,101 @@
+import type { ComponentType } from 'react';
+import type { IconName } from '@/ui/Icon';
+import type { Book } from '@/domain/types';
+import type { ReaderTheme } from '@/theme/tokens';
+
+/**
+ * ============================================================
+ *  CONTRATO DE MÓDULO
+ * ============================================================
+ * Cada funcionalidade do app é um LumeModule: um objeto que DECLARA o que oferece.
+ * O núcleo lê os manifestos e monta navegação, banco, telas e extensões sozinho.
+ * Adicionar uma função nova = criar uma pasta em src/modules e listá-la em src/modules/index.ts.
+ */
+
+/** Aba da barra inferior. */
+export interface TabSpec {
+  name: string;
+  title: string;
+  icon: IconName;
+  /** Posição na barra (menor = mais à esquerda). */
+  order: number;
+  component: ComponentType<any>;
+}
+
+/** Tela empilhada sobre as abas (detalhes, leitor, configurações...). */
+export interface ScreenSpec {
+  name: string;
+  component: ComponentType<any>;
+  animation?: 'slide_from_right' | 'slide_from_bottom' | 'fade' | 'none';
+}
+
+/**
+ * Pontos de extensão: lugares nomeados onde um módulo pode encaixar um componente
+ * em uma tela que pertence a OUTRO módulo. Amplie `SlotPropsMap` para criar slots novos.
+ */
+export interface SlotPropsMap {
+  'home.header': Record<string, never>;
+  'home.body': Record<string, never>;
+  'library.actions': Record<string, never>;
+  'detail.actions': { book: Book };
+  'settings.sections': Record<string, never>;
+}
+export type SlotName = keyof SlotPropsMap;
+
+export interface SlotSpec {
+  slot: SlotName;
+  /** Ordem dentro do slot (menor = primeiro). */
+  order?: number;
+  component: ComponentType<any>;
+}
+
+/** Contrato de um motor de leitura. Um por formato: texto de exemplo, EPUB, PDF, CBZ... */
+export interface ReaderEngineProps {
+  book: Book;
+  fontFamily: 'serif' | 'sans' | 'mono';
+  fontSize: number;
+  theme: ReaderTheme;
+  /** Página (0-based) em que o motor deve abrir. */
+  initialPage: number;
+  /** O motor avisa a cada virada de página. */
+  onPage: (page: number, total: number) => void;
+  /** Pressão longa num trecho: vira grifo. */
+  onHighlight?: (quote: string, page: number) => void;
+  /** Trechos já grifados, para o motor destacar. */
+  highlights: string[];
+}
+
+export interface FormatEngine {
+  id: Book['format'];
+  label: string;
+  extensions: string[];
+  Reader: ComponentType<ReaderEngineProps>;
+}
+
+/** O que um módulo recebe ao iniciar. */
+export interface ModuleContext {
+  isFirstRun: boolean;
+}
+
+export interface LumeModule {
+  /** Identificador único e estável. */
+  id: string;
+  /** Módulos que precisam existir (e iniciar antes) para este funcionar. */
+  dependsOn?: string[];
+  /**
+   * Coleções de documentos que este módulo LÊ ou GRAVA (dele ou compartilhadas, como "books").
+   * O banco carrega no boot a união de todas; declare toda coleção que a tela usar.
+   */
+  collections?: string[];
+  tabs?: TabSpec[];
+  screens?: ScreenSpec[];
+  slots?: SlotSpec[];
+  formats?: FormatEngine[];
+  /** Dados de exemplo na primeira abertura (só roda com `config.seedSampleData`). */
+  seed?: () => Promise<void>;
+  /** Roda uma vez no boot, depois do banco pronto. Pode devolver uma função de limpeza. */
+  setup?: (ctx: ModuleContext) => void | (() => void);
+}
+
+/** Ajuda de tipagem: `export default defineModule({...})`. */
+export const defineModule = (m: LumeModule): LumeModule => m;

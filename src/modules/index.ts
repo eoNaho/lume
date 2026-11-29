@@ -1,0 +1,39 @@
+import type { LumeModule } from '@/core/module';
+import admin from './admin';
+import bookDetail from './book-detail';
+import collections from './collections';
+import explore from './explore';
+import files from './files';
+import home from './home';
+import library from './library';
+import notes from './notes';
+import ranking from './ranking';
+import reminder from './reminder';
+import themes from './themes';
+import reader from './reader';
+import settings from './settings';
+import stats from './stats';
+import sync from './sync';
+
+/**
+ * LISTA DE MÓDULOS DO APP.
+ * Para ligar uma função nova: crie a pasta em src/modules/<nome>, exporte `defineModule({...})`
+ * e acrescente aqui. Para desligar: comente a linha. Nada mais precisa mudar.
+ */
+export const modules: LumeModule[] = [
+  library,
+  home,
+  explore,
+  stats,
+  notes,
+  bookDetail,
+  reader,
+  collections,
+  settings,
+  sync,
+  files,
+  ranking,
+  reminder,
+  themes,
+  admin,
+];
