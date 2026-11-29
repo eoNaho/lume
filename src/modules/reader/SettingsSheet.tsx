@@ -118,6 +118,16 @@ export function SettingsSheet({ open, onClose }: Props) {
             );
           })}
         </View>
+
+        <Text variant="label" color="faint" style={{ marginTop: 18 }}>Escurecer</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
+          <IconButton icon="close" label="Escurecer menos" size={44} onPress={() => set({ readerDim: Math.max(0, Math.round((prefs.readerDim - 0.1) * 10) / 10) })} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <ProgressBar value={prefs.readerDim / 0.6} height={4} delay={0} color={accent} />
+            <Text variant="caption" color="dim" align="center">{prefs.readerDim === 0 ? 'Sem escurecer' : `${Math.round((prefs.readerDim / 0.6) * 100)}%`}</Text>
+          </View>
+          <IconButton icon="plus" label="Escurecer mais" size={44} onPress={() => set({ readerDim: Math.min(0.6, Math.round((prefs.readerDim + 0.1) * 10) / 10) })} />
+        </View>
       </Animated.View>
     </>
   );

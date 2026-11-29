@@ -52,7 +52,10 @@ export interface SlotSpec {
 /** Sumário que um motor pode oferecer ao leitor (EPUB). `target` é o que `goTo` entende. */
 export interface ReaderTools {
   toc: { label: string; depth: number; target: number }[];
-  goTo: (target: number) => void;
+  /** Vai ao início do capítulo; com `mark`, destaca a primeira ocorrência desse texto. */
+  goTo: (target: number, mark?: string) => void;
+  /** Procura um texto no livro inteiro. */
+  search?: (query: string) => Promise<{ target: number; snippet: string }[]>;
 }
 
 /** Contrato de um motor de leitura. Um por formato: texto de exemplo, EPUB, PDF, CBZ... */

@@ -2,7 +2,7 @@ import { docStore } from '@/data/docStore';
 import { getDeviceId } from '@/data/server/session';
 import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
-import type { Book, Collection, Note, ReadingSession } from './types';
+import type { Book, Bookmark, Collection, Note, ReadingSession } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
 export const COLL = {
@@ -10,6 +10,7 @@ export const COLL = {
   notes: 'notes',
   sessions: 'sessions',
   collections: 'collections',
+  bookmarks: 'bookmarks',
 } as const;
 
 /**
@@ -146,6 +147,7 @@ export async function deleteBook(book: Book): Promise<DeletedBook> {
   const notes = docStore.snapshot<Note>(COLL.notes).filter((n) => n.bookId === book.id);
   const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
   for (const n of notes) await docStore.remove(COLL.notes, n.id);
+  for (const m of docStore.snapshot<Bookmark>(COLL.bookmarks)) if (m.bookId === book.id) await docStore.remove(COLL.bookmarks, m.id);
   for (const col of cols) await setBookInCollection(col, book.id, false);
   await docStore.remove(COLL.books, book.id);
   return { book, notes, collectionIds: cols.map((col) => col.id) };
@@ -159,4 +161,20 @@ export async function restoreBook(d: DeletedBook) {
     const col = docStore.get<Collection>(COLL.collections, id);
     if (col) await setBookInCollection(col, d.book.id, true);
   }
+}
+
+// ---------- marcadores ----------
+
+/** Marca uma página. Marcar de novo a mesma página não duplica. */
+export async function addBookmark(bookId: string, page: number): Promise<Bookmark> {
+  const p = Math.max(0, Math.round(page));
+  const same = docStore.snapshot<Bookmark>(COLL.bookmarks).find((b) => b.bookId === bookId && b.page === p);
+  if (same) return same;
+  const mark: Bookmark = { id: uid('bm'), bookId, page: p, createdAt: Date.now() };
+  await docStore.put(COLL.bookmarks, mark);
+  return mark;
+}
+
+export function removeBookmark(id: string) {
+  return docStore.remove(COLL.bookmarks, id);
 }

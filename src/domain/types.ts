@@ -44,6 +44,14 @@ export interface Note {
   createdAt: number;
 }
 
+export interface Bookmark {
+  id: string;
+  bookId: string;
+  /** Página marcada (a mesma escala de `Book.read`). */
+  page: number;
+  createdAt: number;
+}
+
 export interface Collection {
   id: string;
   name: string;

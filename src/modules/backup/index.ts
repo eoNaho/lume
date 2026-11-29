@@ -10,6 +10,6 @@ import { BackupSection } from './BackupSection';
 export default defineModule({
   id: 'backup',
   dependsOn: ['settings'],
-  collections: [COLL.books, COLL.notes, COLL.sessions, COLL.collections, THEMES_COLLECTION],
+  collections: [COLL.books, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks, THEMES_COLLECTION],
   slots: [{ slot: 'settings.sections', order: 90, component: BackupSection }],
 });

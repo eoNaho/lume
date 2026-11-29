@@ -5,6 +5,7 @@ import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
 import { renderChapter } from '@/data/books/epubRender';
 import { openZipFile } from '@/data/books/source';
+import { findSnippets, htmlToText } from '@/data/books/search';
 import { readToc } from '@/data/books/toc';
 import type { ZipFile } from '@/data/books/zip';
 import { setPages } from '@/domain/actions';
@@ -40,6 +41,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   live.current.highlights = highlights;
   const marked = useRef(new Set<string>());
   const tocRef = useRef<Awaited<ReturnType<typeof readToc>>>([]);
+  const pendingMark = useRef<string | null>(null);
 
   // 1) abre o arquivo e lê o pacote
   useEffect(() => {
@@ -100,8 +102,9 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   }, [loaded, chapter, theme, fontFamily, fontSize]);
 
   // sumário: pula para o início do capítulo escolhido
-  const goTo = useCallback((index: number) => {
+  const goTo = useCallback((index: number, mark?: string) => {
     if (index < 0) return;
+    pendingMark.current = mark ?? null;
     live.current.index = index;
     live.current.ratio = 0;
     setHtml(null);
@@ -110,7 +113,15 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
 
   useEffect(() => {
     if (!loaded || !onTools) return;
-    onTools(tocRef.current.length > 0 ? { toc: tocRef.current, goTo } : null);
+    const search = async (q: string) => {
+      const out: { target: number; snippet: string }[] = [];
+      for (let i = 0; i < loaded.pkg.spine.length && out.length < 80; i++) {
+        const text = htmlToText(await loaded.zip.readText(loaded.pkg.spine[i].path).catch(() => ''));
+        for (const snippet of findSnippets(text, q, 3)) out.push({ target: i, snippet });
+      }
+      return out;
+    };
+    onTools({ toc: tocRef.current, goTo, search });
     return () => onTools(null);
   }, [loaded, goTo, onTools]);
 
@@ -145,6 +156,10 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       if (m.t === 'scroll' || m.t === 'ready') {
         live.current.ratio = m.r ?? 0;
         report(index, live.current.ratio);
+        if (m.t === 'ready' && pendingMark.current) {
+          web.current?.injectJavaScript(`window.__mark&&window.__mark(${JSON.stringify(pendingMark.current)});true;`);
+          pendingMark.current = null;
+        }
       } else if (m.t === 'edge') {
         const next = index + (m.d ?? 0);
         if (next < 0 || next >= loaded.pkg.spine.length) return;

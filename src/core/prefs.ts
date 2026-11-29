@@ -12,6 +12,8 @@ export interface Prefs extends Doc {
   readerFont: 'serif' | 'sans' | 'mono';
   readerSize: number;
   readerTheme: number;
+  /** Quanto escurecer a leitura por cima do tema, 0 a 0,6. */
+  readerDim: number;
   dailyGoalMin: number;
   /** Meta de minutos por semana (últimos 7 dias). */
   weeklyGoalMin: number;
@@ -30,6 +32,7 @@ export const defaultPrefs: Prefs = {
   readerFont: 'serif',
   readerSize: 17,
   readerTheme: 3,
+  readerDim: 0,
   dailyGoalMin: 30,
   weeklyGoalMin: 150,
   yearGoalBooks: 30,

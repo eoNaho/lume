@@ -12,7 +12,7 @@ import { ReaderScreen } from './ReaderScreen';
  */
 export default defineModule({
   id: 'reader',
-  collections: [COLL.books, COLL.notes, COLL.sessions],
+  collections: [COLL.books, COLL.notes, COLL.sessions, COLL.bookmarks],
   screens: [{ name: 'Reader', component: ReaderScreen, animation: 'fade' }],
   formats: [
     { id: 'sample', label: 'Texto de exemplo', extensions: [], Reader: SampleEngine },
