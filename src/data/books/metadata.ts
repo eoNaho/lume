@@ -3,7 +3,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { BookFormat } from '@/domain/types';
 import { cbzPages, imageMime } from './cbz';
 import { estimatePages, parseEpub, spineWeights } from './epub';
-import { openZipFile } from './source';
+import { parsePdfInfo } from './pdfInfo';
+import { fileSource, openZipFile } from './source';
 import type { ZipFile } from './zip';
 
 export interface BookMeta {
@@ -51,8 +52,28 @@ async function cbzMeta(zip: ZipFile): Promise<BookMeta> {
   return { pages: pages.length, thumb: await thumbnail(await zip.read(pages[0]), pages[0]) };
 }
 
+/** PDF: título, autor e páginas do texto simples do começo e do fim do arquivo. Sem capa (exigiria desenhar a 1ª página). */
+async function pdfMeta(file: File): Promise<BookMeta> {
+  const { src, close } = fileSource(file);
+  try {
+    const head = await src.read(0, Math.min(src.size, 64 * 1024));
+    const tailLen = Math.min(src.size, 256 * 1024);
+    const tail = await src.read(src.size - tailLen, tailLen);
+    return parsePdfInfo(head, tail);
+  } finally {
+    close();
+  }
+}
+
 /** Lê título, autor, páginas e capa de dentro do arquivo. Nunca falha: sem metadados, o livro entra com o nome do arquivo. */
 export async function readMetadata(file: File, format: BookFormat): Promise<BookMeta> {
+  if (format === 'pdf') {
+    try {
+      return await pdfMeta(file);
+    } catch {
+      return {};
+    }
+  }
   if (format !== 'epub' && format !== 'cbz') return {};
   let handle: Awaited<ReturnType<typeof openZipFile>> | null = null;
   try {
