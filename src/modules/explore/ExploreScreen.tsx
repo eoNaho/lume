@@ -5,7 +5,6 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import type { Book, Collection } from '@/domain/types';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Cover } from '@/ui/Cover';
 import { Icon } from '@/ui/Icon';
@@ -51,7 +50,7 @@ export function ExploreScreen() {
             placeholderTextColor={c.faint}
             accessibilityLabel="Buscar livros"
             returnKeyType="search"
-            style={{ flex: 1, color: c.text, fontFamily: fonts.sans500, fontSize: 14 }}
+            style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
           />
         </View>
       </Reveal>

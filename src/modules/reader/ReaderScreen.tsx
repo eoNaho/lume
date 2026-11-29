@@ -9,7 +9,7 @@ import { useNav, type RouteMap } from '@/core/routes';
 import { useDoc, useDocs } from '@/data/hooks';
 import { COLL, addBookmark, addNote, logSession, removeBookmark, setProgress } from '@/domain/actions';
 import type { Book, Bookmark, Note } from '@/domain/types';
-import { fonts, readerThemes } from '@/theme/tokens';
+import { readerThemes } from '@/theme/tokens';
 import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
@@ -139,7 +139,7 @@ export function ReaderScreen() {
           onPress={() => setSheet((v) => !v)}
           style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.chip }}
         >
-          <Text style={{ fontFamily: fonts.read, fontSize: 19, color: theme.fg }}>Aa</Text>
+          <Text style={{ fontWeight: '700', fontSize: 17, color: theme.fg }}>Aa</Text>
         </PressableScale>
       </View>
 

@@ -5,7 +5,6 @@ import { useNav } from '@/core/routes';
 import { accents, type ThemeMode } from '@/theme/tokens';
 import { COVER_EFFECTS } from '@/theme/fx';
 import { Cover } from '@/ui/Cover';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -66,7 +65,7 @@ export function SettingsScreen() {
           maxLength={24}
           accessibilityLabel="Seu nome"
           placeholderTextColor={c.faint}
-          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontFamily: fonts.sans600, fontSize: 15 }}
+          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '600', fontSize: 15 }}
         />
       </Reveal>
 

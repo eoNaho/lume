@@ -1,28 +1,26 @@
 import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
-import { fonts } from '@/theme/tokens';
 
 export type TextVariant = 'display' | 'headline' | 'title' | 'body' | 'small' | 'caption' | 'label';
 export type TextColor = 'text' | 'dim' | 'faint' | 'accent' | 'onAccent' | (string & {});
 type Weight = 400 | 500 | 600 | 700 | 800;
 
-const WEIGHT_FAMILY: Record<Weight, string> = {
-  400: fonts.sans400,
-  500: fonts.sans500,
-  600: fonts.sans600,
-  700: fonts.sans700,
-  800: fonts.sans800,
+/**
+ * Só a fonte padrão do sistema (Roboto no Android, San Francisco no iOS), sem serifa: o peso vem de
+ * `fontWeight`, não de arquivos de fonte. A escolha de fonte é do leitor (EPUB), não do app.
+ */
+const VARIANTS: Record<TextVariant, TextStyle> = {
+  display: { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.4 },
+  headline: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.2 },
+  title: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '500' },
+  small: { fontSize: 13, lineHeight: 19, fontWeight: '500' },
+  caption: { fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  label: { fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
 };
 
-const VARIANTS: Record<TextVariant, TextStyle> = {
-  display: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46 },
-  headline: { fontFamily: fonts.display, fontSize: 30, lineHeight: 33 },
-  title: { fontFamily: fonts.sans700, fontSize: 18, lineHeight: 24 },
-  body: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 22 },
-  small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19 },
-  caption: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 17 },
-  label: { fontFamily: fonts.sans800, fontSize: 12, lineHeight: 16, letterSpacing: 1, textTransform: 'uppercase' },
-};
+/** Os tamanhos pedidos para título e destaque foram pensados para uma fonte condensada; em sans padrão pedem menos. */
+const BIG_SCALE = 0.8;
 
 export interface TextProps extends RNTextProps {
   variant?: TextVariant;
@@ -42,6 +40,7 @@ export function Text({ variant = 'body', color = 'text', weight, size, align, st
     : color === 'onAccent' ? c.onAccent
     : color;
   const base = VARIANTS[variant];
+  const px = size && (variant === 'display' || variant === 'headline') ? Math.round(size * BIG_SCALE) : size;
   return (
     <RNText
       // respeita o tamanho de fonte do sistema, mas com teto: acima disso os cartões de altura fixa quebram
@@ -49,8 +48,8 @@ export function Text({ variant = 'body', color = 'text', weight, size, align, st
       {...rest}
       style={[
         base,
-        weight ? { fontFamily: WEIGHT_FAMILY[weight] } : null,
-        size ? { fontSize: size, lineHeight: Math.round(size * 1.25) } : null,
+        weight ? { fontWeight: String(weight) as TextStyle['fontWeight'] } : null,
+        px ? { fontSize: px, lineHeight: Math.round(px * 1.22) } : null,
         { color: resolved, textAlign: align },
         style,
       ]}

@@ -6,7 +6,6 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import { statusOf, type Book } from '@/domain/types';
-import { fonts } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
@@ -93,7 +92,7 @@ export function LibraryScreen() {
               placeholderTextColor={c.faint}
               accessibilityLabel="Buscar na estante"
               returnKeyType="search"
-              style={{ flex: 1, color: c.text, fontFamily: fonts.sans500, fontSize: 14 }}
+              style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
             />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

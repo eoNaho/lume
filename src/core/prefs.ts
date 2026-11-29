@@ -31,7 +31,7 @@ export const defaultPrefs: Prefs = {
   name: 'Leitor',
   mode: 'amoled',
   accent: DEFAULT_ACCENT,
-  readerFont: 'serif',
+  readerFont: 'sans',
   readerSize: 17,
   readerTheme: 3,
   readerDim: 0,

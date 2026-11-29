@@ -5,7 +5,6 @@ import { api, type ServerInfo } from '@/data/server/api';
 import { connect, login, logout, register } from '@/data/server/auth';
 import { updateServerUser, useServer, type ServerUser } from '@/data/server/session';
 import { syncEngine, useSyncState } from '@/data/sync/engine';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
@@ -37,7 +36,7 @@ export function SyncSection() {
     paddingHorizontal: 18,
     backgroundColor: c.surface2,
     color: c.text,
-    fontFamily: fonts.sans500,
+    fontWeight: '500',
     fontSize: 14,
   } as const;
 

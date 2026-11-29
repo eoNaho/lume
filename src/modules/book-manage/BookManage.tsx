@@ -5,7 +5,6 @@ import { deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from 
 import { parseTags } from '@/domain/tags';
 import { statusOf, type Book } from '@/domain/types';
 import { removeLocalFile } from '@/data/server/files';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
@@ -114,7 +113,7 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
       placeholderTextColor={faint}
       accessibilityLabel={label}
       keyboardType={numeric ? 'number-pad' : 'default'}
-      style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: bg, color: text, fontFamily: fonts.sans500, fontSize: 15 }}
+      style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: bg, color: text, fontWeight: '500', fontSize: 15 }}
     />
   );
 

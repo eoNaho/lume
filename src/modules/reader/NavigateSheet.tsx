@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import type { ReaderTools } from '@/core/module';
 import type { Bookmark } from '@/domain/types';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
@@ -92,7 +91,7 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
               accessibilityLabel="Procurar no livro"
               returnKeyType="search"
               onSubmitEditing={() => void runSearch()}
-              style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontFamily: fonts.sans500, fontSize: 15 }}
+              style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '500', fontSize: 15 }}
             />
             <Button label={searching ? 'Procurando…' : 'Procurar'} variant="accent" size="sm" onPress={() => void runSearch()} />
             {hits && hits.length === 0 ? empty('Nada encontrado.') : null}

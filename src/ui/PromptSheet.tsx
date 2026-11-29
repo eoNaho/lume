@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
@@ -40,7 +39,7 @@ export function PromptSheet({
         maxLength={40}
         accessibilityLabel={title}
         onSubmitEditing={() => ok && onSubmit(value.trim())}
-        style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontFamily: fonts.sans500, fontSize: 15 }}
+        style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '500', fontSize: 15 }}
       />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button label={confirmLabel} variant="accent" onPress={() => ok && onSubmit(value.trim())} />
