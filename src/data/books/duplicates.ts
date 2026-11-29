@@ -5,7 +5,7 @@ import type { Book } from '@/domain/types';
  * quando os dois lados sabem o tamanho, o tamanho também. Assim "livro.epub" de pastas diferentes
  * só conta como repetido se for do mesmo tamanho.
  */
-export function findDuplicate(existing: readonly Pick<Book, 'uri' | 'size'>[], name: string, size?: number) {
+export function findDuplicate<T extends Pick<Book, 'uri' | 'size'>>(existing: readonly T[], name: string, size?: number): T | undefined {
   const n = name.trim().toLowerCase();
   return existing.find((b) => {
     if (!b.uri || b.uri.trim().toLowerCase() !== n) return false;

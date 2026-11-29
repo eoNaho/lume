@@ -33,3 +33,14 @@ test('relógio: segundo plano não conta e formata mm:ss', () => {
   assert.equal(c.activeMs, 0);
   assert.equal(formatClock(125_000), '2:05');
 });
+
+import { rebase } from '../src/modules/reader/clock';
+
+test('relógio: voltar do segundo plano recomeça sem somar o tempo fora', () => {
+  let c = newClock(0);
+  c = tick(c, 10_000, true); // leu 10 s e saiu
+  c = rebase(c, 10_000 + 60_000); // ficou 60 s fora; ao voltar, recomeça daqui
+  assert.equal(c.activeMs, 10_000);
+  c = tick(c, 10_000 + 60_000 + 5_000, true);
+  assert.equal(c.activeMs, 15_000);
+});

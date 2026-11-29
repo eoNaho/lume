@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { View, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { settle } from './motion';
 import { SNAP_BELOW, clampPan, distance, pinchScale } from './zoomMath';
 
 interface Props {
@@ -25,8 +26,6 @@ export function ZoomView({ children, onTap, style }: Props) {
   const anim = useAnimatedStyle(() => ({
     transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
   }));
-
-  const ease = { duration: 160, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System };
 
   const onGrant = (e: GestureResponderEvent) => {
     const n = e.nativeEvent;
@@ -63,9 +62,9 @@ export function ZoomView({ children, onTap, style }: Props) {
   const onRelease = (e: GestureResponderEvent) => {
     const s = g.current;
     if (scale.value < SNAP_BELOW) {
-      scale.value = withTiming(1, ease);
-      tx.value = withTiming(0, ease);
-      ty.value = withTiming(0, ease);
+      scale.value = settle(1, 160);
+      tx.value = settle(0, 160);
+      ty.value = settle(0, 160);
     }
     if (!s.moved && Date.now() - s.t < 280 && scale.value < SNAP_BELOW) onTap?.(e.nativeEvent.pageX / size.current.w);
     s.pinching = false;

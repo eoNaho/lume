@@ -19,7 +19,7 @@ export function ImportButton() {
         if (busy) return;
         setBusy(true);
         try {
-          const { added, duplicates, failed } = await importBooks();
+          const { added, restored, duplicates, failed } = await importBooks();
           if (isLoggedIn()) {
             for (const book of added) {
               uploadBook(book).catch(() => {
@@ -29,6 +29,7 @@ export function ImportButton() {
           }
           const parts = [
             added.length ? `${plural(added.length, 'livro importado', 'livros importados')}` : '',
+            restored.length ? `${plural(restored.length, 'arquivo reconectado', 'arquivos reconectados')}` : '',
             duplicates.length ? `${plural(duplicates.length, 'já estava na estante', 'já estavam na estante')}` : '',
           ].filter(Boolean);
           if (parts.length) toast.show(parts.join(' · '));

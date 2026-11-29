@@ -33,3 +33,6 @@ export const formatClock = (ms: number) => {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+/** Recomeça a contar de `now` sem somar o intervalo anterior (voltar do segundo plano). */
+export const rebase = (c: Clock, now: number): Clock => ({ ...c, last: now });

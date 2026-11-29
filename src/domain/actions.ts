@@ -144,6 +144,7 @@ export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
 export interface DeletedBook {
   book: Book;
   notes: Note[];
+  bookmarks: Bookmark[];
   collectionIds: string[];
 }
 
@@ -151,17 +152,19 @@ export interface DeletedBook {
 export async function deleteBook(book: Book): Promise<DeletedBook> {
   const notes = docStore.snapshot<Note>(COLL.notes).filter((n) => n.bookId === book.id);
   const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
+  const bookmarks = docStore.snapshot<Bookmark>(COLL.bookmarks).filter((m) => m.bookId === book.id);
   for (const n of notes) await docStore.remove(COLL.notes, n.id);
-  for (const m of docStore.snapshot<Bookmark>(COLL.bookmarks)) if (m.bookId === book.id) await docStore.remove(COLL.bookmarks, m.id);
+  for (const m of bookmarks) await docStore.remove(COLL.bookmarks, m.id);
   for (const col of cols) await setBookInCollection(col, book.id, false);
   await docStore.remove(COLL.books, book.id);
-  return { book, notes, collectionIds: cols.map((col) => col.id) };
+  return { book, notes, bookmarks, collectionIds: cols.map((col) => col.id) };
 }
 
-/** Desfaz `deleteBook`: o livro, as notas e as coleções voltam como estavam. */
+/** Desfaz `deleteBook`: o livro, as notas, os marcadores e as coleções voltam como estavam. */
 export async function restoreBook(d: DeletedBook) {
   await docStore.put(COLL.books, d.book);
   for (const n of d.notes) await docStore.put(COLL.notes, n);
+  for (const m of d.bookmarks) await docStore.put(COLL.bookmarks, m);
   for (const id of d.collectionIds) {
     const col = docStore.get<Collection>(COLL.collections, id);
     if (col) await setBookInCollection(col, d.book.id, true);
@@ -186,7 +189,11 @@ export function removeBookmark(id: string) {
 
 /** Completa páginas, gênero e capa que faltam (veja `mergeBookMeta`). Devolve o que foi preenchido. */
 export async function fillBookMeta(book: Book, patch: MetaPatch): Promise<string[]> {
-  const { book: next, filled } = mergeBookMeta(book, patch);
+  // a busca na internet demora: mescla no livro como ele está AGORA (nota, favorito, edições feitas enquanto esperava)
+  // e não recria um livro que foi apagado nesse meio tempo
+  const current = docStore.get<Book>(COLL.books, book.id);
+  if (!current) return [];
+  const { book: next, filled } = mergeBookMeta(current, patch);
   if (filled.length) await docStore.put(COLL.books, next);
   return filled;
 }

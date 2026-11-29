@@ -18,6 +18,12 @@ import Animated, {
  * Todos respeitam "reduzir movimento" do sistema.
  */
 
+/** Leva um valor até `to` em tempo fixo, sem mola e sem passar do ponto: trocas de posição e volta ao repouso. */
+export const settle = (to: number, duration = 180) => {
+  'worklet';
+  return withTiming(to, { duration, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System });
+};
+
 export const STAGGER = 40;
 
 /** Atraso de entrada do item `i`, com teto: listas longas não podem fazer o último esperar segundos. */

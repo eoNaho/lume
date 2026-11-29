@@ -15,7 +15,7 @@ import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
-import { formatClock, isPaused, newClock, ping, tick, type Clock } from './clock';
+import { formatClock, isPaused, newClock, ping, rebase, tick, type Clock } from './clock';
 import { NavigateSheet } from './NavigateSheet';
 import { SettingsSheet } from './SettingsSheet';
 
@@ -73,6 +73,16 @@ export function ReaderScreen() {
     return () => clearInterval(id);
   }, []);
 
+  // Os timers do JS param em segundo plano. Fecha a conta ao sair e recomeça ao voltar, em vez de deixar o
+  // primeiro tick depois da volta contar o tempo todo em que o app esteve fora como leitura.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      const now = Date.now();
+      clock.current = state === 'active' ? rebase(clock.current, now) : tick(clock.current, now, true);
+    });
+    return () => sub.remove();
+  }, []);
+
   const onPage = useCallback((page: number, _total: number) => {
     clock.current = ping(clock.current, Date.now());
     const b = bookRef.current;
@@ -106,6 +116,8 @@ export function ReaderScreen() {
   if (!book) return null;
 
   const jumpToPage = (page: number) => {
+    // a posição salva acompanha o salto (para trás também); senão as próximas viradas somariam a partir da posição antiga
+    void setProgress(book, page);
     lastPage.current = page;
     setCurrent(page);
     setJump((j) => ({ page, n: (j?.n ?? 0) + 1 }));

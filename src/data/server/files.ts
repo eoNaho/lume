@@ -88,6 +88,8 @@ const SHAPES = ['arch', 'dot', 'band'] as const;
 
 export interface ImportResult {
   added: Book[];
+  /** Nomes dos arquivos que reconectaram um livro já na estante cujo arquivo não estava neste aparelho. */
+  restored: string[];
   /** Nomes dos arquivos que já estavam na estante. */
   duplicates: string[];
   failed: { name: string; error: string }[];
@@ -123,7 +125,7 @@ async function importAsset(asset: { uri: string; name: string; size?: number | n
 
 /** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
 export async function importBooks(): Promise<ImportResult> {
-  const result: ImportResult = { added: [], duplicates: [], failed: [] };
+  const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: true });
   if (res.canceled || !res.assets?.length) return result;
 
@@ -132,8 +134,17 @@ export async function importBooks(): Promise<ImportResult> {
       const ext = extOf(asset.name);
       const format = EXT_FORMAT[ext];
       if (!format) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ ou CBR.');
-      if (findDuplicate(docStore.snapshot<Book>(COLL.books), asset.name, asset.size ?? undefined)) {
-        result.duplicates.push(asset.name);
+      const dup = findDuplicate(docStore.snapshot<Book>(COLL.books), asset.name, asset.size ?? undefined);
+      if (dup) {
+        // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
+        // e não sincroniza, então escolher o mesmo arquivo de novo reconecta em vez de recusar como repetido
+        const dest = localFileOf(dup);
+        if (dest && !dest.exists) {
+          await new File(asset.uri).copy(dest);
+          result.restored.push(asset.name);
+        } else {
+          result.duplicates.push(asset.name);
+        }
         continue;
       }
       result.added.push(await importAsset(asset, format, ext));
