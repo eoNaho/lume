@@ -18,10 +18,10 @@ const VARIANTS: Record<TextVariant, TextStyle> = {
   display: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46 },
   headline: { fontFamily: fonts.display, fontSize: 30, lineHeight: 33 },
   title: { fontFamily: fonts.sans700, fontSize: 18, lineHeight: 24 },
-  body: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 21 },
-  small: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 17 },
-  caption: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 15 },
-  label: { fontFamily: fonts.sans800, fontSize: 11, lineHeight: 14, letterSpacing: 1.1, textTransform: 'uppercase' },
+  body: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 22 },
+  small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19 },
+  caption: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 17 },
+  label: { fontFamily: fonts.sans800, fontSize: 12, lineHeight: 16, letterSpacing: 1, textTransform: 'uppercase' },
 };
 
 export interface TextProps extends RNTextProps {

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, Line, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
-import { generateFx, type CoverEffect, type FxKind } from '@/theme/fx';
+import { fxBudget, generateFx, thin, type CoverEffect, type FxKind } from '@/theme/fx';
+import { useAfterInteractions } from './useAfterInteractions';
 
 interface Props {
   effect: CoverEffect;
@@ -15,8 +16,13 @@ interface Props {
 
 /** Camada de desgaste por cima da capa ou lombada. Não recebe toque. */
 export function CoverFx({ effect, seed, width, height, kind = 'cover', radius = 0 }: Props) {
-  const fx = useMemo(() => generateFx(effect, kind, width, height, seed), [effect, kind, width, height, seed]);
-  if (effect === 'none') return null;
+  const fx = useMemo(() => {
+    const full = generateFx(effect, kind, width, height, seed);
+    return { ...full, shapes: thin(full.shapes, fxBudget(width)) };
+  }, [effect, kind, width, height, seed]);
+  // o desgaste é enfeite: entra depois que a tela terminou de animar, em vez de competir com a transição
+  const ready = useAfterInteractions();
+  if (effect === 'none' || !ready) return null;
   const gid = `sheen-${seed}-${kind}`;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height, borderRadius: radius, overflow: 'hidden' }}>

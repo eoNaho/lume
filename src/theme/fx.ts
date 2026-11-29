@@ -150,3 +150,20 @@ export function generateFx(effect: CoverEffect, kind: FxKind, width: number, hei
   cornerWear(rand, w, h, shapes);
   return { shapes, sheen: 0.13 };
 }
+
+/**
+ * Quantas formas vale desenhar numa capa deste tamanho. Cada forma vira um nó SVG nativo; o VHS completo
+ * tem 127, e uma tela com uma dúzia de capas pequenas travava a montagem. Capa miúda não mostra o detalhe mesmo.
+ */
+export function fxBudget(width: number): number {
+  if (width <= 90) return 24;
+  if (width <= 130) return 44;
+  return Infinity; // capa grande (detalhe do livro) fica completa
+}
+
+/** Reduz a lista a no máximo `budget` itens, escolhidos a intervalos iguais: o mesmo livro sempre fica com as mesmas formas. */
+export function thin<T>(items: readonly T[], budget: number): T[] {
+  if (items.length <= budget) return items.slice();
+  const step = items.length / budget;
+  return Array.from({ length: budget }, (_, i) => items[Math.floor(i * step)]);
+}

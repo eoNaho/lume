@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
 import { Icon } from '@/ui/Icon';
@@ -22,7 +22,8 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const x = useSharedValue(0);
 
   useEffect(() => {
-    x.value = withSpring(state.index * slot, { damping: 22, stiffness: 260 });
+    // tempo fixo e sem mola: a mola passava da borda da barra e demorava a assentar quando a tela trocava pesada
+    x.value = withTiming(state.index * slot, { duration: 180, easing: Easing.bezier(0.22, 1, 0.36, 1), reduceMotion: ReduceMotion.System });
   }, [state.index, slot, x]);
 
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

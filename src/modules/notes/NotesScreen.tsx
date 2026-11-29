@@ -7,6 +7,7 @@ import type { RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL, removeNote } from '@/domain/actions';
 import type { Book, Note } from '@/domain/types';
+import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
@@ -109,7 +110,8 @@ export function NotesScreen() {
                 <Text variant="label" color="accent">{n.kind === 'highlight' ? 'Grifo' : 'Nota'}</Text>
                 <Text variant="label" color="faint">Pág. {n.page}</Text>
               </View>
-              <Text variant="headline" size={22} style={{ marginTop: 8 }}>“{n.quote}”</Text>
+              {/* citação é texto de leitura: serifa de leitura (Newsreader), não a fonte condensada dos títulos */}
+              <Text style={{ marginTop: 8, fontFamily: fonts.read, fontSize: 19, lineHeight: 28, color: c.text }}>“{n.quote}”</Text>
               {n.text ? (
                 <View style={{ backgroundColor: c.surface3, borderRadius: 10, padding: 10, marginTop: 8 }}>
                   <Text variant="small">{n.text}</Text>
