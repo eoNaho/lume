@@ -135,6 +135,7 @@ export function SettingsScreen() {
       <Reveal i={5} style={{ gap: 10, marginTop: 8 }}>
         <Text variant="label" color="faint">Metas</Text>
         <Stepper label="Meta diária" value={prefs.dailyGoalMin} unit="min por dia" min={5} max={240} step={5} onChange={(v) => set({ dailyGoalMin: v })} />
+        <Stepper label="Meta semanal" value={prefs.weeklyGoalMin} unit="min por semana" min={30} max={1680} step={30} onChange={(v) => set({ weeklyGoalMin: v })} />
         <Stepper label="Meta anual" value={prefs.yearGoalBooks} unit="livros no ano" min={1} max={200} step={1} onChange={(v) => set({ yearGoalBooks: v })} />
       </Reveal>
 

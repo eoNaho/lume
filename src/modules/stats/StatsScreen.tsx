@@ -9,10 +9,10 @@ import { COLL } from '@/domain/actions';
 import type { Book, ReadingSession } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
-import { Ring } from '@/ui/Progress';
+import { ProgressBar, Ring } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { finishedThisYear, genreShares, lastWeek, longestStreak, minutesByDay } from './calc';
+import { MONTHS_PT, achievements, finishedThisYear, genreShares, lastWeek, longestStreak, minutesByDay, yearSummary } from './calc';
 
 const BAR_MAX = 90;
 
@@ -45,6 +45,10 @@ export function StatsScreen() {
   const pagesRead = books.reduce((a, b) => a + b.read, 0);
   const hours = Math.round(sessions.reduce((a, s) => a + s.minutes, 0) / 60);
   const genres = useMemo(() => genreShares(books), [books]);
+  const weekGoal = prefs.weeklyGoalMin;
+  const year = new Date().getFullYear();
+  const summary = useMemo(() => yearSummary(books, sessions, year), [books, sessions, year]);
+  const badges = useMemo(() => achievements(books, sessions), [books, sessions]);
   const genreColors = [accent, '#D9CFC0', '#6B675F', '#3A3A3E'];
 
   const tiles: [string, string, string, string][] = [
@@ -79,7 +83,10 @@ export function StatsScreen() {
         <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 18 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="title" size={15}>Minutos nesta semana</Text>
-            <Text variant="small" color="dim">{weekTotal} min</Text>
+            <Text variant="small" color="dim">{weekTotal} de {weekGoal} min</Text>
+          </View>
+          <View style={{ marginTop: 10 }}>
+            <ProgressBar value={weekTotal / weekGoal} height={6} delay={120} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 140, marginTop: 14 }}>
             {week.map((d, i) => (
@@ -122,6 +129,55 @@ export function StatsScreen() {
       </Reveal>
 
       <Reveal i={5}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18, gap: 12 }}>
+          <Text variant="title" size={15}>Resumo de {year}</Text>
+          {summary.minutes === 0 && summary.booksFinished === 0 ? (
+            <Text variant="small" color="dim">Assim que você ler, o resumo do ano aparece aqui.</Text>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {[
+                  [String(summary.booksFinished), 'livros lidos'],
+                  [`${Math.round(summary.minutes / 60)} h`, 'de leitura'],
+                  [String(summary.days), 'dias lendo'],
+                ].map(([v, k]) => (
+                  <View key={k} style={{ flex: 1 }}>
+                    <Text variant="headline" size={24}>{v}</Text>
+                    <Text variant="caption" color="dim">{k}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text variant="small" color="dim" style={{ lineHeight: 19 }}>
+                {[
+                  summary.bestMonth !== null ? `Seu melhor mês foi ${MONTHS_PT[summary.bestMonth]}.` : '',
+                  summary.topGenre ? `Gênero favorito: ${summary.topGenre}.` : '',
+                  summary.bestDay ? `Seu dia mais longo teve ${summary.bestDay.minutes} min.` : '',
+                ].filter(Boolean).join(' ')}
+              </Text>
+            </>
+          )}
+        </View>
+      </Reveal>
+
+      <Reveal i={6}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text variant="title" size={15}>Conquistas</Text>
+            <Text variant="small" color="dim">{badges.filter((b) => b.done).length} de {badges.length}</Text>
+          </View>
+          {badges.map((b) => (
+            <View key={b.id} accessible accessibilityLabel={`${b.title}. ${b.desc}. ${b.done ? 'Conquistada' : `${Math.round(b.progress * 100)} por cento`}`} style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text variant="body" weight={700} size={14} color={b.done ? accent : 'text'}>{b.done ? '✓ ' : ''}{b.title}</Text>
+                <Text variant="small" color="dim">{b.desc}</Text>
+              </View>
+              {b.done ? null : <ProgressBar value={b.progress} height={4} delay={120} />}
+            </View>
+          ))}
+        </View>
+      </Reveal>
+
+      <Reveal i={7}>
         <Button label="Ver coleção de lidos →" variant="light" size="lg" onPress={() => nav.navigate('Collections', {})} />
       </Reveal>
     </Screen>

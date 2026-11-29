@@ -50,3 +50,78 @@ export function genreShares(books: readonly Book[]) {
     .map(([genre, count]) => ({ genre, count, pct: Math.round((count / total) * 100), share: count / total }))
     .sort((a, b) => b.count - a.count);
 }
+
+// ---------- conquistas e resumo do ano ----------
+
+export interface Achievement {
+  id: string;
+  title: string;
+  desc: string;
+  /** 0 a 1. */
+  progress: number;
+  done: boolean;
+}
+
+const ach = (id: string, title: string, desc: string, value: number, goal: number): Achievement => ({
+  id,
+  title,
+  desc,
+  progress: Math.min(1, value / goal),
+  done: value >= goal,
+});
+
+/** Conquistas calculadas na hora a partir dos livros e das sessões; nada é gravado. */
+export function achievements(books: readonly Book[], sessions: readonly ReadingSession[]): Achievement[] {
+  const finished = books.filter((b) => b.finishedAt).length;
+  const byDay = minutesByDay(sessions);
+  const streak = longestStreak(byDay);
+  const hours = sessions.reduce((a, s) => a + s.minutes, 0) / 60;
+  const pages = books.reduce((a, b) => a + b.read, 0);
+  return [
+    ach('first', 'Primeira página virada', 'Termine 1 livro', finished, 1),
+    ach('five', 'Leitor frequente', 'Termine 5 livros', finished, 5),
+    ach('ten', 'Estante em dia', 'Termine 10 livros', finished, 10),
+    ach('streak7', 'Semana inteira', 'Leia 7 dias seguidos', streak, 7),
+    ach('streak30', 'Hábito de ferro', 'Leia 30 dias seguidos', streak, 30),
+    ach('hours10', 'Dez horas', 'Some 10 horas de leitura', hours, 10),
+    ach('hours100', 'Cem horas', 'Some 100 horas de leitura', hours, 100),
+    ach('pages1000', 'Mil páginas', 'Leia 1.000 páginas', pages, 1000),
+  ];
+}
+
+export interface YearSummary {
+  year: number;
+  booksFinished: number;
+  minutes: number;
+  pages: number;
+  /** Dias com pelo menos uma sessão. */
+  days: number;
+  topGenre: string | null;
+  /** Mês (0-11) com mais minutos, ou null se não houve leitura. */
+  bestMonth: number | null;
+  bestDay: { day: string; minutes: number } | null;
+}
+
+export function yearSummary(books: readonly Book[], sessions: readonly ReadingSession[], year: number): YearSummary {
+  const prefix = `${year}-`;
+  const mine = sessions.filter((s) => s.day.startsWith(prefix));
+  const byDay = minutesByDay(mine);
+  const months = new Array<number>(12).fill(0);
+  for (const s of mine) months[Number(s.day.slice(5, 7)) - 1] += s.minutes;
+  const finished = books.filter((b) => b.finishedAt && new Date(b.finishedAt).getFullYear() === year);
+  let bestDay: YearSummary['bestDay'] = null;
+  for (const [day, minutes] of byDay) if (!bestDay || minutes > bestDay.minutes) bestDay = { day, minutes };
+  const bestMinutes = Math.max(...months);
+  return {
+    year,
+    booksFinished: finished.length,
+    minutes: mine.reduce((a, s) => a + s.minutes, 0),
+    pages: mine.reduce((a, s) => a + s.pages, 0),
+    days: byDay.size,
+    topGenre: genreShares(finished)[0]?.genre ?? null,
+    bestMonth: bestMinutes > 0 ? months.indexOf(bestMinutes) : null,
+    bestDay,
+  };
+}
+
+export const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];

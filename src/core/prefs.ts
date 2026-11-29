@@ -13,6 +13,8 @@ export interface Prefs extends Doc {
   readerSize: number;
   readerTheme: number;
   dailyGoalMin: number;
+  /** Meta de minutos por semana (últimos 7 dias). */
+  weeklyGoalMin: number;
   yearGoalBooks: number;
   /** Desgaste visual das capas e lombadas. */
   coverEffect: CoverEffect;
@@ -29,6 +31,7 @@ export const defaultPrefs: Prefs = {
   readerSize: 17,
   readerTheme: 3,
   dailyGoalMin: 30,
+  weeklyGoalMin: 150,
   yearGoalBooks: 30,
   coverEffect: 'vhs',
   themeId: '',
