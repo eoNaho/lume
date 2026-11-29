@@ -44,6 +44,8 @@ export function Text({ variant = 'body', color = 'text', weight, size, align, st
   const base = VARIANTS[variant];
   return (
     <RNText
+      // respeita o tamanho de fonte do sistema, mas com teto: acima disso os cartões de altura fixa quebram
+      maxFontSizeMultiplier={1.4}
       {...rest}
       style={[
         base,

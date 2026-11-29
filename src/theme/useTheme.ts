@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { usePrefs } from '@/core/prefs';
 import { useCustomThemes } from './custom';
-import { derivePalette, findTheme } from './packs';
+import { derivePalette, findTheme, readableOn } from './packs';
 import { palettes, type Palette, type ResolvedMode } from './tokens';
 
 export interface Theme {
@@ -25,9 +25,11 @@ export function useTheme(): Theme {
 
   const pack = useMemo(() => findTheme(themeId, custom), [themeId, custom]);
   const derived = useMemo(() => (pack ? derivePalette(pack) : null), [pack]);
+  const resolved: ResolvedMode = mode === 'system' ? (scheme === 'light' ? 'light' : 'amoled') : mode;
+  // o texto sobre o destaque segue a cor escolhida: bege claro some em destaque claro
+  const plain = useMemo(() => ({ ...palettes[resolved], onAccent: readableOn(accent) }), [resolved, accent]);
   if (pack && derived) {
     return { c: derived, accent: pack.accent, mode: pack.base === 'light' ? 'light' : 'dark', isLight: pack.base === 'light' };
   }
-  const resolved: ResolvedMode = mode === 'system' ? (scheme === 'light' ? 'light' : 'amoled') : mode;
-  return { c: palettes[resolved], accent, mode: resolved, isLight: resolved === 'light' };
+  return { c: plain, accent, mode: resolved, isLight: resolved === 'light' };
 }
