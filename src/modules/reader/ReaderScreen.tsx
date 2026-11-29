@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Icon } from '@/ui/Icon';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ReaderTools } from '@/core/module';
 import { registry } from '@/core/registry';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
@@ -10,6 +12,7 @@ import { COLL, addNote, logSession, setProgress } from '@/domain/actions';
 import type { Book, Note } from '@/domain/types';
 import { fonts, readerThemes } from '@/theme/tokens';
 import { IconButton } from '@/ui/Button';
+import { Sheet } from '@/ui/Sheet';
 import { haptic } from '@/ui/haptics';
 import { PressableScale } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
@@ -29,6 +32,8 @@ export function ReaderScreen() {
   const notes = useDocs<Note>(COLL.notes);
   const prefs = usePrefs((s) => s.prefs);
   const [sheet, setSheet] = useState(false);
+  const [tools, setTools] = useState<ReaderTools | null>(null);
+  const [tocOpen, setTocOpen] = useState(false);
 
   const theme = readerThemes[prefs.readerTheme] ?? readerThemes[3];
   const engine = book ? registry.formatFor(book.format) : undefined;
@@ -90,6 +95,15 @@ export function ReaderScreen() {
           <Text variant="label" color={theme.sub} numberOfLines={1}>{book.title}</Text>
           <Text variant="small" weight={700} color={theme.fg}>{book.author}</Text>
         </View>
+        {tools ? (
+          <PressableScale
+            accessibilityLabel="Sumário"
+            onPress={() => setTocOpen(true)}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.chip, marginRight: 8 }}
+          >
+            <Icon name="more" size={19} color={theme.fg} />
+          </PressableScale>
+        ) : null}
         <PressableScale
           accessibilityLabel="Ajustes de leitura"
           onPress={() => setSheet((v) => !v)}
@@ -110,6 +124,7 @@ export function ReaderScreen() {
             onPage={onPage}
             onHighlight={onHighlight}
             highlights={highlights}
+            onTools={setTools}
           />
         ) : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
@@ -131,6 +146,25 @@ export function ReaderScreen() {
       </View>
 
       <SettingsSheet open={sheet} onClose={() => setSheet(false)} />
+
+      <Sheet open={tocOpen} onClose={() => setTocOpen(false)} title="Sumário">
+        <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 4 }}>
+          {tools?.toc.map((t, i) => (
+            <PressableScale
+              key={`${t.target}-${i}`}
+              accessibilityLabel={t.label}
+              pressedScale={0.98}
+              onPress={() => {
+                setTocOpen(false);
+                tools.goTo(t.target);
+              }}
+              style={{ minHeight: 44, justifyContent: 'center', paddingLeft: t.depth * 16, paddingVertical: 8 }}
+            >
+              <Text variant="body" weight={t.depth === 0 ? 700 : 500}>{t.label}</Text>
+            </PressableScale>
+          ))}
+        </ScrollView>
+      </Sheet>
     </View>
   );
 }

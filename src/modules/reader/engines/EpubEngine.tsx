@@ -5,6 +5,7 @@ import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
 import { renderChapter } from '@/data/books/epubRender';
 import { openZipFile } from '@/data/books/source';
+import { readToc } from '@/data/books/toc';
 import type { ZipFile } from '@/data/books/zip';
 import { setPages } from '@/domain/actions';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
@@ -26,7 +27,7 @@ interface Loaded {
 }
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, highlights }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, highlights, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   const live = useRef({ ratio: 0, index: 0, highlights });
   live.current.highlights = highlights;
   const marked = useRef(new Set<string>());
+  const tocRef = useRef<Awaited<ReturnType<typeof readToc>>>([]);
 
   // 1) abre o arquivo e lê o pacote
   useEffect(() => {
@@ -54,7 +56,9 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
         const cum: number[] = [];
         weights.reduce((acc, w, i) => ((cum[i] = acc), acc + w), 0);
         const pages = estimatePages(weights);
+        const toc = await readToc(h.zip, pkg);
         if (cancelled) return;
+        tocRef.current = toc;
         void setPages(book, pages);
         const f = Math.min(0.9999, Math.max(0, initialPage / pages));
         const target = f * total;
@@ -94,6 +98,21 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       cancelled = true;
     };
   }, [loaded, chapter, theme, fontFamily, fontSize]);
+
+  // sumário: pula para o início do capítulo escolhido
+  const goTo = useCallback((index: number) => {
+    if (index < 0) return;
+    live.current.index = index;
+    live.current.ratio = 0;
+    setHtml(null);
+    setChapter({ index, ratio: 0 });
+  }, []);
+
+  useEffect(() => {
+    if (!loaded || !onTools) return;
+    onTools(tocRef.current.length > 0 ? { toc: tocRef.current, goTo } : null);
+    return () => onTools(null);
+  }, [loaded, goTo, onTools]);
 
   // 3) novos grifos aparecem na hora, sem recarregar
   useEffect(() => {

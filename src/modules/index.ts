@@ -15,6 +15,7 @@ import settings from './settings';
 import stats from './stats';
 import sync from './sync';
 import bookManage from './book-manage';
+import backup from './backup';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -38,4 +39,5 @@ export const modules: LumeModule[] = [
   themes,
   admin,
   bookManage,
+  backup,
 ];

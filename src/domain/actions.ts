@@ -134,11 +134,29 @@ export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
   return docStore.put(COLL.books, next);
 }
 
+/** O que `deleteBook` apagou, para `restoreBook` devolver. */
+export interface DeletedBook {
+  book: Book;
+  notes: Note[];
+  collectionIds: string[];
+}
+
 /** Apaga o livro, as notas dele e tira o livro das coleções. As horas lidas (sessões) ficam nas estatísticas. */
-export async function deleteBook(book: Book) {
-  for (const n of docStore.snapshot<Note>(COLL.notes)) if (n.bookId === book.id) await docStore.remove(COLL.notes, n.id);
-  for (const col of docStore.snapshot<Collection>(COLL.collections)) {
-    if (col.bookIds.includes(book.id)) await setBookInCollection(col, book.id, false);
-  }
+export async function deleteBook(book: Book): Promise<DeletedBook> {
+  const notes = docStore.snapshot<Note>(COLL.notes).filter((n) => n.bookId === book.id);
+  const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
+  for (const n of notes) await docStore.remove(COLL.notes, n.id);
+  for (const col of cols) await setBookInCollection(col, book.id, false);
   await docStore.remove(COLL.books, book.id);
+  return { book, notes, collectionIds: cols.map((col) => col.id) };
+}
+
+/** Desfaz `deleteBook`: o livro, as notas e as coleções voltam como estavam. */
+export async function restoreBook(d: DeletedBook) {
+  await docStore.put(COLL.books, d.book);
+  for (const n of d.notes) await docStore.put(COLL.notes, n);
+  for (const id of d.collectionIds) {
+    const col = docStore.get<Collection>(COLL.collections, id);
+    if (col) await setBookInCollection(col, d.book.id, true);
+  }
 }

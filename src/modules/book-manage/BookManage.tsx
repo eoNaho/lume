@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 import { useNav } from '@/core/routes';
-import { deleteBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
+import { deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
 import { statusOf, type Book } from '@/domain/types';
 import { removeLocalFile } from '@/data/server/files';
 import { fonts } from '@/theme/tokens';
@@ -11,6 +11,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { haptic } from '@/ui/haptics';
+import { toast } from '@/ui/Toast';
 
 /** Encaixado em `detail.actions`: nota, marcar como lido, editar e apagar. */
 export function BookManage({ book }: { book: Book }) {
@@ -21,20 +22,34 @@ export function BookManage({ book }: { book: Book }) {
   const rounded = Math.round(book.rating);
 
   const confirmDelete = () =>
-    Alert.alert(`Apagar "${book.title}"?`, 'Some da estante, das coleções e das notas. O arquivo deste aparelho também é removido.', [
+    Alert.alert(`Apagar "${book.title}"?`, 'Some da estante, das coleções e das notas. Dá para desfazer logo depois.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',
         style: 'destructive',
         onPress: () => {
           haptic.success();
-          try {
-            removeLocalFile(book);
-          } catch {
-            /* arquivo já não existe */
-          }
           nav.goBack();
-          void deleteBook(book);
+          void deleteBook(book).then((deleted) => {
+            // o arquivo só some depois do aviso: desfazer precisa dele
+            let undone = false;
+            setTimeout(() => {
+              if (undone) return;
+              try {
+                removeLocalFile(book);
+              } catch {
+                /* arquivo já não existe */
+              }
+            }, 5500);
+            toast.show(`"${book.title}" apagado`, {
+              label: 'Desfazer',
+              onPress: () => {
+                undone = true;
+                haptic.success();
+                void restoreBook(deleted);
+              },
+            });
+          });
         },
       },
     ]);

@@ -49,6 +49,12 @@ export interface SlotSpec {
   component: ComponentType<any>;
 }
 
+/** Sumário que um motor pode oferecer ao leitor (EPUB). `target` é o que `goTo` entende. */
+export interface ReaderTools {
+  toc: { label: string; depth: number; target: number }[];
+  goTo: (target: number) => void;
+}
+
 /** Contrato de um motor de leitura. Um por formato: texto de exemplo, EPUB, PDF, CBZ... */
 export interface ReaderEngineProps {
   book: Book;
@@ -63,6 +69,8 @@ export interface ReaderEngineProps {
   onHighlight?: (quote: string, page: number) => void;
   /** Trechos já grifados, para o motor destacar. */
   highlights: string[];
+  /** O motor entrega (ou retira, com null) o que o leitor pode mostrar além da moldura, como o sumário. */
+  onTools?: (tools: ReaderTools | null) => void;
 }
 
 export interface FormatEngine {

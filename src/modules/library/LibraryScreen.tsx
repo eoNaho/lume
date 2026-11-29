@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Slot } from '@/core/Slot';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
-import type { Book } from '@/domain/types';
+import { statusOf, type Book } from '@/domain/types';
+import { fonts } from '@/theme/tokens';
+import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { Cover } from '@/ui/Cover';
@@ -17,6 +19,8 @@ import { drop, growX, stagger } from '@/ui/motion';
 
 const COVER_W = 74;
 const SORTS = ['Recentes', 'Título', 'Autor'] as const;
+const FILTERS = ['Todos', 'Lendo', 'Quero ler', 'Lidos', 'Favoritos'] as const;
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const byText = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
 
 export function LibraryScreen() {
@@ -25,9 +29,19 @@ export function LibraryScreen() {
   const books = useDocs<Book>(COLL.books);
 
   const [sort, setSort] = useState(0);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState(0);
 
   const shelves = useMemo(() => {
-    const sorted = [...books].sort(
+    const q = plain(query.trim());
+    const visible = books.filter((b) => {
+      if (filter === 1 && statusOf(b) !== 'reading') return false;
+      if (filter === 2 && statusOf(b) !== 'unread') return false;
+      if (filter === 3 && statusOf(b) !== 'finished') return false;
+      if (filter === 4 && !b.favorite) return false;
+      return !q || plain(`${b.title} ${b.author} ${b.genre}`).includes(q);
+    });
+    const sorted = visible.sort(
       sort === 1 ? (a, b) => byText(a.title, b.title)
       : sort === 2 ? (a, b) => byText(a.author, b.author)
       : (a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt),
@@ -39,7 +53,7 @@ export function LibraryScreen() {
       else map.set(b.genre, [b]);
     }
     return Array.from(map.entries()).sort(([a], [b]) => byText(a, b));
-  }, [books, sort]);
+  }, [books, sort, query, filter]);
 
   const ledge = [accent, c.surface3, '#D9CFC0', '#2A1416'];
 
@@ -66,6 +80,42 @@ export function LibraryScreen() {
         <Reveal i={1} style={{ alignItems: 'center', marginTop: 14 }}>
           <Segmented options={[...SORTS]} index={sort} onChange={setSort} width={264} />
         </Reveal>
+      ) : null}
+
+      {books.length > 1 ? (
+        <Reveal i={2} style={{ marginTop: 14, gap: 10 }}>
+          <View style={{ height: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
+            <Icon name="search" size={19} color={c.dim} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Buscar na estante"
+              placeholderTextColor={c.faint}
+              accessibilityLabel="Buscar na estante"
+              returnKeyType="search"
+              style={{ flex: 1, color: c.text, fontFamily: fonts.sans500, fontSize: 14 }}
+            />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {FILTERS.map((f, i) => {
+              const on = i === filter;
+              return (
+                <PressableScale
+                  key={f}
+                  onPress={() => setFilter(i)}
+                  accessibilityState={{ selected: on }}
+                  style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
+                >
+                  <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{f}</Text>
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
+        </Reveal>
+      ) : null}
+
+      {books.length > 0 && shelves.length === 0 ? (
+        <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>Nenhum livro com esse filtro.</Text>
       ) : null}
 
       {books.length === 0 ? (
