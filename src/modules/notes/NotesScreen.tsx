@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, FlatList, Share, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
 import type { RouteMap } from '@/core/routes';
@@ -9,8 +10,10 @@ import type { Book, Note } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
+import { TAB_BAR_SPACE } from '@/ui/layout';
 import { Text } from '@/ui/Text';
 import { rise, stagger } from '@/ui/motion';
+import { quoteToShareText } from './markdown';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -27,6 +30,7 @@ export function NotesScreen() {
   const notes = useDocs<Note>(COLL.notes);
   const books = useDocs<Book>(COLL.books);
   const [filter, setFilter] = useState(0);
+  const insets = useSafeAreaInsets();
 
   const rows = useMemo(
     () =>
@@ -43,8 +47,13 @@ export function NotesScreen() {
       { text: 'Apagar', style: 'destructive', onPress: () => void removeNote(n.id) },
     ]);
 
-  return (
-    <Screen tabBar glow="left">
+  const share = (n: Note) => {
+    const book = books.find((b) => b.id === n.bookId);
+    void Share.share({ message: quoteToShareText(n, book) }).catch(() => {});
+  };
+
+  const header = (
+    <>
       <Reveal style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <Text variant="display" size={40}>Minhas notas</Text>
         <Text variant="small" color="dim">{rows.length} {rows.length === 1 ? 'item' : 'itens'}</Text>
@@ -63,44 +72,63 @@ export function NotesScreen() {
               key={f}
               accessibilityState={{ selected: on }}
               onPress={() => setFilter(i)}
-              style={{ paddingHorizontal: 16, height: 40, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
+              style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
             >
               <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{f}</Text>
             </PressableScale>
           );
         })}
       </Reveal>
+    </>
+  );
 
-      {rows.length === 0 ? (
-        <Text variant="body" color="dim" style={{ marginTop: 20 }}>
-          Nada por aqui ainda. Durante a leitura, segure um trecho para grifar.
-        </Text>
-      ) : (
-        <View style={{ gap: 10 }}>
-          {rows.map((n, k) => (
-            <Animated.View key={n.id} entering={rise(80 + stagger(k, 40, 8))}>
-              <PressableScale
-                pressedScale={0.98}
-                onLongPress={() => confirmDelete(n)}
-                accessibilityHint="Segure para apagar"
-                style={{ backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, borderRadius: 24, padding: 16 }}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text variant="label" color="accent">{n.kind === 'highlight' ? 'Grifo' : 'Nota'}</Text>
-                  <Text variant="label" color="faint">Pág. {n.page}</Text>
+  return (
+    <Screen glow="left" scroll={false} contentStyle={{ paddingBottom: 0 }}>
+      <FlatList
+        data={rows}
+        keyExtractor={(n) => n.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <Text variant="body" color="dim" style={{ marginTop: 20 }}>
+            Nada por aqui ainda. Durante a leitura, segure um trecho para grifar.
+          </Text>
+        }
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        windowSize={7}
+        contentContainerStyle={{ gap: 10, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
+        renderItem={({ item: n, index: k }) => (
+          <Animated.View entering={k < 8 ? rise(80 + stagger(k, 40, 8)) : undefined}>
+            <PressableScale
+              pressedScale={0.98}
+              onLongPress={() => confirmDelete(n)}
+              accessibilityHint="Segure para apagar"
+              style={{ backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, borderRadius: 24, padding: 16 }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text variant="label" color="accent">{n.kind === 'highlight' ? 'Grifo' : 'Nota'}</Text>
+                <Text variant="label" color="faint">Pág. {n.page}</Text>
+              </View>
+              <Text variant="headline" size={22} style={{ marginTop: 8 }}>“{n.quote}”</Text>
+              {n.text ? (
+                <View style={{ backgroundColor: c.surface3, borderRadius: 10, padding: 10, marginTop: 8 }}>
+                  <Text variant="small">{n.text}</Text>
                 </View>
-                <Text variant="headline" size={22} style={{ marginTop: 8 }}>“{n.quote}”</Text>
-                {n.text ? (
-                  <View style={{ backgroundColor: c.surface3, borderRadius: 10, padding: 10, marginTop: 8 }}>
-                    <Text variant="small">{n.text}</Text>
-                  </View>
-                ) : null}
-                <Text variant="small" weight={600} color="dim" style={{ marginTop: 10 }}>{bookTitle(n.bookId)}</Text>
-              </PressableScale>
-            </Animated.View>
-          ))}
-        </View>
-      )}
+              ) : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                <Text variant="small" weight={600} color="dim" style={{ flex: 1 }} numberOfLines={1}>{bookTitle(n.bookId)}</Text>
+                <PressableScale
+                  accessibilityLabel={`Compartilhar citação de ${bookTitle(n.bookId)}`}
+                  onPress={() => share(n)}
+                  style={{ minWidth: 44, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text variant="small" weight={700} color="accent">Compartilhar</Text>
+                </PressableScale>
+              </View>
+            </PressableScale>
+          </Animated.View>
+        )}
+      />
     </Screen>
   );
 }

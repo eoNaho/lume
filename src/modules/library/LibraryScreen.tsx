@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Slot } from '@/core/Slot';
 import { useNav } from '@/core/routes';
@@ -144,14 +144,17 @@ export function LibraryScreen() {
                 transformOrigin: 'left',
               }}
             />
-            <ScrollView
+            <FlatList
               horizontal
+              data={list}
+              keyExtractor={(b) => b.id}
               showsHorizontalScrollIndicator={false}
+              initialNumToRender={8}
+              windowSize={5}
               style={{ position: 'absolute', left: 0, right: 0, bottom: 16, height: 120 }}
               contentContainerStyle={{ gap: 10, paddingHorizontal: 4, alignItems: 'flex-end' }}
-            >
-              {list.map((b, k) => (
-                <Animated.View key={b.id} entering={drop(120 + stagger(si, 80, 4) + stagger(k, 40, 8))}>
+              renderItem={({ item: b, index: k }) => (
+                <Animated.View entering={k < 10 ? drop(120 + stagger(si, 80, 4) + stagger(k, 40, 8)) : undefined}>
                   <PressableScale
                     pressedScale={0.94}
                     accessibilityLabel={`${b.title}, de ${b.author}`}
@@ -160,8 +163,8 @@ export function LibraryScreen() {
                     <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={COVER_W} />
                   </PressableScale>
                 </Animated.View>
-              ))}
-            </ScrollView>
+              )}
+            />
           </View>
         </View>
       ))}
