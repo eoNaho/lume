@@ -44,7 +44,8 @@
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "new:module": "tsx scripts/new-module.ts",
-    "release": "tsx scripts/release.ts"
+    "release": "tsx scripts/release.ts",
+    "release:notes": "tsx scripts/release-notes.ts"
   },
   "private": true
 }

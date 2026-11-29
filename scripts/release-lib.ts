@@ -154,3 +154,39 @@ export function parseArgs(argv: readonly string[]): Options {
   if (o.github && !o.push) o.push = true; // o release no GitHub aponta para uma tag que precisa existir lá
   return o;
 }
+
+// ---------- descrição do release no GitHub ----------
+
+export interface ApkInfo {
+  name: string;
+  /** Tamanho em bytes. */
+  size: number;
+  sha256: string;
+}
+
+/** "git@github.com:dono/repo.git" ou "https://github.com/dono/repo(.git)" → "https://github.com/dono/repo". */
+export function repoWebUrl(remote: string | null | undefined): string | null {
+  if (!remote) return null;
+  const m = /^(?:git@([^:]+):|https?:\/\/(?:[^@/]+@)?([^/]+)\/)(.+?)(?:\.git)?\/?$/.exec(remote.trim());
+  return m ? `https://${m[1] ?? m[2]}/${m[3]}` : null;
+}
+
+export const compareUrl = (repo: string | null, prev: string | null, tag: string) => (repo && prev ? `${repo}/compare/${prev}...${tag}` : null);
+
+/**
+ * Texto do release (GitHub): as mudanças agrupadas, como instalar e o arquivo com o hash.
+ * É o mesmo texto no release criado pelo CLI e no criado pelo GitHub Actions.
+ */
+export function renderReleaseNotes(o: { version: string; sections: readonly Section[]; compare?: string | null; apk?: ApkInfo | null }): string {
+  const changes = o.sections.length
+    ? o.sections.map((s) => `### ${s.title}\n\n${s.items.map((i) => `- ${i}`).join('\n')}`).join('\n\n')
+    : '_Sem mudanças registradas._';
+  const lines = [`## Lume ${o.version}`, '', changes, '', '---', ''];
+  lines.push('**Como instalar:** baixe o APK abaixo no celular Android e abra o arquivo (o Android pede para liberar "instalar apps desconhecidos" para o navegador). ' +
+    'A versão nova atualiza a anterior sem perder seus dados.');
+  if (o.apk) {
+    lines.push('', `**Arquivo:** \`${o.apk.name}\` · ${(o.apk.size / 1024 / 1024).toFixed(1)} MB`, `**SHA-256:** \`${o.apk.sha256}\``);
+  }
+  if (o.compare) lines.push('', `**Todas as mudanças:** ${o.compare}`);
+  return `${lines.join('\n')}\n`;
+}

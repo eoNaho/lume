@@ -73,6 +73,15 @@ npm run release -- install             # instala o APK mais novo de releases/
 - O APK sai só com **arm64-v8a** (menor e mais rápido). Use `--all-abis` para emulador x86 ou aparelhos antigos de 32 bits.
 - A assinatura é a chave de debug do template, que é estável: as versões novas atualizam as antigas. Para a Play Store será preciso uma chave própria.
 - Se o build falhar, o CLI desfaz as mudanças em `app.json`, `package.json` e `CHANGELOG.md` e não faz commit. Se o projeto nativo ficar estragado, rode com `--clean`.
+**GitHub Actions.** Em `.github/workflows/`:
+
+- `release.yml`: ao chegar uma tag `v*` no GitHub (`npm run release -- --push`), compila o APK, gera a descrição do release e publica com o APK e o `.sha256` anexados. Também dá para rodar à mão (Actions → Release → *Run workflow*) para republicar uma tag. Se o release já existir (por exemplo, criado pelo CLI com `--github`), ele só atualiza a descrição e troca os arquivos.
+- `ci.yml`: typecheck e testes em todo push na `main` e em todo pull request.
+
+A **descrição do release** sai sozinha dos commits desde a tag anterior, agrupados por tipo (`feat` → Novidades, `fix` → Correções, `perf` → Desempenho, o resto em Outras mudanças), com instruções de instalação, o hash do APK e o link de comparação entre as versões. Para ver o texto antes de publicar: `npm run release:notes -- v0.2.0`. Quanto mais seguidas as mensagens de commit (`feat: ...`, `fix(leitor): ...`), melhor o resultado; merges e commits de release ficam de fora.
+
+O workflow confere que a tag bate com a versão do `app.json` (o `npm run release` já cria as duas juntas) e usa só o `GITHUB_TOKEN`, sem segredos.
+
 - `android/` e `releases/` não vão para o Git. A lógica de versão e changelog está em `scripts/release-lib.ts`, com testes.
 
 ## Recursos

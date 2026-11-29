@@ -68,3 +68,36 @@ test('argumentos: padrão, subcomandos, opções e erros', () => {
   assert.throws(() => parseArgs(['patch', 'minor']), /a mais/);
   assert.throws(() => parseArgs(['--push', '--no-git']), /precisam do commit/);
 });
+
+import { compareUrl, renderReleaseNotes, repoWebUrl } from '../scripts/release-lib';
+
+test('release: URL do repositório a partir do remote (https e ssh)', () => {
+  assert.equal(repoWebUrl('https://github.com/eoNaho/lume.git'), 'https://github.com/eoNaho/lume');
+  assert.equal(repoWebUrl('git@github.com:eoNaho/lume.git'), 'https://github.com/eoNaho/lume');
+  assert.equal(repoWebUrl('https://usuario@github.com/eoNaho/lume'), 'https://github.com/eoNaho/lume');
+  assert.equal(repoWebUrl(null), null);
+  assert.equal(repoWebUrl('isso não é remote'), null);
+  assert.equal(compareUrl('https://github.com/a/b', 'v0.1.0', 'v0.2.0'), 'https://github.com/a/b/compare/v0.1.0...v0.2.0');
+  assert.equal(compareUrl('https://github.com/a/b', null, 'v0.2.0'), null); // primeira versão: não há com o que comparar
+});
+
+test('release: descrição com mudanças, instalação, arquivo e link de comparação', () => {
+  const notes = renderReleaseNotes({
+    version: '0.2.0',
+    sections: [{ title: 'Novidades', items: ['**leitor:** Busca no texto'] }, { title: 'Correções', items: ['Barra de abas'] }],
+    compare: 'https://github.com/a/b/compare/v0.1.0...v0.2.0',
+    apk: { name: 'lume-v0.2.0-3.apk', size: 40 * 1024 * 1024, sha256: 'ab12' },
+  });
+  assert.match(notes, /^## Lume 0\.2\.0\n\n### Novidades\n\n- \*\*leitor:\*\* Busca no texto/);
+  assert.match(notes, /### Correções\n\n- Barra de abas/);
+  assert.match(notes, /Como instalar/);
+  assert.match(notes, /`lume-v0\.2\.0-3\.apk` · 40\.0 MB/);
+  assert.match(notes, /SHA-256:\*\* `ab12`/);
+  assert.match(notes, /compare\/v0\.1\.0\.\.\.v0\.2\.0/);
+});
+
+test('release: descrição sem mudanças, sem APK e sem comparação continua válida', () => {
+  const notes = renderReleaseNotes({ version: '1.0.0', sections: [] });
+  assert.match(notes, /Sem mudanças registradas/);
+  assert.doesNotMatch(notes, /SHA-256|Todas as mudanças/);
+});

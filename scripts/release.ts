@@ -1,10 +1,11 @@
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import {
-  apkName, groupCommits, nextVersion, nextVersionCode, parseArgs, prependChangelog, renderEntry, type Commit, type Options,
+  apkName, compareUrl, groupCommits, nextVersion, nextVersionCode, parseArgs, prependChangelog, renderEntry, renderReleaseNotes, repoWebUrl,
+  type ApkInfo, type Commit, type Options,
 } from './release-lib';
 
 /**
@@ -201,6 +202,8 @@ function buildApk(o: Options, version: string, code: number): string {
   });
   ensureLocalProperties(env.sdk);
 
+  if (!WIN) chmodSync(join(ANDROID, 'gradlew'), 0o755); // o arquivo gerado pode vir sem permissão de execução (CI no Linux)
+
   step(`Compilando o APK (${o.allAbis ? 'todas as arquiteturas' : 'arm64-v8a'}) — a primeira vez demora`);
   const t0 = Date.now();
   run(WIN ? '.\\gradlew.bat' : './gradlew', ['assembleRelease', `-PreactNativeArchitectures=${o.allAbis ? 'armeabi-v7a,arm64-v8a,x86,x86_64' : 'arm64-v8a'}`], {
@@ -216,6 +219,10 @@ function buildApk(o: Options, version: string, code: number): string {
   info(`${c.ok('APK pronto')} em ${Math.round((Date.now() - t0) / 1000)} s: ${out}`);
   info(`${(statSync(out).size / 1024 / 1024).toFixed(1)} MB · sha256 ${sha.slice(0, 16)}…`);
   return out;
+}
+
+function apkInfoOf(path: string): ApkInfo {
+  return { name: basename(path), size: statSync(path).size, sha256: createHash('sha256').update(readFileSync(path)).digest('hex') };
 }
 
 function preflight(o: Options) {
@@ -290,6 +297,7 @@ function release(o: Options) {
     run('git', ['commit', '-m', `chore(release): ${tag}`]);
     run('git', ['tag', '-a', tag, '-m', `Lume ${version}`]);
     info(`commit e tag ${c.ok(tag)} criados (ainda não enviados)`);
+    info(c.dim('Dica: ao enviar a tag, o GitHub Actions compila o APK e cria o release sozinho.'));
   }
   if (o.push) {
     step('Enviando para o GitHub');
@@ -298,8 +306,10 @@ function release(o: Options) {
   }
   if (o.github) {
     step('Criando o release no GitHub');
+    // a mesma descrição que o GitHub Actions gera (scripts/release-notes.ts)
     const notes = join(tmpdir(), `lume-notes-${version}.md`);
-    writeFileSync(notes, entry.replace(/^## .*\n\n/, ''));
+    const repo = repoWebUrl(git('remote', 'get-url', 'origin'));
+    writeFileSync(notes, renderReleaseNotes({ version, sections, compare: compareUrl(repo, prev, tag), apk: apkInfoOf(apk) }));
     run('gh', ['release', 'create', tag, `${apk}#${apkName(version, code)}`, '--title', `Lume ${version}`, '--notes-file', notes]);
   }
   if (o.install) {
