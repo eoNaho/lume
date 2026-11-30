@@ -102,6 +102,14 @@ do projeto [heartleo/zlib](https://github.com/heartleo/zlib), sob licença MIT; 
 
 > O admin escolhe quais fontes ficam disponíveis para as contas deste servidor.
 
+### Catálogo OPDS (leitores de terceiros)
+
+Com `LUME_OPDS_SERVER=true`, o catálogo compartilhado também sai em **OPDS 1.2** em `/opds`, para abrir os livros do servidor em KOReader, Moon+ Reader, Librera e semelhantes. No leitor, cadastre o catálogo com a URL `https://<seu-servidor>/opds` e o **mesmo usuário e senha** do Lume.
+
+- Vem **desligado**: leitores de OPDS só sabem usar login e senha (HTTP Basic), então esta é a única parte do servidor que recebe a senha a cada pedido. Exponha só por **HTTPS** (o Tailscale Serve já faz isso); em HTTP puro a senha trafega aberta.
+- Depois de 10 tentativas erradas em um minuto, o IP é bloqueado por um minuto.
+- Lista os livros do catálogo (mais novos primeiro), com busca por título e autor, capa e download. Não expõe os arquivos pessoais de cada conta.
+
 ## Backup
 
 Todo dia às `LUME_BACKUP_HOUR` (padrão 4h) o servidor grava `<backup>/AAAAMMDD-HHMMSS/` com `lume.db`
@@ -128,6 +136,7 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 | `LUME_ZLIB_HOME` | `/data/zlib-home` | Pasta persistente da sessão do cliente zlib |
 | `LUME_ZLIB_BINARY` | `zlib` | Caminho do executável zlib |
 | `LUME_OPDS_FEEDS` | vazio | Catálogos OPDS: `id=url,id=url` |
+| `LUME_OPDS_SERVER` | `false` | Serve o catálogo em OPDS (`/opds`) para KOReader, Moon+ Reader, Librera etc. Veja "Catálogo OPDS" |
 | `LUME_PROVIDER_IMPORT` | `users` | Quem importa das fontes: `users` ou `admin` |
 | `LUME_PROVIDER_MAX_MB` | `100` | Tamanho máximo de um livro vindo de uma fonte |
 | `LUME_PROVIDER_HOURLY_LIMIT` | `20` | Importações por pessoa por hora (0 = sem limite) |

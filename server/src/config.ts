@@ -41,6 +41,8 @@ export interface Config {
   sessionDays: number;
   backup: { enabled: boolean; hour: number; keep: number; dir: string };
   providers: ProvidersConfig;
+  /** Serve o catálogo em OPDS (`/opds`) para leitores de terceiros, com login e senha (HTTP Basic). Desligado por padrão. */
+  opdsServer: boolean;
   logLevel: string;
 }
 
@@ -102,6 +104,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
       hourlyLimit: Math.max(0, num(env.LUME_PROVIDER_HOURLY_LIMIT, 20)),
       openLibraryContact: env.LUME_OPEN_LIBRARY_CONTACT?.trim().replace(/[\r\n]+/g, ' '),
     },
+    opdsServer: env.LUME_OPDS_SERVER === 'true',
     logLevel: env.LUME_LOG_LEVEL ?? 'info',
   };
   return { ...cfg, ...overrides, backup: { ...cfg.backup, ...(overrides.backup ?? {}) }, providers: { ...cfg.providers, ...(overrides.providers ?? {}) } };
