@@ -1,23 +1,20 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { buildBackup, countDocs, parseBackup, type BackupData } from '@/data/backup';
-import { docStore, type Doc } from '@/data/docStore';
+import { countDocs, parseBackup } from '@/data/backup';
+import { docStore } from '@/data/docStore';
 import { CSV_SOURCES, importLibraryCsv, type CsvSource } from '@/data/importCsv';
 import type { Book } from '@/domain/types';
 import { COLL } from '@/domain/actions';
-import { THEMES_COLLECTION } from '@/theme/custom';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { dayKey } from '@/core/date';
-
-/** Coleções que entram no backup. Cada uma precisa estar em `collections` do módulo para estar carregada. */
-export const BACKUP_COLLECTIONS = [COLL.books, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks, COLL.readingReminders, COLL.vocabulary, COLL.shelves, THEMES_COLLECTION] as const;
+import { AUTOMATIC_BACKUP_AVAILABLE, BACKUP_COLLECTIONS, backupJson, configureAutomaticBackup, runAutomaticBackup, useAutomaticBackup } from './automatic';
 
 const fail = (title: string, e: unknown) => Alert.alert(title, e instanceof Error ? e.message : String(e));
 
@@ -25,17 +22,26 @@ const fail = (title: string, e: unknown) => Alert.alert(title, e instanceof Erro
 export function BackupSection() {
   const { c } = useTheme();
   const [busy, setBusy] = useState(false);
+  const automatic = useAutomaticBackup();
+  const chooseFolder = async () => {
+    try {
+      const directory = await Directory.pickDirectoryAsync();
+      await configureAutomaticBackup({ uri: directory.uri, folder: directory.name, lastBackup: undefined });
+      await runAutomaticBackup();
+    } catch (e) {
+      if (e instanceof Error && /cancel/i.test(e.message)) return;
+      fail('Não consegui escolher a pasta', e);
+    }
+  };
 
   const exportAll = async () => {
     if (busy) return;
     setBusy(true);
     try {
       if (!(await Sharing.isAvailableAsync())) throw new Error('Compartilhar não está disponível neste aparelho.');
-      const data: BackupData = {};
-      for (const name of BACKUP_COLLECTIONS) data[name] = [...docStore.snapshot<Doc>(name)];
       const file = new File(Paths.cache, `lume-backup-${dayKey()}.json`);
       file.create({ overwrite: true });
-      file.write(buildBackup(data));
+      file.write(backupJson());
       await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Backup do Lume', UTI: 'public.json' });
     } catch (e) {
       fail('Não deu para exportar', e);
@@ -117,6 +123,23 @@ export function BackupSection() {
           ))}
         </View>
       </View>
+      {AUTOMATIC_BACKUP_AVAILABLE ? <View style={{ borderRadius: 20, padding: 14, backgroundColor: c.surface2, gap: 10 }}>
+        <Text variant="title">Backup automático</Text>
+        <Text variant="small" color="dim">Ao abrir o Lume, o app salva uma cópia JSON na pasta escolhida se o intervalo tiver passado. A cópia é legível por quem tem acesso à pasta.</Text>
+        {automatic.folder ? <Text variant="body">{automatic.folder}</Text> : null}
+        {automatic.lastBackup ? <Text variant="small" color="dim">Último backup em {new Date(automatic.lastBackup).toLocaleString('pt-BR')}</Text> : null}
+        {automatic.error ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{automatic.error}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {[1, 7, 30].map((days) => <Button key={days} label={days === 1 ? 'Diário' : `A cada ${days} dias`}
+            variant={automatic.days === days ? 'accent' : 'ghost'}
+            onPress={automatic.running ? undefined : () => void configureAutomaticBackup({ days }).then(() => runAutomaticBackup()).catch((e) => fail('Não consegui salvar a frequência', e))} />)}
+        </View>
+        <Button label={automatic.uri ? 'Trocar pasta' : 'Escolher pasta'} onPress={automatic.running ? undefined : () => void chooseFolder()} />
+        {automatic.uri ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button label={automatic.running ? 'Salvando…' : 'Salvar agora'} onPress={automatic.running ? undefined : () => void runAutomaticBackup(true)} />
+          <Button label="Desativar" variant="ghost" onPress={automatic.running ? undefined : () => void configureAutomaticBackup({ uri: undefined, folder: undefined, lastBackup: undefined }).catch((e) => fail('Não consegui desativar', e))} />
+        </View> : null}
+      </View> : null}
     </Reveal>
   );
 }

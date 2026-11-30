@@ -1,7 +1,6 @@
 import { defineModule } from '@/core/module';
-import { COLL } from '@/domain/actions';
-import { THEMES_COLLECTION } from '@/theme/custom';
 import { BackupSection } from './BackupSection';
+import { BACKUP_COLLECTIONS, startAutomaticBackup } from './automatic';
 
 /**
  * Backup local: exporta e restaura livros, notas, sessões, coleções e temas num arquivo JSON,
@@ -10,6 +9,7 @@ import { BackupSection } from './BackupSection';
 export default defineModule({
   id: 'backup',
   dependsOn: ['settings'],
-  collections: [COLL.books, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks, COLL.readingReminders, COLL.vocabulary, COLL.shelves, THEMES_COLLECTION],
+  collections: [...BACKUP_COLLECTIONS],
   slots: [{ slot: 'settings.sections', order: 90, component: BackupSection }],
+  setup: startAutomaticBackup,
 });
