@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, Switch, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
+import * as Application from 'expo-application';
 import { useNav } from '@/core/routes';
+import { clearDiagnosticLogs, diagnosticReport, readDiagnosticLogs, recordDiagnostic, type DiagnosticLog } from '@/core/diagnostics';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Reveal } from '@/ui/Screen';
@@ -14,6 +16,10 @@ export function UpdatesSection() {
   const { c } = useTheme();
   const { ready, checking, result, error, lastAttempt, automatic } = useUpdates();
   const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [showLogs, setShowLogs] = useState(false);
+  const [logs, setLogs] = useState<DiagnosticLog[]>([]);
+  useEffect(() => { void readDiagnosticLogs().then(setLogs); }, []);
   if (!installedVersion) return null;
   const offer = result?.kind === 'available' ? result.offer : null;
   const status = error ? 'Não foi possível verificar.'
@@ -24,16 +30,49 @@ export function UpdatesSection() {
   const downloadUpdate = async () => {
     if (!offer || downloading) return;
     setDownloading(true);
+    setDownloadProgress(0);
+    await recordDiagnostic('atualização', `Iniciando download do Lume ${offer.version}`);
     try {
       const destination = new File(Paths.cache, offer.apk);
-      const apk = await File.downloadFileAsync(offer.url, destination, { idempotent: true });
+      if (destination.exists) destination.delete();
+      const apk = await File.downloadFileAsync(offer.url, destination, {
+        idempotent: true,
+        onProgress: ({ bytesWritten, totalBytes }) => setDownloadProgress(totalBytes > 0 ? Math.min(1, bytesWritten / totalBytes) : null),
+      });
+      if (!apk.exists || apk.size < 1024 * 1024) {
+        apk.delete();
+        throw new Error('O APK baixado está incompleto ou vazio.');
+      }
+      const actualHash = await apk.digest('SHA-256');
+      if (actualHash.toLowerCase() !== offer.sha256) {
+        apk.delete();
+        throw new Error('A verificação de integridade falhou. O APK foi removido; tente baixar novamente.');
+      }
+      await recordDiagnostic('atualização', `Download e verificação concluídos para o Lume ${offer.version}`);
       await apk.preview({ title: `Lume ${offer.version}`, mimeType: 'application/vnd.android.package-archive' });
-    } catch {
-      toast.show('Não foi possível baixar ou abrir o instalador. Confira a conexão e tente novamente.');
+    } catch (e) {
+      await recordDiagnostic('atualização e instalação', e);
+      toast.show(e instanceof Error ? e.message : 'Não foi possível baixar ou abrir o instalador.');
     } finally {
       setDownloading(false);
+      setDownloadProgress(null);
+      void readDiagnosticLogs().then(setLogs);
     }
   };
+
+  const openIssue = async () => {
+    const report = diagnosticReport((await readDiagnosticLogs()).slice(0, 12));
+    const body = `## O que aconteceu?\n\nDescreva o problema e como reproduzi-lo.\n\n## Logs do Lume\n\n\`\`\`json\n${report.slice(0, 6000)}\n\`\`\``;
+    const title = `[Bug] Lume ${installedVersion} · Android`;
+    const url = `https://github.com/eoNaho/lume/issues/new?labels=bug&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    try { await Linking.openURL(url); }
+    catch (e) { await recordDiagnostic('suporte', e); toast.show('Não foi possível abrir o GitHub.'); }
+  };
+
+  const clearLogs = () => Alert.alert('Limpar logs?', 'Isso remove os registros locais de erros do Lume.', [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Limpar', style: 'destructive', onPress: () => void clearDiagnosticLogs().then(() => setLogs([])) },
+  ]);
 
   return (
     <Reveal style={{ gap: 10, marginTop: 8 }}>
@@ -71,13 +110,32 @@ export function UpdatesSection() {
                   style={{ alignSelf: 'flex-start' }}
                   onPress={downloading ? undefined : () => void downloadUpdate()}
                 />
-                <Text variant="caption" color="faint">O APK será baixado pelo Lume. O Android pedirá confirmação para instalar.</Text>
+                {downloading && downloadProgress !== null ? <Text variant="caption" color="dim">Download · {Math.round(downloadProgress * 100)}%</Text> : null}
+                <Text variant="caption" color="faint">O Lume verifica a integridade do APK antes de abrir o instalador do Android.</Text>
               </>
             ) : null}
           </>
         ) : (
           <Text variant="small" color="dim">O canal de atualizações do GitHub está disponível no APK oficial para Android.</Text>
         )}
+      </View>
+      <View style={{ borderRadius: 20, padding: 14, gap: 10, backgroundColor: c.surface2 }}>
+        <Text variant="body" weight={700}>Logs e suporte</Text>
+        <Text variant="small" color="dim">Erros recentes ficam guardados apenas neste aparelho. Revise os logs antes de enviar; eles podem conter detalhes técnicos.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button label={showLogs ? 'Ocultar logs' : `Ver logs (${logs.length})`} variant="ghost" onPress={() => setShowLogs((value) => !value)} />
+          <Button label="Abrir issue no GitHub" variant="accent" onPress={() => void openIssue()} />
+        </View>
+        {showLogs ? <>
+          {logs.length ? logs.slice(0, 12).map((entry) => (
+            <View key={entry.id} style={{ borderTopWidth: 1, borderTopColor: c.border, paddingTop: 8, gap: 3 }}>
+              <Text variant="caption" color="faint">{new Date(entry.at).toLocaleString('pt-BR')} · {entry.area}</Text>
+              <Text variant="small" color="dim">{entry.message}</Text>
+            </View>
+          )) : <Text variant="small" color="faint">Nenhum erro registrado.</Text>}
+          {logs.length ? <Button label="Limpar logs" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={clearLogs} /> : null}
+          <Text variant="caption" color="faint">App {Application.nativeApplicationVersion ?? 'desconhecido'} · Build {Application.nativeBuildVersion ?? 'desconhecido'}</Text>
+        </> : null}
       </View>
     </Reveal>
   );

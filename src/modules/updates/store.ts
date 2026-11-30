@@ -3,6 +3,7 @@ import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import { create } from 'zustand';
 import { docStore } from '@/data/docStore';
+import { recordDiagnostic, startDiagnosticCapture } from '@/core/diagnostics';
 import { canCheckAutomatically, fetchUpdate, type UpdateResult } from '@/data/updates/github';
 import { isSha256, positiveInt } from '@/data/updates/manifest';
 
@@ -53,6 +54,7 @@ export async function checkForUpdates(automatic = false) {
     }, fetch, testRepository || undefined);
     useUpdates.setState({ result });
   } catch (e) {
+    await recordDiagnostic('consulta de atualização', e);
     useUpdates.setState({ error: e instanceof Error ? e.message : 'Tente novamente mais tarde.' });
   } finally {
     useUpdates.setState({ checking: false });
@@ -80,6 +82,7 @@ export async function dismissUpdate(versionCode: number) {
 }
 
 export function startUpdateChecks() {
+  startDiagnosticCapture();
   if (!updatesEnabled) return;
   void (async () => {
     try {

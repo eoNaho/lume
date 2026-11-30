@@ -108,7 +108,9 @@ Confira a assinatura de um APK anterior com `apksigner verify --print-certs cami
 3. Publique o atualizador como a versão A. Confirme em uma sessão anônima que a API pública de releases retorna a versão estável e que os links do `update.json` e do APK funcionam. Para validar sem promover versões no repositório oficial, configure `LUME_APK_TEST_REPOSITORY=dono/repositorio` nos builds locais assinados e anexe os três artefatos a releases públicas estáveis nesse repositório de teste.
 4. Em A, importe um livro, faça um grifo ou nota e avance a leitura. Gere B com `versionCode` maior e a mesma chave. Em **Ajustes → Atualizações**, encontre B, leia as notas, baixe e instale por cima de A. Confira livro, arquivo, nota e progresso. Em B, repita a consulta com e sem internet.
 
-Em **Ajustes → Atualizações**, o APK oficial Android mostra a versão instalada e consulta o GitHub ao tocar em **Verificar agora**. A consulta automática é opcional e usa o Início para avisar sobre uma versão disponível. O navegador baixa o APK e o Android confirma a instalação.
+Em **Ajustes → Atualizações**, o APK oficial Android mostra a versão instalada e consulta o GitHub ao tocar em **Verificar agora**. A consulta automática é opcional e usa o Início para avisar sobre uma versão disponível. **Baixar e instalar** baixa o APK dentro do Lume, confere o SHA-256 e abre o instalador do Android; na primeira vez, o Android pode pedir que você permita instalações desta fonte nas configurações do aparelho. A instalação por cima exige a mesma assinatura e um `versionCode` maior.
+
+Em **Ajustes → Logs e suporte**, erros recentes ficam apenas no aparelho. **Abrir issue no GitHub** prepara um rascunho com a versão do app e os logs recentes para você revisar antes de enviar. Limpe os logs quando não precisar mais deles.
 
 Faça o teste pelo navegador em um Android físico certificado da região em que você vai distribuir. A verificação de desenvolvedores começou a ser aplicada em regiões como o Brasil, com diferenças entre aparelhos e fluxos de instalação. [Verificação do desenvolvedor Android](https://developer.android.com/developer-verification)
 

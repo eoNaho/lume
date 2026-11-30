@@ -74,6 +74,9 @@
     "android": {
       "package": "app.lume.reader",
       "versionCode": 5,
+      "permissions": [
+        "REQUEST_INSTALL_PACKAGES"
+      ],
       "backgroundColor": "#000000",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
