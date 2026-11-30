@@ -16,6 +16,11 @@ docker compose logs -f lume
 2. Ative **HTTPS Certificates** em https://login.tailscale.com/admin/dns (necessário para `https://`).
 3. O servidor aparece em `https://lume.<seu-tailnet>.ts.net`. No celular, instale o Tailscale e entre na mesma conta.
 
+**Se o computador que roda Docker já está conectado ao Tailscale**, também pode usar o Tailscale do próprio host:
+rode `docker compose -f docker-compose.yml -f docker-compose.host-tailscale.yml up -d --build` e, no host,
+`tailscale serve --bg 3000`. A porta do Lume fica presa a `127.0.0.1`; o Serve cria HTTPS privado para o nome
+MagicDNS do host. O contêiner Tailscale fica disponível pelo perfil `sidecar` se preferir essa configuração.
+
 **Funnel (URL pública, opcional):** no `.env`, `SERVE_CONFIG=serve.funnel.json` e recrie
 (`docker compose up -d`). Também é preciso permitir Funnel para o nó nas *Access controls* do Tailscale
 (atributo `funnel`). Com Funnel, qualquer um na internet alcança o login, então mantenha

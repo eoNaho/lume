@@ -1,0 +1,8 @@
+# Use when Tailscale is already running on the Docker host. `tailscale serve`
+# proxies HTTPS from the tailnet to this loopback-only port.
+services:
+  lume:
+    ports:
+      - "127.0.0.1:3000:3000"
+  tailscale:
+    profiles: [sidecar]
