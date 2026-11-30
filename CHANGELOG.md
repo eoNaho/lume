@@ -2,6 +2,31 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.2 · 2026-11-30
+
+### Novidades
+
+- Amplia busca e filtros das fontes
+- **dicionario:** Dicionário Aberto (API) e importação por link
+- **servidor:** Catálogo OPDS para leitores de terceiros
+- **txt:** Leitor de livros em texto puro
+- **voz:** Leitura em voz alta no EPUB e no PDF
+- **notas:** Compartilhar citação como imagem
+- **resenha:** Texto pessoal sobre o livro na tela de detalhes
+- **dicionario:** Definição ao selecionar uma palavra, online e offline
+- **quero-ler:** Fila de livros para ler e sorteio do próximo
+- **arquivos:** Aparece em "Abrir com" para EPUB, PDF e CBZ/CBR
+- **openlibrary:** Melhora busca na Open Library
+
+### Correções
+
+- Adiciona certificados CA ao Docker
+
+### Outras mudanças
+
+- Publica imagem Docker do servidor
+- **servidor:** Documenta Tailscale do host
+
 ## 0.1.1 · 2026-11-29
 
 ### Novidades
