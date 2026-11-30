@@ -190,3 +190,31 @@ export function renderReleaseNotes(o: { version: string; sections: readonly Sect
   if (o.compare) lines.push('', `**Todas as mudanças:** ${o.compare}`);
   return `${lines.join('\n')}\n`;
 }
+
+// ---------- CMake no Windows ----------
+
+/**
+ * O Ninja do CMake 3.22.1 (o padrão do AGP) não entende caminhos com mais de 260 caracteres no Windows, mesmo com
+ * "caminhos longos" habilitados; o do 3.31+ entende. Escolhe o CMake 3.x mais novo a partir de 3.31 entre os instalados
+ * (o 4.x fica de fora: recusa projetos com `cmake_minimum_required` antigo, comum em bibliotecas nativas).
+ */
+export function pickCmakeVersion(installed: readonly string[]): string | null {
+  const ok = installed
+    .map((v) => /^3\.(\d+)\.(\d+)$/.exec(v.trim()))
+    .filter((m): m is RegExpExecArray => !!m && Number(m[1]) >= 31)
+    .map((m) => ({ v: m[0], minor: Number(m[1]), patch: Number(m[2]) }))
+    .sort((a, b) => b.minor - a.minor || b.patch - a.patch);
+  return ok[0]?.v ?? null;
+}
+
+/** Script de inicialização do Gradle (`-I`) que troca a versão do CMake dos módulos Android. */
+export const cmakeInitScript = (version: string) => `// Gerado por \`npm run release\` (Windows): usa um CMake mais novo, cujo Ninja entende caminhos longos.
+allprojects {
+  afterEvaluate { p ->
+    def android = p.extensions.findByName('android')
+    if (android != null) {
+      android.externalNativeBuild { cmake { version = '${version}' } }
+    }
+  }
+}
+`;

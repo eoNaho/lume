@@ -101,3 +101,20 @@ test('release: descrição sem mudanças, sem APK e sem comparação continua v�
   assert.match(notes, /Sem mudanças registradas/);
   assert.doesNotMatch(notes, /SHA-256|Todas as mudanças/);
 });
+
+import { cmakeInitScript, pickCmakeVersion } from '../scripts/release-lib';
+
+test('CMake: escolhe o 3.x mais novo a partir de 3.31 e ignora o 4.x e os antigos', () => {
+  assert.equal(pickCmakeVersion(['3.22.1', '3.30.4', '3.31.6', '4.0.2']), '3.31.6');
+  assert.equal(pickCmakeVersion(['3.31.1', '3.31.10', '3.32.0']), '3.32.0');
+  assert.equal(pickCmakeVersion(['3.31.2', '3.31.10']), '3.31.10'); // compara números, não texto
+  assert.equal(pickCmakeVersion(['3.22.1', '3.30.4']), null);
+  assert.equal(pickCmakeVersion(['4.0.2', 'abc']), null);
+  assert.equal(pickCmakeVersion([]), null);
+});
+
+test('CMake: o script do Gradle fixa a versão pedida', () => {
+  const s = cmakeInitScript('3.31.6');
+  assert.match(s, /version = '3\.31\.6'/);
+  assert.match(s, /allprojects/);
+});

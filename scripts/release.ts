@@ -4,7 +4,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSy
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
-  apkName, compareUrl, groupCommits, nextVersion, nextVersionCode, parseArgs, prependChangelog, renderEntry, renderReleaseNotes, repoWebUrl,
+  apkName, cmakeInitScript, compareUrl, groupCommits, nextVersion, nextVersionCode, parseArgs, pickCmakeVersion, prependChangelog, renderEntry,
+  renderReleaseNotes, repoWebUrl,
   type ApkInfo, type Commit, type Options,
 } from './release-lib';
 
@@ -22,7 +23,6 @@ const LOCK_JSON = join(ROOT, 'package-lock.json');
 const CHANGELOG = join(ROOT, 'CHANGELOG.md');
 const RELEASES = join(ROOT, 'releases');
 const ANDROID = join(ROOT, 'android');
-const BUILT_APK = join(ANDROID, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 
 const c = {
   b: (s: string) => `\x1b[1m${s}\x1b[0m`,
@@ -99,8 +99,8 @@ function findSdk(): string | null {
 }
 
 /** O Gradle precisa saber onde está o SDK; sem `local.properties` ele falha com uma mensagem confusa. */
-function ensureLocalProperties(sdk: string) {
-  const file = join(ANDROID, 'local.properties');
+function ensureLocalProperties(sdk: string, androidDir: string) {
+  const file = join(androidDir, 'local.properties');
   const line = `sdk.dir=${sdk.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}`;
   if (existsSync(file) && readFileSync(file, 'utf8').includes('sdk.dir=')) return;
   writeFileSync(file, `${line}\n`);
@@ -190,30 +190,55 @@ function installApk(path: string) {
   run('adb', ['install', '-r', path]);
 }
 
+/**
+ * No Windows o build nativo falha com "ninja: error: mkdir(...): No such file or directory" quando um caminho passa de
+ * 260 caracteres (o codegen espelha o caminho do projeto dentro da pasta de build). Habilitar "caminhos longos" no
+ * Windows não basta: o Ninja do CMake 3.22.1, que o AGP usa por padrão, não os entende; o do 3.31+ entende.
+ * Devolve os argumentos do Gradle que fazem o build usar o CMake mais novo instalado (vazio fora do Windows).
+ */
+function cmakeArgs(sdk: string, androidDir: string): string[] {
+  if (!WIN) return [];
+  const dir = join(sdk, 'cmake');
+  const version = pickCmakeVersion(existsSync(dir) ? readdirSync(dir) : []);
+  if (!version) {
+    info(c.warn('Não achei o CMake 3.31+ no SDK; se o build falhar com "ninja: error: mkdir", instale-o: sdkmanager "cmake;3.31.6".'));
+    return [];
+  }
+  const init = join(androidDir, 'lume-init.gradle');
+  writeFileSync(init, cmakeInitScript(version));
+  info(`CMake ${version} (Ninja com suporte a caminhos longos)`);
+  return ['-I', init];
+}
+
 /** Compila o APK e devolve o caminho do arquivo final em releases/. */
 function buildApk(o: Options, version: string, code: number): string {
   const env = inspectEnv();
   if (!env.java) throw new Fail('Java não encontrado. Instale o JDK 17 e confira o JAVA_HOME.');
   if (!env.sdk) throw new Fail('Android SDK não encontrado. Defina ANDROID_HOME (ou instale o Android Studio).');
 
+  const t0 = Date.now();
+
   step('Gerando o projeto nativo (expo prebuild)');
   run('npx', ['expo', 'prebuild', '--platform', 'android', '--no-install', ...(o.clean ? ['--clean'] : [])], {
     shell: WIN, env: { ...process.env, CI: '1' },
   });
-  ensureLocalProperties(env.sdk);
+  ensureLocalProperties(env.sdk, ANDROID);
 
   if (!WIN) chmodSync(join(ANDROID, 'gradlew'), 0o755); // o arquivo gerado pode vir sem permissão de execução (CI no Linux)
 
   step(`Compilando o APK (${o.allAbis ? 'todas as arquiteturas' : 'arm64-v8a'}) — a primeira vez demora`);
-  const t0 = Date.now();
-  run(WIN ? '.\\gradlew.bat' : './gradlew', ['assembleRelease', `-PreactNativeArchitectures=${o.allAbis ? 'armeabi-v7a,arm64-v8a,x86,x86_64' : 'arm64-v8a'}`], {
+  run(WIN ? '.\\gradlew.bat' : './gradlew', [
+    ...cmakeArgs(env.sdk, ANDROID),
+    'assembleRelease',
+    `-PreactNativeArchitectures=${o.allAbis ? 'armeabi-v7a,arm64-v8a,x86,x86_64' : 'arm64-v8a'}`,
+  ], {
     cwd: ANDROID, shell: WIN, env: { ...process.env, ANDROID_HOME: env.sdk, NODE_ENV: 'production' },
   });
-  if (!existsSync(BUILT_APK)) throw new Fail(`O Gradle terminou mas não achei o APK em ${BUILT_APK}.`);
-
+  const apk = join(ANDROID, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
+  if (!existsSync(apk)) throw new Fail(`O Gradle terminou mas não achei o APK em ${apk}.`);
   mkdirSync(RELEASES, { recursive: true });
   const out = join(RELEASES, apkName(version, code));
-  copyFileSync(BUILT_APK, out);
+  copyFileSync(apk, out);
   const sha = createHash('sha256').update(readFileSync(out)).digest('hex');
   writeFileSync(`${out}.sha256`, `${sha}  ${apkName(version, code)}\n`);
   info(`${c.ok('APK pronto')} em ${Math.round((Date.now() - t0) / 1000)} s: ${out}`);

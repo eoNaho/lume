@@ -72,6 +72,7 @@ npm run release -- install             # instala o APK mais novo de releases/
 - O `versionCode` do Android sobe a cada release; é isso que permite instalar uma versão por cima da outra.
 - O APK sai só com **arm64-v8a** (menor e mais rápido). Use `--all-abis` para emulador x86 ou aparelhos antigos de 32 bits.
 - A assinatura é a chave de debug do template, que é estável: as versões novas atualizam as antigas. Para a Play Store será preciso uma chave própria.
+- **Windows:** o build nativo falha com `ninja: error: mkdir(...)` quando um caminho passa de 260 caracteres, e só habilitar "caminhos longos" no Windows não basta, porque o Ninja do CMake 3.22.1 (padrão do Android Gradle Plugin) não os entende. O CLI usa sozinho o CMake 3.31.x do SDK (instale com `sdkmanager "cmake;3.31.6"`, ou pelo Android Studio em SDK Tools) e avisa se não achar. Habilite também os caminhos longos (`LongPathsEnabled = 1`). No Linux e no GitHub Actions nada disso é necessário.
 - Se o build falhar, o CLI desfaz as mudanças em `app.json`, `package.json` e `CHANGELOG.md` e não faz commit. Se o projeto nativo ficar estragado, rode com `--clean`.
 **GitHub Actions.** Em `.github/workflows/`:
 
