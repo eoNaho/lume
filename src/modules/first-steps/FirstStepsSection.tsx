@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { create } from 'zustand';
 import { usePrefs } from '@/core/prefs';
 import { docStore } from '@/data/docStore';
@@ -68,6 +68,7 @@ export function FirstSteps() {
 
   return (
     <Sheet open={step !== 'done'} title={titles[step]} onClose={() => { if (!busy) next('done'); }}>
+      <ScrollView contentContainerStyle={{ gap: 10 }}>
       <Text variant="small" color="dim">Passo {stepNumber} de 3</Text>
       {step === 'import' ? <>
         <Text variant="body">Escolha um EPUB, PDF, CBZ ou TXT do aparelho.</Text>
@@ -77,7 +78,7 @@ export function FirstSteps() {
       {step === 'theme' ? <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {modes.map(({ id, label }) => <Button key={id} label={label}
-            variant={mode === id ? 'accent' : 'ghost'} onPress={() => set({ mode: id, themeId: '' })} />)}
+            selected={mode === id} variant={mode === id ? 'accent' : 'ghost'} onPress={() => set({ mode: id, themeId: '' })} />)}
         </View>
         <Button label="Continuar" variant="accent" onPress={() => next('goal')} />
       </> : null}
@@ -85,12 +86,13 @@ export function FirstSteps() {
         <Text variant="body">Quantos minutos você quer ler por dia?</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {[10, 20, 30].map((minutes) => <Button key={minutes} label={`${minutes} min`}
-            variant={dailyGoalMin === minutes ? 'accent' : 'ghost'} onPress={() => set({ dailyGoalMin: minutes })} />)}
+            selected={dailyGoalMin === minutes} variant={dailyGoalMin === minutes ? 'accent' : 'ghost'} onPress={() => set({ dailyGoalMin: minutes })} />)}
         </View>
         <Button label="Concluir" variant="accent" onPress={() => next('done')} />
       </> : null}
       {feedback ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{feedback}</Text> : null}
       {step !== 'done' ? <Button label="Pular primeiros passos" variant="ghost" onPress={busy ? undefined : () => next('done')} /> : null}
+      </ScrollView>
     </Sheet>
   );
 }

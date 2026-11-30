@@ -15,13 +15,14 @@ interface ButtonProps {
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  selected?: boolean;
 }
 
 const HEIGHT: Record<Size, number> = { sm: 36, md: 44, lg: 54 };
 const PAD: Record<Size, number> = { sm: 14, md: 18, lg: 22 };
 
 /** Botão em pílula. `accent` é a ação principal da tela; use um por tela. */
-export function Button({ label, onPress, variant = 'surface', size = 'md', icon, style, accessibilityLabel }: ButtonProps) {
+export function Button({ label, onPress, variant = 'surface', size = 'md', icon, style, accessibilityLabel, selected }: ButtonProps) {
   const { c, accent } = useTheme();
   const bg = variant === 'accent' ? accent : variant === 'light' ? c.text : variant === 'surface' ? c.surface2 : 'transparent';
   const fg = variant === 'accent' ? c.onAccent : variant === 'light' ? c.bg : c.text;
@@ -29,10 +30,13 @@ export function Button({ label, onPress, variant = 'surface', size = 'md', icon,
     <PressableScale
       onPress={onPress}
       accessibilityLabel={accessibilityLabel ?? label}
+      disabled={!onPress}
+      accessibilityState={{ disabled: !onPress, selected }}
       hitSlop={size === 'sm' ? 6 : 0}
       style={[
         {
-          height: HEIGHT[size],
+          minHeight: HEIGHT[size],
+          paddingVertical: 6,
           paddingHorizontal: PAD[size],
           borderRadius: 999,
           backgroundColor: bg,
@@ -47,7 +51,7 @@ export function Button({ label, onPress, variant = 'surface', size = 'md', icon,
       ]}
     >
       {icon ? <Icon name={icon} size={size === 'lg' ? 20 : 17} color={fg} filled={icon === 'play'} /> : null}
-      <Text variant="body" weight={700} size={size === 'lg' ? 15 : 13} color={fg}>
+      <Text variant="body" weight={700} size={size === 'lg' ? 15 : 13} color={fg} maxFontSizeMultiplier={0} style={{ flexShrink: 1, textAlign: 'center' }}>
         {label}
       </Text>
     </PressableScale>
@@ -73,6 +77,8 @@ export function IconButton({ icon, label, onPress, tone = 'surface', size = 44, 
     <PressableScale
       onPress={onPress}
       accessibilityLabel={label}
+      disabled={!onPress}
+      accessibilityState={{ disabled: !onPress }}
       style={{
         width: size,
         height: size,
