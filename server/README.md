@@ -147,7 +147,8 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 `PUT/GET/DELETE /v1/files/:bookId` (GET aceita `Range`) ·
 `GET /v1/library?q=&limit=&offset=` · `GET /v1/library/:id` · `GET /v1/library/:id/file` (aceita `Range`) · `GET /v1/library/:id/cover` ·
 `POST /v1/library/publish` · `DELETE /v1/library/:id` (admin ou quem publicou) ·
-`GET /v1/providers` · `GET /v1/providers/:id/search?q=&page=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
+`GET /v1/providers` · `GET /v1/providers/search?q=&page=&language=&format=&fromYear=&toYear=` (busca global) ·
+`GET /v1/providers/:id/search?q=&page=&language=&format=&fromYear=&toYear=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
 `GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `/v1/admin/*` (convites, usuários, backups).
 
 ## Desenvolvimento

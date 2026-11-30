@@ -1,7 +1,8 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import type { BookFormat } from '../library/format.js';
 import { NetError, fetchJson, type NetDeps } from './net.js';
-import type { Provider, ProviderBook, ProviderFile } from './types.js';
+import { filterSearchItems, openLibraryLanguage } from './filters.js';
+import type { Provider, ProviderBook, ProviderFile, SearchFilters } from './types.js';
 
 /**
  * A busca da Open Library agrupa edições por obra. Use o item do Internet Archive da edição pública selecionada,
@@ -56,13 +57,14 @@ interface IaMetadata {
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
 const restricted = (flag: boolean | string | undefined) => !!flag && flag !== 'false' && flag !== '0';
 
-export function openLibrarySearchQuery(query: string) {
+export function openLibrarySearchQuery(query: string, filters: SearchFilters = {}) {
   const value = query.trim();
   const isbn = value.replace(/[\s-]/g, '').toUpperCase();
   const isIsbn = /^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn);
   const term = value.replace(/[+!(){}\[\]^"~*?:\\/&|-]/g, '\\$&').replace(/\b(?:AND|OR|NOT)\b/g, (word) => word.toLowerCase());
   const match = isIsbn ? `isbn:${isbn}` : `(title:(${term}) OR author:(${term}))`;
-  return match;
+  const language = openLibraryLanguage(filters.language);
+  return language ? `${match} AND language:${language}` : match;
 }
 
 function normalizeSearchText(value: string): string {
@@ -152,9 +154,9 @@ export function openLibrary(deps: NetDeps, contact?: string): Provider {
     allowPrivate: false,
     fallbackFormats: true,
 
-    search(query, page) {
+    search(query, page, filters: SearchFilters = {}) {
       const q = new URLSearchParams({
-        q: openLibrarySearchQuery(query),
+        q: openLibrarySearchQuery(query, filters),
         fields: FIELDS,
         lang: 'pt',
         limit: String(PAGE_SIZE),
@@ -183,7 +185,7 @@ export function openLibrary(deps: NetDeps, contact?: string): Provider {
             if (item && !items.has(item.ref)) items.set(item.ref, item);
           }
           const start = data.start ?? (Math.max(1, page) - 1) * PAGE_SIZE;
-          return { items: [...items.values()], hasMore: start + data.docs.length < (data.numFound ?? data.num_found ?? 0) };
+          return { items: filterSearchItems([...items.values()], filters), hasMore: start + data.docs.length < (data.numFound ?? data.num_found ?? 0) };
         }).catch((e) => {
           if (cache.get(url)?.result === result) cache.delete(url);
           throw e;

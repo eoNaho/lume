@@ -5,7 +5,7 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import {
-  downloadFromLibrary, fetchLibrary, fetchLibraryBook, fetchProviders, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, searchProvider, type LibraryBook, type ProviderInfo, type ProviderItem,
+  downloadFromLibrary, fetchLibrary, fetchLibraryBook, fetchProviders, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, searchAllProviders, searchProvider, type LibraryBook, type ProviderInfo, type ProviderItem, type ProviderSearchFilters,
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import { COLL } from '@/domain/actions';
@@ -28,6 +28,7 @@ declare module '@/core/routes' {
 }
 
 const TABS = ['Catálogo', 'Fontes'];
+const ALL_PROVIDERS = '__all_sources__';
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -106,6 +107,19 @@ export function ServerLibraryScreen() {
   const [providerError, setProviderError] = useState<string | null>(null);
   const [canImport, setCanImport] = useState(true);
   const [provider, setProvider] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [languageFilter, setLanguageFilter] = useState<ProviderSearchFilters['language']>();
+  const [formatFilter, setFormatFilter] = useState<ProviderSearchFilters['format']>();
+  const [fromYearInput, setFromYearInput] = useState('');
+  const [toYearInput, setToYearInput] = useState('');
+  const searchFilters = useMemo<ProviderSearchFilters>(() => ({
+    language: languageFilter,
+    format: formatFilter,
+    fromYear: /^\d{4}$/.test(fromYearInput) && Number(fromYearInput) >= 1000 && Number(fromYearInput) <= 2100 ? Number(fromYearInput) : undefined,
+    toYear: /^\d{4}$/.test(toYearInput) && Number(toYearInput) >= 1000 && Number(toYearInput) <= 2100 ? Number(toYearInput) : undefined,
+  }), [languageFilter, formatFilter, fromYearInput, toYearInput]);
+  const appliedSearchFilters = useDebounced(searchFilters, 250);
+  const filterCount = [languageFilter, formatFilter, searchFilters.fromYear, searchFilters.toYear].filter(Boolean).length;
   const [items, setItems] = useState<ProviderItem[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -114,6 +128,10 @@ export function ServerLibraryScreen() {
   const itemReq = useRef(0);
 
   const [providerRetry, setProviderRetry] = useState(0);
+  const chooseProvider = (id: string) => {
+    if (id === ALL_PROVIDERS || id === 'openlibrary') setFormatFilter(undefined);
+    setProvider(id);
+  };
   useEffect(() => {
     if (!token || tab !== 1) return;
     let active = true;
@@ -122,7 +140,7 @@ export function ServerLibraryScreen() {
       if (!active) return;
       setProviders(r.providers);
       setCanImport(r.canImport);
-      setProvider((current) => r.providers.find((p) => p.id === current)?.id ?? r.providers[0]?.id ?? null);
+      setProvider((current) => current === ALL_PROVIDERS ? current : r.providers.find((p) => p.id === current)?.id ?? ALL_PROVIDERS);
       if (!r.providers.length) setItems([]);
     }).catch((e) => {
       if (active) setProviderError(errorText(e));
@@ -133,6 +151,20 @@ export function ServerLibraryScreen() {
   const loadItems = useCallback(
     async (target: number) => {
       if (!provider) return;
+      if (!q) {
+        itemReq.current++;
+        setItems([]);
+        setHasMore(false);
+        setItemError(null);
+        setItemState('idle');
+        return;
+      }
+      if (appliedSearchFilters.fromYear && appliedSearchFilters.toYear && appliedSearchFilters.fromYear > appliedSearchFilters.toYear) {
+        setItems([]);
+        setHasMore(false);
+        setItemError(null);
+        return;
+      }
       const id = ++itemReq.current;
       setItemState(target > 1 ? 'more' : 'loading');
       setItemError(null);
@@ -142,18 +174,21 @@ export function ServerLibraryScreen() {
         setHasMore(false);
       }
       try {
-        const r = await searchProvider(provider, q, target);
+        const r = provider === ALL_PROVIDERS
+          ? await searchAllProviders(q, target, appliedSearchFilters)
+          : await searchProvider(provider, q, target, appliedSearchFilters);
         if (id !== itemReq.current) return;
-        setItems((prev) => (target > 1 ? mergePage(prev, r.items, (i) => i.ref) : r.items));
+        setItems((prev) => (target > 1 ? mergePage(prev, r.items, (i) => `${i.providerId ?? provider}:${i.ref}`) : r.items));
         setPage(target);
         setHasMore(r.hasMore);
+        if (r.errors?.length) setItemError(`Falha em ${r.errors.map((e) => e.providerName).join(', ')}: ${r.errors[0].message}`);
       } catch (e) {
         if (id === itemReq.current) setItemError(errorText(e));
       } finally {
         if (id === itemReq.current) setItemState('idle');
       }
     },
-    [provider, q],
+    [provider, q, appliedSearchFilters],
   );
   useEffect(() => {
     if (token && tab === 1 && provider) void loadItems(1);
@@ -189,7 +224,7 @@ export function ServerLibraryScreen() {
       const entry = item.libraryId ? await fetchLibraryBook(item.libraryId) : (await importFromProvider(p.id, item.ref)).book;
       // a partir daqui a linha acompanha o andamento do download pelo id do catálogo
       if (request === itemReq.current) {
-        setItems((prev) => prev.map((i) => (i.ref === item.ref ? { ...i, libraryId: entry.id } : i)));
+        setItems((prev) => prev.map((i) => (i.ref === item.ref && i.providerId === p.id ? { ...i, libraryId: entry.id } : i)));
       }
       announce(await downloadFromLibrary(entry));
     });
@@ -219,6 +254,19 @@ export function ServerLibraryScreen() {
     </Reveal>
   );
 
+  const filterChip = (label: string, selected: boolean, onPress: () => void) => (
+    <PressableScale
+      key={label}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{ paddingHorizontal: 12, minHeight: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: selected ? accent : c.surface2 }}
+    >
+      <Text variant="small" weight={700} color={selected ? c.onAccent : c.text}>{label}</Text>
+    </PressableScale>
+  );
+
   const header = (
     <View style={{ gap: 12, paddingBottom: 12 }}>
       {title}
@@ -242,28 +290,79 @@ export function ServerLibraryScreen() {
       </View>
 
       {tab === 1 && providers && providers.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {providers.map((p) => {
-            const on = p.id === provider;
-            return (
+        <View style={{ gap: 10 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {[
               <PressableScale
-                key={p.id}
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`Fonte ${p.name}`}
-                onPress={() => setProvider(p.id)}
-                style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
+                key={ALL_PROVIDERS}
+                accessibilityState={{ selected: provider === ALL_PROVIDERS }}
+                accessibilityLabel="Buscar em todas as fontes"
+                onPress={() => chooseProvider(ALL_PROVIDERS)}
+                style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: provider === ALL_PROVIDERS ? accent : c.surface2 }}
               >
-                <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{p.name}</Text>
-              </PressableScale>
-            );
-          })}
-        </ScrollView>
+                <Text variant="body" weight={700} size={13} color={provider === ALL_PROVIDERS ? c.onAccent : c.text}>Todas as fontes</Text>
+              </PressableScale>,
+              ...providers.map((p) => {
+                const on = p.id === provider;
+                return (
+                  <PressableScale
+                    key={p.id}
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`Fonte ${p.name}`}
+                    onPress={() => chooseProvider(p.id)}
+                    style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
+                  >
+                    <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{p.name}</Text>
+                  </PressableScale>
+                );
+              }),
+            ]}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Button label={filtersOpen ? 'Ocultar filtros' : `Filtros${filterCount ? ` · ${filterCount}` : ''}`} size="md" onPress={() => setFiltersOpen((open) => !open)} />
+            {filterCount ? <Button label="Limpar" variant="ghost" size="md" onPress={() => { setLanguageFilter(undefined); setFormatFilter(undefined); setFromYearInput(''); setToYearInput(''); }} /> : null}
+          </View>
+          {filtersOpen ? (
+            <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: c.surface2 }}>
+              <View style={{ gap: 6 }}>
+                <Text variant="caption" color="dim">Idioma</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {([
+                    ['Todos', undefined], ['Português', 'pt'], ['English', 'en'], ['Español', 'es'], ['Français', 'fr'], ['Deutsch', 'de'], ['Italiano', 'it'],
+                  ] as const).map(([label, value]) => filterChip(label, languageFilter === value, () => setLanguageFilter(value)))}
+                </View>
+              </View>
+              {provider !== ALL_PROVIDERS && provider !== 'openlibrary' ? <View style={{ gap: 6 }}>
+                <Text variant="caption" color="dim">Formato</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {([
+                    ['Todos', undefined], ['EPUB', 'epub'], ['PDF', 'pdf'], ['CBZ', 'cbz'],
+                  ] as const).map(([label, value]) => filterChip(label, formatFilter === value, () => setFormatFilter(value)))}
+                </View>
+              </View> : null}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text variant="caption" color="dim">Ano inicial</Text>
+                  <TextInput value={fromYearInput} onChangeText={(v) => setFromYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 1900" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg }} />
+                </View>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text variant="caption" color="dim">Ano final</Text>
+                  <TextInput value={toYearInput} onChangeText={(v) => setToYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 2025" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg }} />
+                </View>
+              </View>
+              <Text variant="caption" color="faint">Livros sem idioma ou ano informado pela fonte continuam na lista.</Text>
+              {searchFilters.fromYear && searchFilters.toYear && searchFilters.fromYear > searchFilters.toYear ? (
+                <Text variant="caption" color="accent">O ano inicial deve ser menor ou igual ao ano final.</Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       ) : null}
       {tab === 1 && providers && canImport === false ? (
         <Text variant="small" color="dim">Neste servidor só administradores trazem livros das fontes. Você ainda baixa o que já está no catálogo.</Text>
       ) : null}
       {tab === 1 && provider && providers ? (
-        <Text variant="caption" color="faint">{providers.find((p) => p.id === provider)?.description}</Text>
+        <Text variant="caption" color="faint">{provider === ALL_PROVIDERS ? 'A busca consulta todas as fontes habilitadas e identifica de qual delas veio cada livro.' : providers.find((p) => p.id === provider)?.description}</Text>
       ) : null}
     </View>
   );
@@ -332,7 +431,7 @@ export function ServerLibraryScreen() {
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(i) => i.ref}
+          keyExtractor={(i) => `${i.providerId ?? provider}:${i.ref}`}
           ListHeaderComponent={header}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -353,21 +452,23 @@ export function ServerLibraryScreen() {
           ListFooterComponent={footer(
             itemState !== 'idle' || (!providers && !providerError),
             hasMore,
-            () => providerError ? setProviderRetry((n) => n + 1) : void loadItems(hasMore ? page + 1 : 1),
+            () => providerError ? setProviderRetry((n) => n + 1) : void loadItems(itemError ? page : hasMore ? page + 1 : 1),
             providerError ?? itemError,
           )}
           renderItem={({ item }) => {
-            const p = providers?.find((x) => x.id === provider);
+            const sourceId = item.providerId ?? provider;
+            const p = providers?.find((x) => x.id === sourceId);
             if (!p) return null;
             const local = item.libraryId ? localByLib.get(item.libraryId) : undefined;
             const key = item.libraryId ? libraryKey(item.libraryId) : `${p.id}:${item.ref}`;
             const step = steps[`${p.id}:${item.ref}`] ?? steps[key];
+            const details = metaLine({ format: item.formats[0]?.format, size: item.formats[0]?.size, year: item.year, language: item.language });
             return (
               <BookRow
                 cover={providerCoverSource(item.cover)}
                 title={item.title}
                 subtitle={item.author}
-                meta={metaLine({ format: item.formats[0]?.format, size: item.formats[0]?.size, year: item.year, language: item.language })}
+                meta={provider === ALL_PROVIDERS ? [item.providerName ?? p.name, details].filter(Boolean).join(' · ') : details}
                 state={rowState(local, !!local && hasLocalFile(local), item.libraryId ? busy[libraryKey(item.libraryId)] : undefined, step)}
                 locked={!canImport && !item.libraryId}
                 unavailable={item.canDownload === false && !item.libraryId}

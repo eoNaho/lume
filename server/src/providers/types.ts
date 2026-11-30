@@ -28,6 +28,13 @@ export interface SearchResult {
   hasMore: boolean;
 }
 
+export interface SearchFilters {
+  language?: 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+  format?: BookFormat;
+  fromYear?: number;
+  toYear?: number;
+}
+
 /**
  * Uma fonte de livros. Downloads HTTP passam pela lista `hosts`; clientes externos autenticados podem implementar
  * `download` e precisam limitar tempo/tamanho e validar o arquivo antes de entregá-lo ao catálogo.
@@ -44,7 +51,7 @@ export interface Provider {
   fallbackFormats?: boolean;
   /** Baixa pelo cliente oficial da fonte em vez de obter uma URL direta. */
   download?: (ref: string, format: BookFormat, destination: string, maxBytes: number) => Promise<{ format: BookFormat; size: number; sha256: string }>;
-  search(query: string, page: number): Promise<SearchResult>;
+  search(query: string, page: number, filters?: SearchFilters): Promise<SearchResult>;
   /** Transforma o `ref` de um resultado no livro completo, com os endereços dos arquivos. */
   resolve(ref: string): Promise<ProviderBook>;
 }

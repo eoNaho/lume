@@ -7,10 +7,19 @@ import { z } from 'zod';
 import { MIME, detectFormat, safeFilename, type BookFormat } from '../library/format.js';
 import { imageMime } from '../library/store.js';
 import { NetError, readLimited, safeFetch, type NetDeps } from '../providers/net.js';
-import type { Provider, ProviderBook, ProviderFile } from '../providers/types.js';
+import type { Provider, ProviderBook, ProviderFile, SearchFilters } from '../providers/types.js';
 import { newLibraryId } from './library.js';
 
-const searchQuery = z.object({ q: z.string().trim().max(200).default(''), page: z.coerce.number().int().min(1).max(50).default(1) });
+const searchQuery = z.object({
+  q: z.string().trim().max(200).default(''),
+  page: z.coerce.number().int().min(1).max(50).default(1),
+  language: z.enum(['pt', 'en', 'es', 'fr', 'de', 'it']).optional(),
+  format: z.enum(['epub', 'pdf', 'cbz']).optional(),
+  fromYear: z.coerce.number().int().min(1000).max(2100).optional(),
+  toYear: z.coerce.number().int().min(1000).max(2100).optional(),
+}).refine((value) => !value.fromYear || !value.toYear || value.fromYear <= value.toYear, {
+  message: 'O ano inicial deve ser menor ou igual ao ano final.',
+});
 const importBody = z.object({ ref: z.string().min(1).max(6000), format: z.enum(['epub', 'pdf', 'cbz']).optional() });
 const PREFERRED: BookFormat[] = ['epub', 'pdf', 'cbz'];
 const MAX_COVER = 400 * 1024;
@@ -78,6 +87,8 @@ export default async function providerRoutes(app: FastifyInstance) {
       description: b.description ?? '', cover: b.cover ? coverPath(p, b.cover) : null,
       formats: b.files.map((f) => ({ format: f.format, size: f.size ?? null })),
       canDownload: b.canDownload !== false,
+      providerId: p.id,
+      providerName: p.name,
       libraryId: inLib?.id ?? null,
     };
   };
@@ -98,14 +109,59 @@ export default async function providerRoutes(app: FastifyInstance) {
     importPolicy: config.providers.importPolicy,
   }));
 
+  app.get('/v1/providers/search', { preHandler: app.authenticate, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const q = searchQuery.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: 'invalid', message: 'Busca ou filtros inválidos.' });
+    const filters: SearchFilters = {
+      language: q.data.language,
+      format: q.data.format,
+      fromYear: q.data.fromYear,
+      toYear: q.data.toYear,
+    };
+    const results = await Promise.all([...providers.values()].map(async (p) => {
+      try {
+        const result = await p.search(q.data.q, q.data.page, filters);
+        return { provider: p, result };
+      } catch (error) {
+        return { provider: p, error };
+      }
+    }));
+    const items: ReturnType<typeof publicItem>[] = [];
+    const errors: { providerId: string; providerName: string; message: string }[] = [];
+    const successful: { provider: Provider; items: ProviderBook[] }[] = [];
+    let hasMore = false;
+    for (const item of results) {
+      if ('error' in item) {
+        errors.push({ providerId: item.provider.id, providerName: item.provider.name, message: item.error instanceof Error ? item.error.message : 'Falha ao buscar nesta fonte.' });
+      } else {
+        successful.push({ provider: item.provider, items: item.result.items });
+        hasMore ||= item.result.hasMore;
+      }
+    }
+    const longestPage = Math.max(0, ...successful.map((source) => source.items.length));
+    for (let index = 0; index < longestPage; index++) {
+      for (const source of successful) {
+        const book = source.items[index];
+        if (book) items.push(publicItem(source.provider, book));
+      }
+    }
+    return { items, hasMore: q.data.page < 50 && hasMore, page: q.data.page, errors };
+  });
+
   app.get('/v1/providers/:id/search', { preHandler: app.authenticate, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
     const p = find((req.params as { id: string }).id);
     if (!p) return reply.code(404).send({ error: 'not_found', message: 'Fonte não encontrada ou desligada.' });
     const q = searchQuery.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: 'invalid', message: 'Busca inválida.' });
     try {
-      const r = await p.search(q.data.q, q.data.page);
-      return { items: r.items.map((b) => publicItem(p, b)), hasMore: q.data.page < 50 && r.hasMore, page: q.data.page };
+      const filters: SearchFilters = {
+        language: q.data.language,
+        format: q.data.format,
+        fromYear: q.data.fromYear,
+        toYear: q.data.toYear,
+      };
+      const r = await p.search(q.data.q, q.data.page, filters);
+      return { items: r.items.map((b) => publicItem(p, b)), hasMore: q.data.page < 50 && r.hasMore, page: q.data.page, errors: [] };
     } catch (e) {
       return fail(reply, e);
     }

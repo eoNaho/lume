@@ -1,6 +1,7 @@
 import type { BookFormat } from '../library/format.js';
 import { NetError, fetchText, type NetDeps } from './net.js';
-import type { Provider, ProviderBook, ProviderFile } from './types.js';
+import { filterSearchItems } from './filters.js';
+import type { Provider, ProviderBook, ProviderFile, SearchFilters } from './types.js';
 
 /**
  * Catálogo OPDS (o padrão aberto de catálogos de e-books: Standard Ebooks, Calibre, Calibre-Web, Kavita...).
@@ -146,7 +147,7 @@ export function opds(id: string, feedUrl: string, deps: NetDeps): Provider {
     hosts,
     allowPrivate: true,
 
-    async search(query, page) {
+    async search(query, page, filters: SearchFilters = {}) {
       const q = query.trim();
       let url = feedUrl;
       let xml = await get(url);
@@ -170,7 +171,7 @@ export function opds(id: string, feedUrl: string, deps: NetDeps): Provider {
         const n = q.toLowerCase();
         items = items.filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(n)); // catálogo sem busca: filtra esta página
       }
-      return { items, hasMore: !!nextLink(xml, url) };
+      return { items: filterSearchItems(items, filters), hasMore: !!nextLink(xml, url) };
     },
 
     async resolve(ref) {

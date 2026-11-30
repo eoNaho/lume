@@ -5,7 +5,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { detectFormat, type BookFormat } from '../library/format.js';
 import { NetError } from './net.js';
-import type { Provider, ProviderBook, SearchResult } from './types.js';
+import { zlibLanguageName } from './filters.js';
+import type { Provider, ProviderBook, SearchFilters, SearchResult } from './types.js';
 
 const PAGE_SIZE = 20;
 const CACHE_MS = 10 * 60_000;
@@ -51,6 +52,17 @@ function numericSize(raw: string | undefined): number | undefined {
 
 function zlibError(message: string, code: 'network' | 'no_file' | 'too_big' = 'network') {
   return new NetError(code, message);
+}
+
+function coverUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:' && (url.hostname === 'cdn-zlib.sk' || url.hostname.endsWith('.cdn-zlib.sk')) && !url.username && !url.password) {
+      return url.toString();
+    }
+  } catch { /* metadata sem URL de capa válida */ }
+  return undefined;
 }
 
 function run(
@@ -156,6 +168,7 @@ function mapBook(book: ZlibBook): ProviderBook | null {
     year: Number.isInteger(year) && year > 0 ? year : undefined,
     genre: book.categories?.trim().slice(0, 80) || undefined,
     description: book.description?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1000) || undefined,
+    cover: coverUrl(book.cover),
     files: [{ format, size: numericSize(book.size) }],
   };
 }
@@ -174,13 +187,19 @@ export function zlibProvider(binary: string, home: string, runner: ZlibRunner = 
     name: 'Z-Library',
     description: 'Busque por título ou autor. O servidor usa a sessão local do cliente zlib e adiciona a edição ao catálogo.',
     kind: 'builtin',
-    hosts: [],
+    hosts: ['cdn-zlib.sk'],
     allowPrivate: false,
 
-    async search(query, page): Promise<SearchResult> {
+    async search(query, page, filters: SearchFilters = {}): Promise<SearchResult> {
       const term = query.trim();
       if (!term) return { items: [], hasMore: false };
-      const raw = await runner(binary, ['search', term, '--json', '--full-title', '--count', String(PAGE_SIZE), '--page', String(page)], home, home, 45_000, 1024 * 1024);
+      const args = ['search', term, '--json', '--full-title', '--count', String(PAGE_SIZE), '--page', String(page)];
+      if (filters.format) args.push('--format', filters.format);
+      const language = zlibLanguageName(filters.language);
+      if (language) args.push('--language', language);
+      if (filters.fromYear) args.push('--from-year', String(filters.fromYear));
+      if (filters.toYear) args.push('--to-year', String(filters.toYear));
+      const raw = await runner(binary, args, home, home, 45_000, 1024 * 1024);
       const response = parseSearch(raw);
       const items = (response.books ?? []).map(mapBook).filter((b): b is ProviderBook => !!b);
       const expiresAt = Date.now() + CACHE_MS;

@@ -52,8 +52,25 @@ export interface ProviderItem {
   formats: { format: BookFormat; size: number | null }[];
   /** Falso quando a obra foi encontrada, mas não há edição com download público direto. */
   canDownload?: boolean;
+  /** Fonte original; preenchida também nos resultados da busca global. */
+  providerId?: string;
+  providerName?: string;
   /** Já está no catálogo: baixar não precisa ir à fonte. */
   libraryId: string | null;
+}
+
+export interface ProviderSearchFilters {
+  language?: 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+  format?: BookFormat;
+  fromYear?: number;
+  toYear?: number;
+}
+
+export interface ProviderSearchResponse {
+  items: ProviderItem[];
+  hasMore: boolean;
+  page: number;
+  errors?: { providerId: string; providerName: string; message: string }[];
 }
 
 // ---------- chamadas ----------
@@ -68,8 +85,13 @@ export const checkLibraryFile = (id: string) => api<void>(`/v1/library/${encodeU
 
 export const fetchProviders = () => api<{ providers: ProviderInfo[]; canImport: boolean; importPolicy: 'users' | 'admin' }>('/v1/providers');
 
-export const searchProvider = (id: string, q: string, page: number) =>
-  api<{ items: ProviderItem[]; hasMore: boolean; page: number }>(`/v1/providers/${encodeURIComponent(id)}/search`, { query: { q, page }, timeoutMs: 45_000 });
+const searchQuery = (q: string, page: number, filters: ProviderSearchFilters = {}) => ({ q, page, ...filters });
+
+export const searchProvider = (id: string, q: string, page: number, filters: ProviderSearchFilters = {}) =>
+  api<ProviderSearchResponse>(`/v1/providers/${encodeURIComponent(id)}/search`, { query: searchQuery(q, page, filters), timeoutMs: 75_000 });
+
+export const searchAllProviders = (q: string, page: number, filters: ProviderSearchFilters = {}) =>
+  api<ProviderSearchResponse>('/v1/providers/search', { query: searchQuery(q, page, filters), timeoutMs: 75_000 });
 
 /** O servidor baixa o livro da fonte para o catálogo. Pode demorar: o arquivo passa pelo servidor. */
 export const importFromProvider = (id: string, ref: string) =>

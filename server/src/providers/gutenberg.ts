@@ -1,5 +1,6 @@
 import { NetError, fetchJson, type NetDeps } from './net.js';
-import type { Provider, ProviderBook } from './types.js';
+import { filterSearchItems } from './filters.js';
+import type { Provider, ProviderBook, SearchFilters } from './types.js';
 
 /**
  * Project Gutenberg, pela API aberta Gutendex (https://gutendex.com): obras em domínio público, em EPUB.
@@ -50,11 +51,13 @@ export function gutenberg(deps: NetDeps): Provider {
     hosts: HOSTS,
     allowPrivate: false,
 
-    async search(query, page) {
+    async search(query, page, filters: SearchFilters = {}) {
+      if (filters.format && filters.format !== 'epub') return { items: [], hasMore: false };
       const q = new URLSearchParams({ page: String(Math.max(1, page)) });
       if (query.trim()) q.set('search', query.trim());
+      if (filters.language) q.set('languages', filters.language);
       const data = await fetchJson<{ results?: GutendexBook[]; next?: string | null }>(`${API}?${q}`, net, deps);
-      const items = (data.results ?? []).map(mapGutendex).filter((x): x is ProviderBook => !!x);
+      const items = filterSearchItems((data.results ?? []).map(mapGutendex).filter((x): x is ProviderBook => !!x), filters);
       return { items, hasMore: !!data.next };
     },
 
