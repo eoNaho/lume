@@ -17,7 +17,7 @@ import { toast } from '@/ui/Toast';
 import { dayKey } from '@/core/date';
 
 /** Coleções que entram no backup. Cada uma precisa estar em `collections` do módulo para estar carregada. */
-export const BACKUP_COLLECTIONS = [COLL.books, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks, COLL.readingReminders, COLL.vocabulary, THEMES_COLLECTION] as const;
+export const BACKUP_COLLECTIONS = [COLL.books, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks, COLL.readingReminders, COLL.vocabulary, COLL.shelves, THEMES_COLLECTION] as const;
 
 const fail = (title: string, e: unknown) => Alert.alert(title, e instanceof Error ? e.message : String(e));
 

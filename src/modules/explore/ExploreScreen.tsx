@@ -5,7 +5,9 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import { collectionPath } from '@/domain/collections';
-import type { Book, Collection } from '@/domain/types';
+import { matchesBookQuery, shelfPredicate } from '@/domain/shelves';
+import { seriesGroups, volumeOf } from '@/domain/series';
+import type { Book, Collection, SmartShelf } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Cover } from '@/ui/Cover';
 import { Icon } from '@/ui/Icon';
@@ -13,26 +15,38 @@ import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { rise, stagger } from '@/ui/motion';
-
-const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+import { Button } from '@/ui/Button';
+import { SmartShelfEditor } from './SmartShelfEditor';
 
 export function ExploreScreen() {
   const nav = useNav();
   const { c, accent } = useTheme();
   const books = useDocs<Book>(COLL.books);
   const lists = useDocs<Collection>(COLL.collections);
+  const savedShelves = useDocs<SmartShelf>(COLL.shelves);
   const collectionsById = useMemo(() => new Map(lists.map((collection) => [collection.id, collection])), [lists]);
   const [query, setQuery] = useState('');
-  const [genre, setGenre] = useState('Todos');
+  const [genre, setGenre] = useState<string>();
+  const [seriesId, setSeriesId] = useState<string>();
+  const [shelfId, setShelfId] = useState<string>();
+  const [editor, setEditor] = useState<{ shelf?: SmartShelf } | null>(null);
+  const activeShelf = savedShelves.find((shelf) => shelf.id === shelfId);
+  const series = useMemo(() => seriesGroups(books), [books]);
+  const activeSeries = series.find((group) => group.key === seriesId);
 
-  const genres = useMemo(() => ['Todos', ...Array.from(new Set(books.map((b) => b.genre)))], [books]);
+  const genres = useMemo(() => [undefined, ...new Set(books.map((book) => book.genre).filter(Boolean))], [books]);
   const results = useMemo(() => {
-    const q = plain(query.trim());
-    return books
-      .filter((b) => genre === 'Todos' || b.genre === genre)
-      .filter((b) => !q || plain(`${b.title} ${b.author} ${b.genre} ${b.series ?? ''} ${(b.tags ?? []).join(' ')}`).includes(q))
-      .sort((a, b) => b.rating - a.rating);
-  }, [books, query, genre]);
+    const saved = shelfPredicate(activeShelf?.filter);
+    const currentGenre = shelfPredicate({ genre });
+    const matches = (activeSeries?.books ?? books).filter((book) => saved(book) && currentGenre(book) && matchesBookQuery(book, query));
+    return activeSeries ? matches : matches.sort((a, b) => b.rating - a.rating);
+  }, [books, query, genre, activeShelf, activeSeries]);
+  const selectShelf = (id?: string) => {
+    setShelfId(id);
+    setGenre(undefined);
+    setSeriesId(undefined);
+    setQuery('');
+  };
 
   return (
     <Screen tabBar>
@@ -63,25 +77,69 @@ export function ExploreScreen() {
             const on = g === genre;
             return (
               <PressableScale
-                key={g}
+                key={g === undefined ? 'all' : `genre:${g}`}
                 onPress={() => setGenre(g)}
                 accessibilityState={{ selected: on }}
-                style={{ paddingHorizontal: 16, height: 40, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
+                style={{ paddingHorizontal: 16, minHeight: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
               >
-                <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{g}</Text>
+                <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{g ?? 'Todos'}</Text>
               </PressableScale>
             );
           })}
         </ScrollView>
       </Reveal>
 
+      <View style={{ gap: 8, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text variant="title">Prateleiras inteligentes</Text>
+          <Button label="Nova prateleira" icon="plus" onPress={() => setEditor({})} />
+        </View>
+        {savedShelves.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {[undefined, ...savedShelves].map((shelf) => {
+              const selected = shelf?.id === activeShelf?.id;
+              return (
+                <PressableScale key={shelf?.id ?? 'all-shelves'} accessibilityRole="button" accessibilityState={{ selected }}
+                  onPress={() => selectShelf(shelf?.id)}
+                  style={{ minHeight: 44, maxWidth: 225, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', backgroundColor: selected ? accent : c.surface2 }}>
+                  <Text variant="small" weight={700} color={selected ? c.onAccent : c.text} numberOfLines={1}>{shelf?.name ?? 'Sem prateleira'}</Text>
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
+        ) : <Text variant="small" color="dim">Salve um filtro para reunir livros automaticamente.</Text>}
+        {activeShelf ? <Button label="Editar prateleira" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={() => setEditor({ shelf: activeShelf })} /> : null}
+      </View>
+
+      {series.length ? (
+        <View style={{ gap: 8, marginBottom: 16 }}>
+          <Text variant="title">Séries</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {[undefined, ...series].map((group) => {
+              const selected = group?.key === activeSeries?.key;
+              return (
+                <PressableScale key={group ? `series:${group.key}` : 'all-series'} accessibilityRole="button" accessibilityState={{ selected }}
+                  onPress={() => setSeriesId(group?.key)}
+                  style={{ minHeight: 44, maxWidth: 225, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', backgroundColor: selected ? accent : c.surface2 }}>
+                  <Text variant="small" weight={700} color={selected ? c.onAccent : c.text} numberOfLines={1}>
+                    {group?.name ?? 'Todas'}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <Reveal i={3} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
-        <Text variant="title">{query || genre !== 'Todos' ? 'Resultados' : 'Em alta'}</Text>
+        <Text variant="title" style={{ flex: 1, marginRight: 12 }}>{activeSeries?.name ?? activeShelf?.name ?? (query || genre ? 'Resultados' : 'Em alta')}</Text>
         <Text variant="small" color="dim">{results.length} {results.length === 1 ? 'livro' : 'livros'}</Text>
       </Reveal>
 
       {results.length === 0 ? (
-        <Text variant="body" color="dim" style={{ marginVertical: 24 }}>Nenhum livro encontrado.</Text>
+        <Text variant="body" color="dim" style={{ marginVertical: 24 }}>
+          {activeShelf ? 'Nenhum livro corresponde aos filtros desta prateleira.' : 'Nenhum livro encontrado.'}
+        </Text>
       ) : (
         <FlatList
           horizontal
@@ -101,7 +159,9 @@ export function ExploreScreen() {
               >
                 <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={112} />
                 <Text variant="body" weight={700} size={13} numberOfLines={1} style={{ marginTop: 10 }}>{b.title}</Text>
-                <Text variant="small" color="dim" numberOfLines={1}>{b.author} · ★ {b.rating.toFixed(1)}</Text>
+                  <Text variant="small" color="dim" numberOfLines={1}>
+                    {activeSeries && volumeOf(b) !== undefined ? `Volume ${volumeOf(b)}` : `${b.author} · ★ ${b.rating.toFixed(1)}`}
+                  </Text>
               </PressableScale>
             </Animated.View>
           )}
@@ -133,6 +193,11 @@ export function ExploreScreen() {
             })}
           </View>
         </>
+      ) : null}
+      {editor ? (
+        <SmartShelfEditor shelf={editor.shelf} books={books} onClose={() => setEditor(null)}
+          onSaved={(shelf) => { selectShelf(shelf.id); setEditor(null); }}
+          onDeleted={() => { selectShelf(); setEditor(null); }} />
       ) : null}
     </Screen>
   );

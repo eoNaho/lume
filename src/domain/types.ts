@@ -115,6 +115,21 @@ export interface Collection {
   onColor: string;
 }
 
+export interface ShelfFilter {
+  genre?: string;
+  tag?: string;
+  status?: BookStatus;
+  minRating?: number;
+  format?: BookFormat;
+  series?: string;
+}
+
+export interface SmartShelf {
+  id: string;
+  name: string;
+  filter: ShelfFilter;
+}
+
 export interface ReadingSession {
   id: string;
   /** Aparelho que registrou. Sessões antigas não têm. */

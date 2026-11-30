@@ -2,9 +2,9 @@ import { defineModule } from '@/core/module';
 import { COLL } from '@/domain/actions';
 import { ExploreScreen } from './ExploreScreen';
 
-/** Explorar: busca, filtro por gênero e listas. Só lê dados; não grava nada. */
+/** Explorar: busca, filtros salvos e listas da biblioteca. */
 export default defineModule({
   id: 'explore',
-  collections: [COLL.books, COLL.collections],
+  collections: [COLL.books, COLL.collections, COLL.shelves],
   tabs: [{ name: 'Explore', title: 'Explorar', icon: 'search', order: 2, component: ExploreScreen }],
 });

@@ -8,8 +8,9 @@ import { planSamplePurge } from './sampleData';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
 import { normalizeIsbn } from '@/data/books/isbn';
 import { planBookBatch, planBookBatchUndo, type BatchSnapshot, type BookBatchAction } from './bookBatch';
+import { normalizeShelfFilter, SMART_SHELVES_COLLECTION } from './shelves';
 import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
-import type { Book, Bookmark, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession } from './types';
+import type { Book, Bookmark, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession, ShelfFilter, SmartShelf } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
 export const COLL = {
@@ -20,7 +21,22 @@ export const COLL = {
   bookmarks: 'bookmarks',
   readingReminders: READING_REMINDERS,
   vocabulary: 'vocabulary',
+  shelves: SMART_SHELVES_COLLECTION,
 } as const;
+
+export async function saveSmartShelf(name: string, filter: ShelfFilter, id?: string): Promise<SmartShelf> {
+  const cleanName = name.trim().slice(0, 60);
+  const cleanFilter = normalizeShelfFilter(filter);
+  if (!cleanName || !Object.keys(cleanFilter).length) throw new Error('Informe um nome e pelo menos um filtro.');
+  if (id && !docStore.get<SmartShelf>(COLL.shelves, id)) throw new Error('Esta prateleira foi removida.');
+  const shelf: SmartShelf = { id: id ?? uid('shelf'), name: cleanName, filter: cleanFilter };
+  await docStore.put(COLL.shelves, shelf);
+  return shelf;
+}
+
+export function removeSmartShelf(id: string) {
+  return docStore.remove(COLL.shelves, id);
+}
 
 const batchSnapshot = (): BatchSnapshot => ({
   books: docStore.snapshot<Book>(COLL.books),
