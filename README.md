@@ -44,7 +44,7 @@ npx expo run:android
 npx expo run:ios
 ```
 
-O endereço do servidor é opcional. Copie `.env.example` para `.env` para sugerir um endereço durante o desenvolvimento. O app abre com a estante vazia: importe um livro do aparelho ou baixe do seu servidor.
+O endereço do servidor é opcional. Copie `.env.example` para `.env` para sugerir um endereço durante o desenvolvimento. Na primeira abertura, o Lume oferece três passos para importar um livro, escolher o tema e definir a meta diária.
 
 ### Verificações
 
@@ -123,10 +123,10 @@ Faça o teste pelo navegador em um Android físico certificado da região em que
 | Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
 | Estante | `library` | agrupe por gênero ou série e abra o próximo volume nos detalhes do livro. Segure uma capa para editar livros em lote com a opção **Desfazer** |
 | Explorar | `explore` | busca sem acento, listas e prateleiras inteligentes com filtros salvos por gênero, tag, status, nota, formato e série |
-| Buscar no texto | `search` | encontre passagens nos EPUBs, TXT de até 8 MiB e PDFs de até 40 MiB com camada de texto baixados no aparelho. Abra o livro com o trecho destacado |
+| Buscar na biblioteca | `search` | encontre grifos, anotações, palavras salvas e passagens nos EPUBs, TXT de até 8 MiB e PDFs de até 40 MiB com camada de texto baixados no aparelho |
 | Adicionar por ISBN | `isbn-scan` | leia o código de barras ou digite o ISBN. Cadastre a edição da Open Library e anexe o arquivo nos detalhes do livro |
 | Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |
-| Leitura | `reader` | **EPUB**, **PDF**, **CBZ** e **TXT**. Reabre onde parou, salva marcadores e registra o tempo de leitura. Tem sumário e busca no texto em EPUB e PDF |
+| Leitura | `reader` | **EPUB**, **PDF**, **CBZ** e **TXT**. Reabre onde parou, salva marcadores e estima o tempo restante com base nas sessões. EPUB e TXT oferecem Literata, Atkinson Hyperlegible, entrelinha, justificação e hifenização |
 | Da última vez… | `reader` | lembrete opcional por livro, posição e último grifo na reabertura. O lembrete entra no backup JSON e sincroniza com a conta |
 | Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar subcoleções, mover, renomear e excluir. Os livros continuam na estante ao excluir uma coleção |
 | Estatísticas | `stats` | anel da meta anual, meta semanal, barras da semana, recorde, gêneros, resumo do ano e conquistas |
@@ -138,9 +138,10 @@ Faça o teste pelo navegador em um Android físico certificado da região em que
 | Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas (dia, semana, ano) |
 | Temas | `themes` | escolha um tema pronto, crie o seu ou importe um pacote de tema |
 | Atualizações | `updates` | consulte versões do APK oficial no GitHub e veja as notas da versão. Na versão de desenvolvimento atual, o Lume baixa o APK e abre o instalador do Android |
-| Backup | `backup` | exportar e restaurar os dados em JSON e importar livros de CSV do Goodreads, Calibre, StoryGraph e Hardcover |
+| Diagnóstico da biblioteca | `library-diagnostics` | arquivos ausentes e órfãos, possíveis duplicados, uso do espaço por coleção e reindexação dos livros |
+| Backup | `backup` | exportar e restaurar os dados em JSON, agendar cópias em uma pasta no Android e importar livros de CSV do Goodreads, Calibre, StoryGraph e Hardcover |
 | Dados online | `online-metadata` | opcional e **desligado por padrão**: com a opção ligada nos Ajustes, um botão na tela do livro completa páginas, gênero e capa pela Open Library (só preenche o que está vazio; só envia título e autor ao tocar) |
-| Lembrete | `reminder` | aviso diário no horário que você escolher; some quando a meta do dia já foi batida |
+| Lembretes | `reminder` | avisos opcionais para a meta diária, retomar um livro após sete dias e fechar a meta semanal no domingo |
 | Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
 | Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |
 | Arquivos | `files` | importe EPUB, PDF, CBZ e TXT do aparelho. No Android, use **Abrir com Lume** para EPUB, PDF e CBZ. Envie ou baixe o arquivo na tela do livro |
