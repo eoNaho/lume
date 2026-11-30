@@ -2,7 +2,7 @@ import type { BookFormat } from '../library/format.js';
 
 export interface ProviderFile {
   format: BookFormat;
-  url: string;
+  url?: string;
   size?: number;
 }
 
@@ -27,8 +27,8 @@ export interface SearchResult {
 }
 
 /**
- * Uma fonte de livros. Só implemente fontes que distribuem as obras legalmente (domínio público, licença livre,
- * ou o catálogo que a própria pessoa administra). Os `hosts` são tudo que o servidor pode acessar por ela.
+ * Uma fonte de livros. Downloads HTTP passam pela lista `hosts`; clientes externos autenticados podem implementar
+ * `download` e precisam limitar tempo/tamanho e validar o arquivo antes de entregá-lo ao catálogo.
  */
 export interface Provider {
   id: string;
@@ -40,6 +40,8 @@ export interface Provider {
   allowPrivate: boolean;
   /** Se nenhum formato foi pedido, tenta o próximo arquivo quando o preferido está indisponível ou excede o limite. */
   fallbackFormats?: boolean;
+  /** Baixa pelo cliente oficial da fonte em vez de obter uma URL direta. */
+  download?: (ref: string, format: BookFormat, destination: string, maxBytes: number) => Promise<{ format: BookFormat; size: number; sha256: string }>;
   search(query: string, page: number): Promise<SearchResult>;
   /** Transforma o `ref` de um resultado no livro completo, com os endereços dos arquivos. */
   resolve(ref: string): Promise<ProviderBook>;

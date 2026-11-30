@@ -42,17 +42,17 @@ notas só dela; o catálogo guarda só os arquivos, e o mesmo arquivo nunca é g
 Os livros entram no catálogo de dois jeitos:
 
 1. **Publicar:** quem já enviou um livro ao próprio espaço publica para todos (`POST /v1/library/publish`).
-2. **Fontes permitidas (providers):** o servidor busca e baixa de fontes que o **admin liga**. Só implementamos
-   fontes que distribuem as obras legalmente:
+2. **Fontes (providers):** o servidor busca e baixa de fontes que o **admin liga**:
 
 | Fonte | O que traz | Como ligar |
 |---|---|---|
 | `gutenberg` | Project Gutenberg (domínio público), EPUB | `LUME_PROVIDERS` (ligada por padrão) |
 | `openlibrary` | Open Library / Internet Archive. Busca por título, autor ou ISBN e importa edições de acesso público, em EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
+| `zlib` | Cliente oficial Z-Library, autenticado pela sessão configurada no servidor; EPUB, PDF e CBZ | `LUME_PROVIDERS` (opcional) |
 | qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
 
 ```env
-LUME_PROVIDERS=gutenberg,openlibrary        # vazio = nenhuma fonte embutida
+LUME_PROVIDERS=gutenberg,openlibrary,zlib   # vazio = nenhuma fonte embutida
 LUME_OPEN_LIBRARY_CONTACT=                # e-mail de contato opcional no User-Agent das buscas
 LUME_OPDS_FEEDS=casa=http://100.64.0.2:8080/opds
 LUME_PROVIDER_IMPORT=users                  # users = qualquer pessoa logada | admin = só administradores
@@ -65,20 +65,37 @@ disponibilidade no Internet Archive. Se o EPUB estiver ausente, for inválido ou
 público da mesma edição, o servidor tenta o PDF. Buscas idênticas são reutilizadas por até 10 minutos e as novas
 são espaçadas para respeitar o limite da API.
 
-**Segurança.** Um servidor que baixa coisas da internet precisa de cuidado, então toda requisição a uma fonte passa por
-uma única porta (`src/providers/net.ts`):
+**Z-Library.** O cliente oficial `heartleo/zlib` é incluído na imagem Docker. Para habilitar a fonte, acrescente `zlib`
+em `LUME_PROVIDERS`, reconstrua o servidor e entre na conta dentro do contêiner:
+
+```bash
+# no .env: LUME_PROVIDERS=gutenberg,openlibrary,zlib
+docker compose up -d --build
+docker compose exec lume zlib doctor
+docker compose exec lume zlib login --domain https://<domínio-disponível>
+```
+
+A sessão fica em `LUME_ZLIB_HOME` (`/data/zlib-home` por padrão), dentro do volume persistente `./data`. Não coloque
+senha, cookies ou `session.json` no repositório nem os compartilhe. A busca e a importação acontecem pelo servidor;
+depois o app baixa o arquivo para o celular e o registra na estante. O executável é compilado da versão `v0.0.16`
+do projeto [heartleo/zlib](https://github.com/heartleo/zlib), sob licença MIT; o texto da licença fica em
+`/licenses/zlib-LICENSE` na imagem.
+
+**Segurança.** As fontes HTTP (Gutenberg, Open Library e OPDS) passam por uma porta (`src/providers/net.ts`):
 
 - só os hosts da própria fonte são acessados, **inclusive a cada redirecionamento** (o app nunca fala direto com a fonte,
   nem para as capas: o servidor repassa);
 - só `https`, sem usuário/senha na URL e sem porta estranha; endereços da rede interna, de loopback, de link-local
-  (como `169.254.169.254`) e do Tailscale são recusados nas fontes embutidas;
+  (como `169.254.169.254`) e do Tailscale são recusados nessas fontes;
+- a Z-Library usa o cliente oficial autenticado, com domínios HTTPS verificados pelo próprio cliente; o arquivo é salvo
+  numa pasta temporária exclusiva e tem tempo, tamanho e formato conferidos antes de entrar no catálogo;
 - um catálogo **OPDS** cadastrado pelo admin pode ficar na rede interna e usar `http` (por exemplo, um Calibre em casa),
   mas o servidor só acessa **aquele host**;
 - o formato é conferido pelo **conteúdo** do arquivo (EPUB, PDF ou CBZ), não pelo nome nem pelo que a fonte declarou;
   uma página HTML no lugar do livro é recusada;
 - há limite de tamanho, de tempo, de importações por hora e **uma importação por pessoa de cada vez**.
 
-> O admin é quem decide de onde vêm os livros. Ligue só fontes cujo conteúdo você pode distribuir.
+> O admin escolhe quais fontes ficam disponíveis para as contas deste servidor.
 
 ## Backup
 
@@ -103,6 +120,8 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 | `LUME_BACKUP_*` | 4h / 14 | Hora, quantidade e pasta |
 | `LUME_PROVIDERS` | `gutenberg,openlibrary` | Fontes embutidas ligadas (veja acima) |
 | `LUME_OPEN_LIBRARY_CONTACT` | vazio | E-mail de contato enviado à Open Library no cabeçalho das buscas |
+| `LUME_ZLIB_HOME` | `/data/zlib-home` | Pasta persistente da sessão do cliente zlib |
+| `LUME_ZLIB_BINARY` | `zlib` | Caminho do executável zlib |
 | `LUME_OPDS_FEEDS` | vazio | Catálogos OPDS: `id=url,id=url` |
 | `LUME_PROVIDER_IMPORT` | `users` | Quem importa das fontes: `users` ou `admin` |
 | `LUME_PROVIDER_MAX_MB` | `100` | Tamanho máximo de um livro vindo de uma fonte |

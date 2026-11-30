@@ -1,17 +1,25 @@
+FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS zlib-build
+ARG TARGETARCH
+ENV CGO_ENABLED=0 GOARCH=${TARGETARCH}
+RUN go install github.com/heartleo/zlib/cmd/zlib@v0.0.16
+
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
-ENV NODE_ENV=production LUME_DATA_DIR=/data LUME_PORT=3000
+ENV NODE_ENV=production LUME_DATA_DIR=/data LUME_PORT=3000 HOME=/data/zlib-home
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
+COPY --from=zlib-build /go/bin/zlib /usr/local/bin/zlib
+COPY --from=zlib-build /go/pkg/mod/github.com/heartleo/zlib@v0.0.16/LICENSE /licenses/zlib-LICENSE
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data

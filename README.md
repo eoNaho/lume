@@ -229,7 +229,7 @@ O backend fica em `server/` (Fastify + SQLite, um contêiner) e fala com o app p
 
 **Vários aparelhos:** cada sessão de leitura é gravada com o id do aparelho (`dia-livro-aparelho`), então ler no celular e no tablet no mesmo dia soma em vez de um sobrescrever o outro.
 
-**Baixar livros:** na **Estante**, toque na nuvem. Em **Catálogo**, baixe os livros que já estão no servidor. Em **Fontes**, escolha uma fonte permitida e baixe um título. O servidor o adiciona ao catálogo compartilhado antes de enviá-lo ao seu aparelho. Para compartilhar um arquivo seu, abra seus detalhes e toque em **Publicar no catálogo do servidor**.
+**Baixar livros:** na **Estante**, toque na nuvem. Em **Catálogo**, baixe os livros que já estão no servidor. Em **Fontes**, escolha uma fonte habilitada — incluindo Z-Library quando configurada — e toque no livro; o servidor o adiciona ao catálogo compartilhado e envia o arquivo para o celular. A configuração da conta Z-Library fica no [guia do servidor](server/README.md#catálogo-e-fontes-de-livros). Para compartilhar um arquivo seu, abra seus detalhes e toque em **Publicar no catálogo do servidor**.
 
 **Sem servidor:** o app funciona 100% local; a sincronização só liga depois do login.
 

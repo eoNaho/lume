@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,12 +7,13 @@ import { after, before, describe, test } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { runBackup } from '../src/backup.js';
-import { parseOpdsFeeds, type Config } from '../src/config.js';
+import { loadConfig, parseOpdsFeeds, type Config } from '../src/config.js';
 import { detectFormat, safeFilename } from '../src/library/format.js';
 import { NetError, assertSafeUrl, hostAllowed, isPrivateIp, safeFetch } from '../src/providers/net.js';
 import { naturalName } from '../src/providers/gutenberg.js';
 import { openLibrarySearchQuery, pickArchiveFiles } from '../src/providers/openlibrary.js';
 import { decodeRef, nextLink, parseOpdsEntries } from '../src/providers/opds.js';
+import { zlibProvider } from '../src/providers/zlib.js';
 
 // ---------- internet falsa ----------
 
@@ -140,6 +142,55 @@ describe('formato e configuração', () => {
   test('LUME_OPDS_FEEDS: ids válidos, sem repetir nem usar nome de fonte embutida, só http(s)', () => {
     const feeds = parseOpdsFeeds('casa=http://x.lan/opds, se=https://standardebooks.org/opds, gutenberg=https://g.org, ruim, a=ftp://x, casa=https://outro.org');
     assert.deepEqual(feeds.map((f) => f.id), ['casa', 'se']);
+  });
+
+  test('Z-Library é opcional e guarda a sessão no diretório de dados do servidor', () => {
+    const cfg = loadConfig({ LUME_DATA_DIR: '/srv/lume', LUME_PROVIDERS: 'zlib,invalid' });
+    assert.deepEqual(cfg.providers.enabled, ['zlib']);
+    assert.equal(cfg.providers.zlibHome, path.resolve('/srv/lume/zlib-home'));
+    assert.equal(cfg.providers.zlibBinary, 'zlib');
+  });
+});
+
+describe('cliente zlib', () => {
+  test('busca resultados no formato oficial e baixa pelo ref id:hash com limite e validação', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lume-zlib-test-'));
+    const calls: string[][] = [];
+    const provider = zlibProvider('zlib-test', home, async (_bin, args, _home, cwd, _timeout, maxBytes) => {
+      calls.push(args);
+      if (args[0] === 'search') {
+        return JSON.stringify({ page: 1, total_pages: 2, books: [
+          { id: '123:abc-123', name: 'Dune', authors: ['Frank Herbert'], extension: 'EPUB', size: '400', year: '1965', language: 'en', description: '<p>Um livro.</p>' },
+          { id: 'bad;ref', name: 'Inválido', extension: 'EPUB' },
+          { id: '456:def', name: 'Formato não compatível', extension: 'MOBI' },
+        ] });
+      }
+      assert.deepEqual(args.slice(0, 2), ['download', '123:abc-123']);
+      assert.equal(maxBytes, 1024 * 1024);
+      const target = path.join(cwd, 'Dune.epub');
+      fs.writeFileSync(target, EPUB);
+      return JSON.stringify({ id: '123:abc-123', name: 'Dune', path: target, size: EPUB.length });
+    });
+    try {
+      const search = await provider.search('Dune', 1);
+      assert.equal(search.items.length, 1);
+      assert.equal(search.hasMore, true);
+      assert.equal(search.items[0].title, 'Dune');
+      assert.equal(search.items[0].author, 'Frank Herbert');
+      assert.equal(search.items[0].files[0].format, 'epub');
+      assert.equal(search.items[0].files[0].size, 400);
+      assert.deepEqual(calls[0], ['search', 'Dune', '--json', '--full-title', '--count', '20', '--page', '1']);
+      assert.equal((await provider.resolve('123:abc-123')).title, 'Dune');
+      const destination = path.join(home, 'import.tmp');
+      const imported = await provider.download?.('123:abc-123', 'epub', destination, 1024 * 1024);
+      assert.equal(imported?.size, EPUB.length);
+      assert.equal(imported?.sha256, createHash('sha256').update(EPUB).digest('hex'));
+      assert.deepEqual(calls[1].slice(0, 3), ['download', '123:abc-123', '--dir']);
+      assert.equal(fs.existsSync(destination), true);
+      assert.equal(fs.existsSync(`${destination}.zlib`), false);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 

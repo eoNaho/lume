@@ -11,8 +11,12 @@ export interface OpdsFeed {
 
 /** Fontes de onde o servidor pode baixar livros para o catálogo compartilhado. */
 export interface ProvidersConfig {
-  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`. */
+  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`, `zlib`. */
   enabled: string[];
+  /** Diretório persistente da sessão do cliente zlib. */
+  zlibHome: string;
+  /** Executável do cliente oficial zlib. */
+  zlibBinary: string;
   /** Catálogos OPDS cadastrados pelo admin (`id=url`). Só o host de cada um é acessado. */
   opds: OpdsFeed[];
   /** Quem pode mandar o servidor baixar de uma fonte. */
@@ -47,7 +51,7 @@ function num(v: string | undefined, fallback: number): number {
   return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback;
 }
 
-const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary'];
+const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary', 'zlib'];
 
 /** `LUME_OPDS_FEEDS="casa=http://100.64.0.2:8080/opds"` */
 export function parseOpdsFeeds(raw: string | undefined): OpdsFeed[] {
@@ -90,6 +94,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
         .split(',')
         .map((s) => s.trim().toLowerCase())
         .filter((s) => KNOWN_PROVIDERS.includes(s)),
+      zlibHome: path.resolve(env.LUME_ZLIB_HOME ?? path.join(env.LUME_DATA_DIR ?? './data', 'zlib-home')),
+      zlibBinary: env.LUME_ZLIB_BINARY?.trim() || 'zlib',
       opds: parseOpdsFeeds(env.LUME_OPDS_FEEDS),
       importPolicy: env.LUME_PROVIDER_IMPORT === 'admin' ? 'admin' : 'users',
       maxBytes: num(env.LUME_PROVIDER_MAX_MB, 100) * MB,

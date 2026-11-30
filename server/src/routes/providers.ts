@@ -20,6 +20,7 @@ class InvalidFile extends Error {}
 const sizeError = () => new NetError('too_big', 'O arquivo é maior que o limite de importação deste servidor.');
 
 async function saveFile(p: Provider, file: ProviderFile, tmp: string, max: number, netDeps: NetDeps) {
+  if (!file.url) throw new InvalidFile('A fonte não forneceu o endereço do arquivo.');
   if (file.size && file.size > max) throw sizeError();
   const { res } = await safeFetch(file.url, { hosts: p.hosts, allowPrivate: p.allowPrivate, timeoutMs: 180_000 }, netDeps);
   if (Number(res.headers.get('content-length')) > max) {
@@ -158,7 +159,10 @@ export default async function providerRoutes(app: FastifyInstance) {
 
       const id = newLibraryId();
       tmp = `${store.fileOf(id)}.${process.pid}.tmp`;
-      const { format, size, sha256 } = await saveFile(p, file, tmp, max, netDeps).catch((e) => {
+      const download = () => p.download
+        ? p.download(body.data.ref, file.format, tmp, max)
+        : saveFile(p, file, tmp, max, netDeps);
+      const { format, size, sha256 } = await download().catch((e) => {
         if (alternative && canUseAlternateFile(e)) return saveFile(p, alternative, tmp, max, netDeps);
         throw e;
       });

@@ -3,6 +3,7 @@ import { gutenberg } from './gutenberg.js';
 import type { NetDeps } from './net.js';
 import { opds } from './opds.js';
 import { openLibrary } from './openlibrary.js';
+import { zlibProvider } from './zlib.js';
 import type { Provider } from './types.js';
 
 /** As fontes ligadas na configuração: as embutidas que o admin ativou e os catálogos OPDS que ele cadastrou. */
@@ -10,6 +11,7 @@ export function createProviders(cfg: ProvidersConfig, deps: NetDeps = {}): Map<s
   const map = new Map<string, Provider>();
   if (cfg.enabled.includes('gutenberg')) map.set('gutenberg', gutenberg(deps));
   if (cfg.enabled.includes('openlibrary')) map.set('openlibrary', openLibrary(deps, cfg.openLibraryContact));
+  if (cfg.enabled.includes('zlib')) map.set('zlib', zlibProvider(cfg.zlibBinary, cfg.zlibHome));
   for (const feed of cfg.opds) map.set(feed.id, opds(feed.id, feed.url, deps));
   return map;
 }
