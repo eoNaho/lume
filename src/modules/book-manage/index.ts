@@ -9,6 +9,6 @@ import { BookManage } from './BookManage';
 export default defineModule({
   id: 'book-manage',
   dependsOn: ['book-detail'],
-  collections: [COLL.books, COLL.notes, COLL.collections, COLL.bookmarks],
+  collections: [COLL.books, COLL.notes, COLL.collections, COLL.bookmarks, COLL.readingReminders],
   slots: [{ slot: 'detail.actions', order: 30, component: BookManage }],
 });

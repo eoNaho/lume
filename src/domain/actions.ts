@@ -4,7 +4,8 @@ import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
 import { mergeBookMeta, type MetaPatch } from './meta';
 import { planSamplePurge } from './sampleData';
-import type { Book, Bookmark, Collection, Note, ReadingSession } from './types';
+import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
+import type { Book, Bookmark, Collection, Note, ReadingPosition, ReadingReminder, ReadingSession } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
 export const COLL = {
@@ -13,6 +14,7 @@ export const COLL = {
   sessions: 'sessions',
   collections: 'collections',
   bookmarks: 'bookmarks',
+  readingReminders: READING_REMINDERS,
 } as const;
 
 /**
@@ -42,7 +44,7 @@ export function toggleFavorite(book: Book) {
   return docStore.put(COLL.books, { ...book, favorite: !book.favorite });
 }
 
-export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page'> & { text?: string }) {
+export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page' | 'chapter' | 'text'>) {
   const note: Note = { id: uid('n_'), createdAt: Date.now(), ...input };
   await docStore.put(COLL.notes, note);
   events.emit('note:created', { noteId: note.id, bookId: note.bookId });
@@ -51,6 +53,14 @@ export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'p
 
 export function removeNote(id: string) {
   return docStore.remove(COLL.notes, id);
+}
+
+export function saveReadingReminder(bookId: string, text: string, position: ReadingPosition) {
+  return docStore.put(COLL.readingReminders, makeReadingReminder(bookId, text, position));
+}
+
+export function removeReadingReminder(bookId: string) {
+  return docStore.remove(COLL.readingReminders, bookId);
 }
 
 /** Soma ao registro do dia (um documento por livro, por dia e por aparelho, para o servidor somar os aparelhos). */
@@ -147,6 +157,7 @@ export interface DeletedBook {
   notes: Note[];
   bookmarks: Bookmark[];
   collectionIds: string[];
+  reminder?: ReadingReminder;
 }
 
 /** Apaga o livro, as notas dele e tira o livro das coleções. As horas lidas (sessões) ficam nas estatísticas. */
@@ -154,11 +165,13 @@ export async function deleteBook(book: Book): Promise<DeletedBook> {
   const notes = docStore.snapshot<Note>(COLL.notes).filter((n) => n.bookId === book.id);
   const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
   const bookmarks = docStore.snapshot<Bookmark>(COLL.bookmarks).filter((m) => m.bookId === book.id);
+  const reminder = docStore.get<ReadingReminder>(COLL.readingReminders, book.id);
   for (const n of notes) await docStore.remove(COLL.notes, n.id);
   for (const m of bookmarks) await docStore.remove(COLL.bookmarks, m.id);
+  if (reminder) await removeReadingReminder(book.id);
   for (const col of cols) await setBookInCollection(col, book.id, false);
   await docStore.remove(COLL.books, book.id);
-  return { book, notes, bookmarks, collectionIds: cols.map((col) => col.id) };
+  return { book, notes, bookmarks, reminder, collectionIds: cols.map((col) => col.id) };
 }
 
 /** Desfaz `deleteBook`: o livro, as notas, os marcadores e as coleções voltam como estavam. */
@@ -166,6 +179,7 @@ export async function restoreBook(d: DeletedBook) {
   await docStore.put(COLL.books, d.book);
   for (const n of d.notes) await docStore.put(COLL.notes, n);
   for (const m of d.bookmarks) await docStore.put(COLL.bookmarks, m);
+  if (d.reminder) await docStore.put(COLL.readingReminders, d.reminder);
   for (const id of d.collectionIds) {
     const col = docStore.get<Collection>(COLL.collections, id);
     if (col) await setBookInCollection(col, d.book.id, true);

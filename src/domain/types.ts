@@ -49,7 +49,21 @@ export interface Note {
   quote: string;
   text?: string;
   page: number;
+  chapter?: string;
   createdAt: number;
+}
+
+export interface ReadingPosition {
+  page: number;
+  chapter?: string;
+}
+
+export interface ReadingReminder {
+  id: string;
+  bookId: string;
+  text: string;
+  position: ReadingPosition;
+  updatedAt: number;
 }
 
 export interface Bookmark {

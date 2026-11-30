@@ -153,6 +153,25 @@ describe('sincronização', () => {
     const r = await post('/v1/sync/push', { docs: [bad, doc('notes', 'y', { ok: 1 }, 1)] }, admin);
     assert.deepEqual(r.json(), { accepted: 1, skipped: 1 });
   });
+
+  test('um lembrete editado por outro aparelho chega ao primeiro e fica privado', async () => {
+    const login = await post('/v1/auth/login', { username: 'naho', password: 'senha-forte-1', deviceName: 'Tablet' });
+    assert.equal(login.statusCode, 200);
+    const tablet = login.json().token;
+    const col = 'reading-reminders';
+    const first = { id: 'book-1', bookId: 'book-1', text: 'Primeira carta', position: { page: 7 }, updatedAt: 100 };
+    const second = { ...first, text: 'Segunda carta', position: { page: 12, chapter: 'Capítulo III' }, updatedAt: 200 };
+    const initialPush = await post('/v1/sync/push', { docs: [doc(col, first.id, first, 100)] }, admin);
+    assert.equal(initialPush.json().accepted, 1);
+    const initialPull = (await get('/v1/sync/pull', tablet)).json();
+    assert.deepEqual(JSON.parse(initialPull.docs.find((d: { collection: string }) => d.collection === col).json), first);
+    const secondPush = await post('/v1/sync/push', { docs: [doc(col, second.id, second, 200)] }, tablet);
+    assert.equal(secondPush.json().accepted, 1);
+    const update = (await get(`/v1/sync/pull?cursor=${initialPull.cursor}`, admin)).json();
+    assert.deepEqual(JSON.parse(update.docs.find((d: { collection: string }) => d.collection === col).json), second);
+    const other = (await get('/v1/sync/pull', ana)).json();
+    assert.equal(other.docs.some((d: { collection: string }) => d.collection === col), false);
+  });
 });
 
 describe('horas, metas, placar e feed', () => {

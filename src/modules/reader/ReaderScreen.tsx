@@ -8,7 +8,8 @@ import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDoc, useDocs } from '@/data/hooks';
 import { COLL, addBookmark, addNote, logSession, removeBookmark, setProgress } from '@/domain/actions';
-import type { Book, Bookmark, Note } from '@/domain/types';
+import { lastHighlightFor } from '@/domain/readingReminder';
+import type { Book, Bookmark, Note, ReadingPosition, ReadingReminder } from '@/domain/types';
 import { readerThemes } from '@/theme/tokens';
 import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
@@ -17,6 +18,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { formatClock, isPaused, newClock, ping, rebase, tick, type Clock } from './clock';
 import { NavigateSheet } from './NavigateSheet';
+import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
 
 declare module '@/core/routes' {
@@ -29,16 +31,24 @@ declare module '@/core/routes' {
 const DIM_COLOR = 'rgba(0,0,0,1)';
 
 export function ReaderScreen() {
+  const { bookId } = useRoute<RouteProp<RouteMap, 'Reader'>>().params;
+  return <ReaderSession key={bookId} bookId={bookId} />;
+}
+
+function ReaderSession({ bookId }: { bookId: string }) {
   const nav = useNav();
   const insets = useSafeAreaInsets();
-  const { bookId } = useRoute<RouteProp<RouteMap, 'Reader'>>().params;
   const book = useDoc<Book>(COLL.books, bookId);
   const notes = useDocs<Note>(COLL.notes);
+  const reminder = useDoc<ReadingReminder>(COLL.readingReminders, bookId);
+  const latestHighlight = useMemo(() => lastHighlightFor(notes, bookId), [notes, bookId]);
   const allMarks = useDocs<Bookmark>(COLL.bookmarks);
   const prefs = usePrefs((s) => s.prefs);
   const [sheet, setSheet] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [tools, setTools] = useState<ReaderTools | null>(null);
+  const [showContext, setShowContext] = useState(() => !!reminder || !!latestHighlight);
+  const [editingReminder, setEditingReminder] = useState<ReadingPosition | null>(null);
   const [referenceReturn, setReferenceReturn] = useState<(() => void) | null>(null);
   const consulting = useRef(false);
   /** Salto para uma página marcada: o motor é remontado já abrindo ali. */
@@ -59,6 +69,7 @@ export function ReaderScreen() {
   const startPage = book ? book.read : 0;
   const lastPage = useRef(startPage);
   const [current, setCurrent] = useState(startPage);
+  const position = useRef<ReadingPosition>({ page: startPage });
   const session = useRef({ startRead: book?.read ?? 0 });
 
   // Relógio da sessão: só conta enquanto a pessoa lê (pausa sem atividade e em segundo plano).
@@ -102,15 +113,16 @@ export function ReaderScreen() {
     const b = bookRef.current;
     if (b && !options?.rebase && page > lastPage.current) void setProgress(b, b.read + (page - lastPage.current));
     lastPage.current = page;
+    position.current = { page, chapter: options?.chapter };
     setCurrent(page);
   }, []);
 
   const onHighlight = useCallback(
-    (quote: string, page: number) => {
+    (quote: string, page: number, chapter?: string) => {
       const b = bookRef.current;
       if (!b || highlights.includes(quote)) return;
       haptic.success();
-      void addNote({ bookId: b.id, kind: 'highlight', quote, page: Math.max(page, b.read) });
+      void addNote({ bookId: b.id, kind: 'highlight', quote, page, chapter });
     },
     [highlights],
   );
@@ -133,6 +145,7 @@ export function ReaderScreen() {
     // a posição salva acompanha o salto (para trás também); senão as próximas viradas somariam a partir da posição antiga
     void setProgress(book, page);
     lastPage.current = page;
+    position.current = { page };
     setCurrent(page);
     setJump((j) => ({ page, n: (j?.n ?? 0) + 1 }));
   };
@@ -204,6 +217,9 @@ export function ReaderScreen() {
         {prefs.readerDim > 0 ? (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: DIM_COLOR, opacity: prefs.readerDim }} />
         ) : null}
+        {showContext && (reminder || latestHighlight) ? (
+          <ReadingContext reminder={reminder} highlight={latestHighlight} theme={theme} onContinue={() => setShowContext(false)} />
+        ) : null}
       </View>
 
       <View style={{ paddingHorizontal: 28, paddingBottom: insets.bottom + 18 }}>
@@ -216,9 +232,18 @@ export function ReaderScreen() {
           </Text>
           <Text variant="small" color={theme.sub}>Pág. {book.read} de {book.pages}</Text>
         </View>
+        <PressableScale
+          onPress={() => setEditingReminder(position.current)}
+          style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text variant="small" color={theme.fg}>{reminder ? 'Editar lembrete' : 'Deixar lembrete'}</Text>
+        </PressableScale>
       </View>
 
       <SettingsSheet open={sheet} onClose={() => setSheet(false)} />
+      {editingReminder ? (
+        <ReminderEditor bookId={bookId} reminder={reminder} position={editingReminder} onClose={() => setEditingReminder(null)} />
+      ) : null}
 
       <NavigateSheet
         open={navOpen}
