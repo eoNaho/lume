@@ -32,6 +32,7 @@ export async function ensurePermission(): Promise<boolean> {
 }
 
 const OWNER = 'lume:reading-reminders';
+const LAST_INACTIVE = 'reminder:inactive-book';
 
 async function replanOnce() {
   const { loaded, enabled, inactiveBooks, weeklySummary, hour, minute } = useReminder.getState();
@@ -74,8 +75,18 @@ async function replanOnce() {
       const alert = new Date(`${day}T12:00:00`);
       alert.setDate(alert.getDate() + 7);
       alert.setHours(hour, minute, 0, 0);
-      // Uma única ocorrência por intervalo de inatividade. Reabrir depois da data não repete o aviso.
-      if (alert > now) await schedule(alert, 'Que tal retomar a leitura?', `Faz 7 dias que você não lê “${selected.title}”.`);
+      const key = `${selected.id}:${day}`;
+      const saved = await docStore.getMeta(LAST_INACTIVE);
+      const priorDate = saved?.startsWith(`${key}|`) ? Number(saved.slice(key.length + 1)) : undefined;
+      if (!priorDate || priorDate > +now) {
+        if (alert <= now) {
+          alert.setTime(+now);
+          alert.setHours(hour, minute, 0, 0);
+          if (alert <= now) alert.setDate(alert.getDate() + 1);
+        }
+        await schedule(alert, 'Que tal retomar a leitura?', `Você está há pelo menos 7 dias sem ler “${selected.title}”.`);
+        await docStore.setMeta(LAST_INACTIVE, `${key}|${+alert}`);
+      }
     }
   }
 
