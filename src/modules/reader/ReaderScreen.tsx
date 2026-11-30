@@ -17,6 +17,7 @@ import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
+import { edgePad } from '@/ui/layout';
 import { Text } from '@/ui/Text';
 import { formatClock, isPaused, newClock, ping, rebase, tick, type Clock } from './clock';
 import { NavigateSheet } from './NavigateSheet';
@@ -194,8 +195,8 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
       <View
         style={{
           paddingTop: insets.top + 8,
-          paddingLeft: insets.left + 28,
-          paddingRight: insets.right + 28,
+          paddingLeft: edgePad(insets.left),
+          paddingRight: edgePad(insets.right),
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -268,7 +269,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         ) : null}
       </View>
 
-      <View style={{ paddingLeft: insets.left + 28, paddingRight: insets.right + 28, paddingBottom: insets.bottom + 18 }}>
+      <View style={{ paddingLeft: edgePad(insets.left), paddingRight: edgePad(insets.right), paddingBottom: insets.bottom + 18 }}>
         <View style={{ height: 3, borderRadius: 3, backgroundColor: theme.chip }}>
           <View style={{ height: 3, borderRadius: 3, width: `${book.pages > 0 ? Math.min(100, Math.round((book.read / book.pages) * 100)) : 0}%`, backgroundColor: theme.fg }} />
         </View>

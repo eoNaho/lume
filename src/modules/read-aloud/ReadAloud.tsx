@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { edgePad, FLOAT_MARGIN } from '@/ui/layout';
 import type { ReaderTools } from '@/core/module';
 import { usePrefs } from '@/core/prefs';
 import { chunkSpeech } from '@/data/books/speech';
@@ -58,7 +59,7 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
 
   return (
     <>
-      <View style={{ position: 'absolute', right: 18, bottom: insets.bottom + 96 }}>
+      <View style={{ position: 'absolute', right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 }}>
         <IconButton
           icon={speaking ? 'close' : 'play'}
           label={speaking ? 'Leitura em voz alta ativa, abrir controles' : 'Ler em voz alta'}

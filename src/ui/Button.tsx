@@ -18,7 +18,7 @@ interface ButtonProps {
   selected?: boolean;
 }
 
-const HEIGHT: Record<Size, number> = { sm: 36, md: 44, lg: 54 };
+const HEIGHT: Record<Size, number> = { sm: 44, md: 44, lg: 54 };
 const PAD: Record<Size, number> = { sm: 14, md: 18, lg: 22 };
 
 /** Botão em pílula. `accent` é a ação principal da tela; use um por tela. */
@@ -51,7 +51,7 @@ export function Button({ label, onPress, variant = 'surface', size = 'md', icon,
       ]}
     >
       {icon ? <Icon name={icon} size={size === 'lg' ? 20 : 17} color={fg} filled={icon === 'play'} /> : null}
-      <Text variant="body" weight={700} size={size === 'lg' ? 15 : 13} color={fg} maxFontSizeMultiplier={0} style={{ flexShrink: 1, textAlign: 'center' }}>
+      <Text variant="body" weight={700} size={size === 'lg' ? 15 : 13} color={fg} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, textAlign: 'center' }}>
         {label}
       </Text>
     </PressableScale>

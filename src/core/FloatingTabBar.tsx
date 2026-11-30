@@ -8,6 +8,7 @@ import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { settle } from '@/ui/motion';
 import { haptic } from '@/ui/haptics';
+import { edgePad, FLOAT_MARGIN } from '@/ui/layout';
 import { registry } from './registry';
 
 const PAD = 8;
@@ -33,11 +34,12 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View
       onLayout={onLayout}
+      accessibilityRole="tablist"
       style={{
         position: 'absolute',
-        left: insets.left + 18,
-        right: insets.right + 18,
-        bottom: insets.bottom + 14,
+        left: edgePad(insets.left, FLOAT_MARGIN),
+        right: edgePad(insets.right, FLOAT_MARGIN),
+        bottom: Math.max(insets.bottom, 8) + 14,
         height: 66,
         borderRadius: 33,
         backgroundColor: c.surface2,
@@ -76,7 +78,9 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         return (
           <PressableScale
             key={route.key}
+            accessibilityRole="tab"
             accessibilityLabel={spec?.title ?? route.name}
+            accessibilityHint={focused ? 'Aba atual' : `Abrir ${spec?.title ?? route.name}`}
             accessibilityState={{ selected: focused }}
             pressedScale={0.88}
             onPress={() => {

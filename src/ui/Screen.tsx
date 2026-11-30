@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
 import { rise, stagger } from './motion';
-import { SCREEN_PADDING, TAB_BAR_SPACE } from './layout';
+import { edgePad, TAB_BAR_SPACE } from './layout';
 
 interface ScreenProps {
   children: ReactNode;
@@ -29,8 +29,8 @@ export function Screen({ children, glow, scroll = true, tabBar = false, padded =
     {
       paddingTop: insets.top + 12,
       paddingBottom: (tabBar ? TAB_BAR_SPACE : 28) + insets.bottom,
-      paddingLeft: insets.left + (padded ? SCREEN_PADDING : 0),
-      paddingRight: insets.right + (padded ? SCREEN_PADDING : 0),
+      paddingLeft: padded ? edgePad(insets.left) : Math.max(insets.left, 0),
+      paddingRight: padded ? edgePad(insets.right) : Math.max(insets.right, 0),
     },
     contentStyle,
   ];

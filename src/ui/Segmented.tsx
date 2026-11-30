@@ -26,7 +26,7 @@ export function Segmented({ options, index, onChange, width = 216 }: Props) {
   return (
     <View
       accessibilityRole="tablist"
-      style={{ width: w, height: 44, borderRadius: 22, backgroundColor: c.surface2, padding: 4, flexDirection: 'row' }}
+      style={{ width: w, minHeight: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, padding: 4, flexDirection: 'row' }}
     >
       <Animated.View
         style={[{ position: 'absolute', top: 4, left: 4, width: slot, height: 36, borderRadius: 18, backgroundColor: accent }, thumb]}
@@ -41,7 +41,7 @@ export function Segmented({ options, index, onChange, width = 216 }: Props) {
             if (i !== index) haptic.tap();
             onChange(i);
           }}
-          style={{ width: slot, height: 36, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: slot, minHeight: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text variant="body" weight={700} size={13} color={i === index ? c.onAccent : c.faint}>
             {o}

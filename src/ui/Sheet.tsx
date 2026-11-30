@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from './Button';
+import { edgePad } from './layout';
 import { Text } from './Text';
 
 /** Folha que sobe de baixo (Modal nativo). Fecha tocando fora ou no botão voltar do Android. */
@@ -22,6 +23,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             padding: 20,
+            paddingLeft: edgePad(insets.left, 20),
+            paddingRight: edgePad(insets.right, 20),
             paddingBottom: insets.bottom + 20,
             gap: 12,
             maxHeight: '80%',

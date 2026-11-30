@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
+import { edgePad, FLOAT_MARGIN } from './layout';
 import { rise } from './motion';
 
 interface ToastItem {
@@ -46,7 +47,7 @@ export function ToastHost() {
       key={t.id}
       entering={rise(0, 12)}
       accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', left: insets.left + 18, right: insets.right + 18, bottom: insets.bottom + 96 }}
+      style={{ position: 'absolute', left: edgePad(insets.left, FLOAT_MARGIN), right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 }}
     >
       <View
         style={{
