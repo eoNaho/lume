@@ -3,7 +3,7 @@
     "name": "Lume",
     "slug": "lume",
     "scheme": "lume",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "app.lume.reader",
+      "versionCode": 2,
       "backgroundColor": "#000000",
       "adaptiveIcon": {
         "backgroundColor": "#000000",

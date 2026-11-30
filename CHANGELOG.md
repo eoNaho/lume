@@ -1,0 +1,55 @@
+# Changelog
+
+Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
+
+## 0.1.1 · 2026-11-29
+
+### Novidades
+
+- **servidor:** Integra cliente Z-Library ao catálogo
+- **estante:** Organiza livros em subcoleções e agiliza ações
+- **reader:** Lembra o contexto na próxima abertura do livro
+- **epub:** Volta ao texto após consultar referências
+- **updates:** Consulta releases do GitHub pelo Android
+- **app:** Baixa livros do catálogo e das fontes do servidor
+- **server:** Catálogo compartilhado e fontes de livros permitidas
+- Remove os livros e dados de exemplo (e limpa os que já foram gravados)
+- GitHub Actions para publicar o APK e descrição de release automática
+- CLI de release (npm run release) para gerar APKs e versões novas
+- Fonte padrão do sistema sem serifa no app inteiro; família e tamanho só no leitor
+- Links internos do EPUB (capítulos, notas de rodapé, externos) e README corrigido
+- Sumário e busca no texto do PDF (pdf.js), com teste de paridade da busca
+- Dados do livro pela Open Library (opcional, desligado por padrão)
+- Título, autor e páginas do PDF lidos do arquivo na importação
+- Zoom por pinça no leitor de CBZ
+- Aviso de conflito na sincronização, com opção de manter a versão local
+- Importar planilha CSV do Goodreads
+- Compartilhar citação em texto e listas virtualizadas (Notas e prateleiras)
+- Importar vários livros, detectar duplicados, séries e tags
+- Leitor com cronômetro de sessão, marcadores, busca no EPUB e escurecimento
+- Meta semanal, conquistas e resumo do ano nas estatísticas
+- Sumário do EPUB, busca e filtros na Estante, desfazer ao apagar e backup local
+- Animações mais curtas, otimizações e gerenciamento de livros
+- Initial open-source release of Lume
+
+### Correções
+
+- **servidor:** Reforça importação da Open Library
+- **app:** Libera espaço ocupado por livros do catálogo
+- **sync:** Remove dados de exemplo recebidos na sincronização
+- **server:** Evita importações duplicadas no catálogo compartilhado
+- **release:** Build no Windows com CMake 3.31 (Ninja com caminhos longos)
+- Pontos da revisão automática (marcadores no desfazer, relógio em segundo plano, salto por marcador, duplicado sem arquivo)
+- AMOLED com preto de verdade (sem brilho colorido) e escolher modo desfaz o tema ativo
+- Ícone adaptativo do Android (fundo preto, logo dentro da área segura e opaco)
+- Desempenho das telas (capas com menos formas e desgaste adiado), barra de abas sem mola e texto mais legível
+- Contraste AA (texto apagado e botão de destaque) e teto para fonte do sistema
+
+### Outras mudanças
+
+- **android:** Assina APK público e gera manifesto de atualização
+- Explica como baixar livros e configurar fontes OPDS
+- **server:** Catálogo, fontes permitidas, segurança e variáveis de ambiente
+- Update readme banner image
+- README com as novas funções e as limitações que restam
+- Tsc sem erros (types do node declarados, server/ fora do typecheck do app)
