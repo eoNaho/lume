@@ -14,6 +14,7 @@ import { TAB_BAR_SPACE } from '@/ui/layout';
 import { Text } from '@/ui/Text';
 import { rise, stagger } from '@/ui/motion';
 import { quoteToShareText } from './markdown';
+import { useQuoteImage } from './QuoteImage';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -46,6 +47,8 @@ export function NotesScreen() {
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Apagar', style: 'destructive', onPress: () => void removeNote(n.id) },
     ]);
+
+  const quoteImage = useQuoteImage();
 
   const share = (n: Note) => {
     const book = books.find((b) => b.id === n.bookId);
@@ -118,17 +121,25 @@ export function NotesScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
                 <Text variant="small" weight={600} color="dim" style={{ flex: 1 }} numberOfLines={1}>{bookTitle(n.bookId)}</Text>
                 <PressableScale
-                  accessibilityLabel={`Compartilhar citação de ${bookTitle(n.bookId)}`}
+                  accessibilityLabel={`Compartilhar citação de ${bookTitle(n.bookId)} como imagem`}
+                  onPress={() => quoteImage.share(n, books.find((b) => b.id === n.bookId))}
+                  style={{ minWidth: 44, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text variant="small" weight={700} color="accent">Imagem</Text>
+                </PressableScale>
+                <PressableScale
+                  accessibilityLabel={`Compartilhar citação de ${bookTitle(n.bookId)} como texto`}
                   onPress={() => share(n)}
                   style={{ minWidth: 44, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text variant="small" weight={700} color="accent">Compartilhar</Text>
+                  <Text variant="small" weight={700} color="accent">Texto</Text>
                 </PressableScale>
               </View>
             </PressableScale>
           </Animated.View>
         )}
       />
+      {quoteImage.host}
     </Screen>
   );
 }
