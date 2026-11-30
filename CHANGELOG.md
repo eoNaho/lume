@@ -2,6 +2,29 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.3 · 2026-11-30
+
+### Novidades
+
+- **servidor:** Link revogável para o catálogo OPDS
+- **importacao:** CSV do Calibre, StoryGraph e Hardcover
+- **prateleiras:** Filtros salvos na tela Explorar
+- **estante:** Edição em lote com desfazer
+- **series:** Agrupa a série e mostra o próximo volume
+- **isbn:** Lê o código pela câmera e anexa o arquivo
+- **busca:** Busca no texto de toda a biblioteca
+- **leitura:** Cores no grifo e nota presa ao trecho
+
+### Correções
+
+- Correct zlib binary copy path in Dockerfile
+
+### Outras mudanças
+
+- Descreve busca, ISBN, séries, prateleiras e OPDS
+- Acelera busca do catálogo de livros
+- Melhora notas e instalação de atualizações
+
 ## 0.1.2 · 2026-11-30
 
 ### Novidades
