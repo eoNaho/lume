@@ -10,7 +10,7 @@ import { parseOpdsFeeds, type Config } from '../src/config.js';
 import { detectFormat, safeFilename } from '../src/library/format.js';
 import { NetError, assertSafeUrl, hostAllowed, isPrivateIp, safeFetch } from '../src/providers/net.js';
 import { naturalName } from '../src/providers/gutenberg.js';
-import { pickArchiveFiles } from '../src/providers/openlibrary.js';
+import { openLibrarySearchQuery, pickArchiveFiles } from '../src/providers/openlibrary.js';
 import { decodeRef, nextLink, parseOpdsEntries } from '../src/providers/opds.js';
 
 // ---------- internet falsa ----------
@@ -154,7 +154,8 @@ describe('fontes (parsers)', () => {
       { name: 'x_bw.pdf', format: 'PDF' },
       { name: 'x.pdf', format: 'Text PDF' },
       { name: 'secreto.epub', format: 'EPUB', private: 'true' },
-      { name: 'dir/livro x.epub', format: 'EPUB', size: '1234' },
+      { name: 'dir/livro x.epub', format: 'EPUB', size: '1234', private: 'false' },
+      { name: '../fora.pdf', format: 'Text PDF' },
       { name: 'x.acsm', format: 'LCP Encrypted EPUB' },
     ];
     const out = pickArchiveFiles('id123', files);
@@ -162,6 +163,11 @@ describe('fontes (parsers)', () => {
     assert.equal(out[0].url, 'https://archive.org/download/id123/dir/livro%20x.epub');
     assert.equal(out[0].size, 1234);
     assert.match(out[1].url, /x\.pdf$/);
+  });
+
+  test('Open Library: busca ISBN com hífens e mantém filtros de acesso ao buscar texto livre', () => {
+    assert.equal(openLibrarySearchQuery('978-0-14-143951-8'), 'isbn:9780141439518 AND ebook_access:public AND ia:*');
+    assert.equal(openLibrarySearchQuery('Pride & Prejudice'), 'Pride \\& Prejudice AND ebook_access:public AND ia:*');
   });
 
   const FEED = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/">
@@ -339,8 +345,18 @@ describe('catálogo e fontes (HTTP)', () => {
 
   test('Open Library: busca só acesso público e importa o EPUB do Internet Archive', async () => {
     routes.set('https://openlibrary.org/search.json', (u) => {
-      assert.match(u.searchParams.get('q') ?? '', /ebook_access:public/);
-      return json({ numFound: 1, start: 0, docs: [{ title: 'Iracema', author_name: ['José de Alencar'], cover_i: 55, ia: ['iracema00alen'], first_publish_year: 1865 }, { title: 'Sem arquivo livre' }] });
+      assert.match(u.searchParams.get('q') ?? '', /ebook_access:public AND ia:\*/);
+      assert.equal(u.searchParams.get('lang'), 'pt');
+      return json({ numFound: 2, start: 0, docs: [
+        {
+          title: 'Iracema', author_name: ['José de Alencar'], ia: ['emprestimo-1', 'iracema00alen'], first_publish_year: 1865,
+          editions: { docs: [
+            { title: 'Iracema emprestado', ia: ['emprestimo-1'], ebook_access: 'borrowable' },
+            { title: 'Iracema (edição pública)', ia: ['iracema00alen'], ebook_access: 'public', cover_i: 55, language: ['por'] },
+          ] },
+        },
+        { title: 'Sem arquivo livre', ia: ['emprestimo-2'], editions: { docs: [{ ebook_access: 'borrowable', ia: ['emprestimo-2'] }] } },
+      ] });
     });
     routes.set('https://archive.org/metadata/iracema00alen', () => json({ metadata: { title: 'Iracema', creator: 'José de Alencar', language: 'por', date: '1865' }, files: [{ name: 'iracema.epub', format: 'EPUB', size: '400' }] }));
     routes.set('https://archive.org/download/iracema00alen/iracema.epub', () => new Response(null, { status: 302, headers: { location: 'https://ia80123.us.archive.org/9/items/iracema00alen/iracema.epub' } }));
@@ -348,10 +364,48 @@ describe('catálogo e fontes (HTTP)', () => {
     const s = (await get('/v1/providers/openlibrary/search?q=iracema', ana)).json();
     assert.equal(s.items.length, 1);
     assert.equal(s.items[0].ref, 'iracema00alen');
+    assert.equal(s.items[0].title, 'Iracema (edição pública)');
+    assert.equal(s.items[0].language, 'por');
+    const searchCalls = calls.filter((url) => url.includes('openlibrary.org/search.json')).length;
+    const cached = (await get('/v1/providers/openlibrary/search?q=iracema', bia)).json();
+    assert.deepEqual(cached, s);
+    assert.equal(calls.filter((url) => url.includes('openlibrary.org/search.json')).length, searchCalls);
     const r = await post('/v1/providers/openlibrary/import', { ref: 'iracema00alen' }, ana);
     assert.equal(r.statusCode, 201);
     assert.equal(r.json().book.title, 'Iracema');
     assert.equal(r.json().book.source, 'openlibrary');
+  });
+
+  test('Open Library: recusa importar item restrito antes de solicitar qualquer arquivo', async () => {
+    const metadata = (extra: object) => json({
+      metadata: { title: 'Restrito', 'access-restricted-item': 'true' },
+      files: [{ name: 'publicado.epub', format: 'EPUB' }],
+      ...extra,
+    });
+    routes.set('https://archive.org/metadata/restrito01', () => metadata({}));
+    routes.set('https://archive.org/metadata/restrito02', () => metadata({ metadata: { title: 'Oculto' }, is_dark: true }));
+    for (const ref of ['restrito01', 'restrito02']) {
+      const r = await post('/v1/providers/openlibrary/import', { ref }, ana);
+      assert.equal(r.statusCode, 422);
+      assert.equal(r.json().error, 'no_file');
+      assert.equal(calls.some((url) => url.includes(`/download/${ref}/`)), false);
+    }
+  });
+
+  test('Open Library: usa PDF público como alternativa a EPUB indisponível, inválido ou acima do limite', async () => {
+    for (const [ref, epubSize] of [['fallback404', '400'], ['fallbackhtml', '400'], ['fallbacksize', '2000000']]) {
+      routes.set(`https://archive.org/metadata/${ref}`, () => json({
+        metadata: { title: 'Clássico', mediatype: 'texts', 'access-restricted-item': 'false' },
+        files: [{ name: 'livro.epub', format: 'EPUB', size: epubSize }, { name: 'livro.pdf', format: 'Text PDF' }],
+      }));
+      routes.set(`https://archive.org/download/${ref}/livro.epub`, () => ref === 'fallbackhtml'
+        ? new Response('<html>Arquivo indisponível</html>') : new Response(null, { status: 404 }));
+      routes.set(`https://archive.org/download/${ref}/livro.pdf`, () => bytes(Buffer.concat([PDF, Buffer.from(ref)]), 'application/pdf'));
+      const r = await post('/v1/providers/openlibrary/import', { ref }, bia);
+      assert.equal(r.statusCode, 201);
+      assert.equal(r.json().book.format, 'pdf');
+      assert.equal(calls.includes(`https://archive.org/download/${ref}/livro.epub`), ref !== 'fallbacksize');
+    }
   });
 
   test('OPDS do admin: busca com o endereço de busca do feed e importa pelo ref', async () => {

@@ -9,7 +9,7 @@ import type { Provider } from './types.js';
 export function createProviders(cfg: ProvidersConfig, deps: NetDeps = {}): Map<string, Provider> {
   const map = new Map<string, Provider>();
   if (cfg.enabled.includes('gutenberg')) map.set('gutenberg', gutenberg(deps));
-  if (cfg.enabled.includes('openlibrary')) map.set('openlibrary', openLibrary(deps));
+  if (cfg.enabled.includes('openlibrary')) map.set('openlibrary', openLibrary(deps, cfg.openLibraryContact));
   for (const feed of cfg.opds) map.set(feed.id, opds(feed.id, feed.url, deps));
   return map;
 }

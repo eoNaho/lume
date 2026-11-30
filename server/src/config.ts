@@ -21,6 +21,8 @@ export interface ProvidersConfig {
   maxBytes: number;
   /** Importações por pessoa por hora. 0 = sem limite. */
   hourlyLimit: number;
+  /** Contato opcional enviado à Open Library no User-Agent das buscas. */
+  openLibraryContact?: string;
 }
 
 export interface Config {
@@ -92,6 +94,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
       importPolicy: env.LUME_PROVIDER_IMPORT === 'admin' ? 'admin' : 'users',
       maxBytes: num(env.LUME_PROVIDER_MAX_MB, 100) * MB,
       hourlyLimit: Math.max(0, num(env.LUME_PROVIDER_HOURLY_LIMIT, 20)),
+      openLibraryContact: env.LUME_OPEN_LIBRARY_CONTACT?.trim().replace(/[\r\n]+/g, ' '),
     },
     logLevel: env.LUME_LOG_LEVEL ?? 'info',
   };

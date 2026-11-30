@@ -29,8 +29,9 @@ export interface SafeOpts {
 
 export class NetError extends Error {
   constructor(
-    public code: 'blocked' | 'http' | 'too_big' | 'timeout' | 'network' | 'type',
+    public code: 'blocked' | 'http' | 'too_big' | 'timeout' | 'network' | 'type' | 'no_file' | 'rate',
     message: string,
+    public httpStatus?: number,
   ) {
     super(message);
   }
@@ -122,7 +123,7 @@ export async function safeFetch(raw: string, opts: SafeOpts, deps: NetDeps = {})
     }
     if (!res.ok) {
       res.body?.cancel().catch(() => {});
-      throw new NetError('http', `A fonte respondeu ${res.status}.`);
+      throw new NetError('http', `A fonte respondeu ${res.status}.`, res.status);
     }
     return { res, url: u.toString() };
   }

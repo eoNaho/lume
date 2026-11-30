@@ -2,18 +2,61 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { MIME, detectFormat, safeFilename, type BookFormat } from '../library/format.js';
 import { imageMime } from '../library/store.js';
-import { NetError, readLimited, safeFetch } from '../providers/net.js';
-import type { Provider, ProviderBook } from '../providers/types.js';
+import { NetError, readLimited, safeFetch, type NetDeps } from '../providers/net.js';
+import type { Provider, ProviderBook, ProviderFile } from '../providers/types.js';
 import { newLibraryId } from './library.js';
 
 const searchQuery = z.object({ q: z.string().trim().max(200).default(''), page: z.coerce.number().int().min(1).max(50).default(1) });
 const importBody = z.object({ ref: z.string().min(1).max(6000), format: z.enum(['epub', 'pdf', 'cbz']).optional() });
 const PREFERRED: BookFormat[] = ['epub', 'pdf', 'cbz'];
 const MAX_COVER = 400 * 1024;
+
+class InvalidFile extends Error {}
+
+const sizeError = () => new NetError('too_big', 'O arquivo é maior que o limite de importação deste servidor.');
+
+async function saveFile(p: Provider, file: ProviderFile, tmp: string, max: number, netDeps: NetDeps) {
+  if (file.size && file.size > max) throw sizeError();
+  const { res } = await safeFetch(file.url, { hosts: p.hosts, allowPrivate: p.allowPrivate, timeoutMs: 180_000 }, netDeps);
+  if (Number(res.headers.get('content-length')) > max) {
+    await res.body?.cancel().catch(() => {});
+    throw sizeError();
+  }
+
+  const hash = createHash('sha256');
+  let size = 0;
+  const meter = new Transform({
+    transform(chunk, _enc, cb) {
+      size += chunk.length;
+      if (size > max) return cb(sizeError());
+      hash.update(chunk);
+      cb(null, chunk);
+    },
+  });
+  if (!res.body) throw new InvalidFile('A fonte não enviou o arquivo.');
+  await pipeline(Readable.fromWeb(res.body as never), meter, fs.createWriteStream(tmp));
+
+  const fd = fs.openSync(tmp, 'r');
+  try {
+    const head = Buffer.alloc(1024);
+    const n = fs.readSync(fd, head, 0, head.length, 0);
+    const format = detectFormat(head.subarray(0, n), file.format);
+    if (!format) throw new InvalidFile('A fonte não entregou um livro válido (EPUB, PDF ou CBZ).');
+    return { format, size, sha256: hash.digest('hex') };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function canUseAlternateFile(error: unknown): boolean {
+  return error instanceof InvalidFile || error instanceof NetError && (
+    error.code === 'too_big' || error.code === 'http' && (error.httpStatus === 404 || error.httpStatus === 410)
+  );
+}
 
 /**
  * Fontes de livros (providers) permitidas: o servidor busca e baixa para o catálogo compartilhado, e o app
@@ -37,10 +80,12 @@ export default async function providerRoutes(app: FastifyInstance) {
     };
   };
 
-  const fail = (reply: any, e: unknown) => {
+  const fail = (reply: FastifyReply, e: unknown) => {
+    if (e instanceof InvalidFile) return reply.code(502).send({ error: 'invalid_file', message: e.message });
     if (e instanceof NetError) {
-      const code = e.code === 'too_big' ? 413 : 502;
-      return reply.code(code).send({ error: e.code === 'blocked' ? 'blocked' : e.code === 'too_big' ? 'too_big' : 'provider', message: e.message });
+      const code = e.code === 'too_big' ? 413 : e.code === 'no_file' ? 422 : e.code === 'rate' ? 429 : 502;
+      const error = ['blocked', 'too_big', 'no_file', 'rate'].includes(e.code) ? e.code : 'provider';
+      return reply.code(code).send({ error, message: e.message });
     }
     throw e;
   };
@@ -105,43 +150,18 @@ export default async function providerRoutes(app: FastifyInstance) {
     let tmp = '';
     try {
       const book = await p.resolve(body.data.ref);
-      const file = (body.data.format && book.files.find((f) => f.format === body.data.format)) || PREFERRED.map((fm) => book.files.find((f) => f.format === fm)).find(Boolean);
+      const preferred = PREFERRED.map((format) => book.files.find((f) => f.format === format)).filter((f) => f !== undefined);
+      const file = preferred.find((f) => f.format === body.data.format) ?? preferred[0];
       if (!file) return reply.code(422).send({ error: 'no_file', message: 'Esta fonte não tem um arquivo EPUB, PDF ou CBZ para este livro.' });
       const max = config.providers.maxBytes;
-      if (file.size && file.size > max) return reply.code(413).send({ error: 'too_big', message: 'O arquivo é maior que o limite de importação deste servidor.' });
+      const alternative = p.fallbackFormats && !body.data.format ? preferred[1] : undefined;
 
       const id = newLibraryId();
       tmp = `${store.fileOf(id)}.${process.pid}.tmp`;
-      const { res } = await safeFetch(file.url, { hosts: p.hosts, allowPrivate: p.allowPrivate, timeoutMs: 180_000 }, netDeps);
-      const declared = Number(res.headers.get('content-length'));
-      if (Number.isFinite(declared) && declared > max) {
-        res.body?.cancel().catch(() => {});
-        return reply.code(413).send({ error: 'too_big', message: 'O arquivo é maior que o limite de importação deste servidor.' });
-      }
-
-      const hash = createHash('sha256');
-      let size = 0;
-      const meter = new Transform({
-        transform(chunk, _enc, cb) {
-          size += chunk.length;
-          if (size > max) return cb(Object.assign(new Error('too_big'), { code: 'too_big' }));
-          hash.update(chunk);
-          cb(null, chunk);
-        },
+      const { format, size, sha256 } = await saveFile(p, file, tmp, max, netDeps).catch((e) => {
+        if (alternative && canUseAlternateFile(e)) return saveFile(p, alternative, tmp, max, netDeps);
+        throw e;
       });
-      if (!res.body) throw new NetError('network', 'A fonte não enviou o arquivo.');
-      await pipeline(Readable.fromWeb(res.body as never), meter, fs.createWriteStream(tmp));
-
-      const fd = fs.openSync(tmp, 'r');
-      const head = Buffer.alloc(1024);
-      const n = fs.readSync(fd, head, 0, head.length, 0);
-      fs.closeSync(fd);
-      const format = detectFormat(head.subarray(0, n), file.format);
-      if (!format) {
-        return reply.code(502).send({ error: 'invalid_file', message: 'A fonte não entregou um livro válido (EPUB, PDF ou CBZ).' });
-      }
-
-      const sha256 = hash.digest('hex');
       const same = store.bySha(sha256); // o mesmo arquivo veio por outro caminho
       if (same) return reply.send({ book: store.toPublic(same, req.user.id), created: false });
 
@@ -168,8 +188,7 @@ export default async function providerRoutes(app: FastifyInstance) {
         source: p.id, source_ref: body.data.ref, added_by: req.user.id,
       }, tmp, cover);
       return reply.code(201).send({ book: store.toPublic(row, req.user.id), created: true });
-    } catch (e: any) {
-      if (e?.code === 'too_big') return reply.code(413).send({ error: 'too_big', message: 'O arquivo é maior que o limite de importação deste servidor.' });
+    } catch (e) {
       return fail(reply, e);
     } finally {
       importing.delete(req.user.id);

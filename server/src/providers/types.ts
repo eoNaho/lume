@@ -38,6 +38,8 @@ export interface Provider {
   hosts: readonly string[];
   /** Catálogo cadastrado pelo admin: pode ficar na rede interna (ex.: um Calibre em casa) e usar http. */
   allowPrivate: boolean;
+  /** Se nenhum formato foi pedido, tenta o próximo arquivo quando o preferido está indisponível ou excede o limite. */
+  fallbackFormats?: boolean;
   search(query: string, page: number): Promise<SearchResult>;
   /** Transforma o `ref` de um resultado no livro completo, com os endereços dos arquivos. */
   resolve(ref: string): Promise<ProviderBook>;

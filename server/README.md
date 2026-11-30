@@ -48,16 +48,22 @@ Os livros entram no catálogo de dois jeitos:
 | Fonte | O que traz | Como ligar |
 |---|---|---|
 | `gutenberg` | Project Gutenberg (domínio público), EPUB | `LUME_PROVIDERS` (ligada por padrão) |
-| `openlibrary` | Open Library / Internet Archive, **só acesso público** (domínio público e licenças abertas), EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
+| `openlibrary` | Open Library / Internet Archive. Busca por título, autor ou ISBN e importa edições de acesso público, em EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
 | qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
 
 ```env
 LUME_PROVIDERS=gutenberg,openlibrary        # vazio = nenhuma fonte embutida
+LUME_OPEN_LIBRARY_CONTACT=                # e-mail de contato opcional no User-Agent das buscas
 LUME_OPDS_FEEDS=casa=http://100.64.0.2:8080/opds
 LUME_PROVIDER_IMPORT=users                  # users = qualquer pessoa logada | admin = só administradores
 LUME_PROVIDER_MAX_MB=100                    # tamanho máximo de um livro baixado de uma fonte
 LUME_PROVIDER_HOURLY_LIMIT=20               # importações por pessoa por hora (0 = sem limite)
 ```
+
+A fonte Open Library prioriza edições em português quando disponíveis. Antes de baixar, o servidor verifica a
+disponibilidade no Internet Archive. Se o EPUB estiver ausente, for inválido ou passar do limite e houver um PDF
+público da mesma edição, o servidor tenta o PDF. Buscas idênticas são reutilizadas por até 10 minutos e as novas
+são espaçadas para respeitar o limite da API.
 
 **Segurança.** Um servidor que baixa coisas da internet precisa de cuidado, então toda requisição a uma fonte passa por
 uma única porta (`src/providers/net.ts`):
@@ -96,6 +102,7 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 | `LUME_SESSION_DAYS` | `90` | Validade do login em cada aparelho |
 | `LUME_BACKUP_*` | 4h / 14 | Hora, quantidade e pasta |
 | `LUME_PROVIDERS` | `gutenberg,openlibrary` | Fontes embutidas ligadas (veja acima) |
+| `LUME_OPEN_LIBRARY_CONTACT` | vazio | E-mail de contato enviado à Open Library no cabeçalho das buscas |
 | `LUME_OPDS_FEEDS` | vazio | Catálogos OPDS: `id=url,id=url` |
 | `LUME_PROVIDER_IMPORT` | `users` | Quem importa das fontes: `users` ou `admin` |
 | `LUME_PROVIDER_MAX_MB` | `100` | Tamanho máximo de um livro vindo de uma fonte |
