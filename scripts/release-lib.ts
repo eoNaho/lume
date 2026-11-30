@@ -1,3 +1,5 @@
+import { apkFilename, isAndroidAbi, parseUpdateManifest } from '../src/data/updates/manifest';
+
 /**
  * Lógica pura do CLI de release (versão, changelog, argumentos). Sem acesso a disco, Git ou rede,
  * para poder ser testada em Node (test/release.test.ts). O que roda comandos fica em scripts/release.ts.
@@ -36,7 +38,23 @@ export function nextVersion(current: string, spec: string): string {
 /** O Android só aceita atualizar por cima se o versionCode subir sempre. */
 export const nextVersionCode = (current: number) => (Number.isInteger(current) && current > 0 ? current + 1 : 1);
 
-export const apkName = (version: string, code: number) => `lume-v${version}-${code}.apk`;
+export const apkName = apkFilename;
+
+/** Extrai o que foi empacotado pelo Gradle, incluindo as ABIs reais do APK. */
+export function manifestForApk(badging: string, certificates: string, name: string, sha256: string) {
+  const id = /^package: name='app\.lume\.reader' versionCode='(\d+)' versionName='([^']+)'/m.exec(badging);
+  const sdks = /^sdkVersion:'(\d+)'/m.exec(badging);
+  const native = /^native-code: (.+)$/m.exec(badging);
+  const architectures = [...(native?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const signers = new Set([...certificates.matchAll(/certificate SHA-256 digest:\s*([a-f\d]{64})/gi)].map((m) => m[1].toLowerCase()));
+  if (!id || !sdks || !architectures.length || !architectures.every(isAndroidAbi) || signers.size !== 1) {
+    throw new Error('Não foi possível verificar o pacote, as arquiteturas ou o certificado do APK.');
+  }
+  return parseUpdateManifest({
+    version: id[2], versionCode: Number(id[1]), apk: name, architectures,
+    sha256, certificateSha256: [...signers][0], minSdk: Number(sdks[1]),
+  });
+}
 
 // ---------- changelog ----------
 
@@ -183,7 +201,7 @@ export function renderReleaseNotes(o: { version: string; sections: readonly Sect
     : '_Sem mudanças registradas._';
   const lines = [`## Lume ${o.version}`, '', changes, '', '---', ''];
   lines.push('**Como instalar:** baixe o APK abaixo no celular Android e abra o arquivo (o Android pede para liberar "instalar apps desconhecidos" para o navegador). ' +
-    'A versão nova atualiza a anterior sem perder seus dados.');
+    'Para instalar por cima, as duas versões precisam ter a mesma assinatura. Se você estiver migrando de um APK de teste, consulte o guia de migração do repositório antes de desinstalar.');
   if (o.apk) {
     lines.push('', `**Arquivo:** \`${o.apk.name}\` · ${(o.apk.size / 1024 / 1024).toFixed(1)} MB`, `**SHA-256:** \`${o.apk.sha256}\``);
   }

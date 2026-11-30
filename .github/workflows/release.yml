@@ -66,12 +66,26 @@ jobs:
           npm test
 
       - name: Compilar o APK
-        run: npm run release -- build
+        env:
+          LUME_APK_REQUIRE_SIGNING: '1'
+          LUME_APK_KEYSTORE_BASE64: ${{ secrets.LUME_APK_KEYSTORE_BASE64 }}
+          LUME_APK_KEY_ALIAS: ${{ secrets.LUME_APK_KEY_ALIAS }}
+          LUME_APK_STORE_PASSWORD: ${{ secrets.LUME_APK_STORE_PASSWORD }}
+          LUME_APK_KEY_PASSWORD: ${{ secrets.LUME_APK_KEY_PASSWORD }}
+          LUME_APK_CERT_SHA256: ${{ vars.LUME_APK_CERT_SHA256 }}
+        run: |
+          umask 077
+          export LUME_APK_KEYSTORE="$RUNNER_TEMP/lume-signing.p12"
+          trap 'rm -f "$LUME_APK_KEYSTORE"' EXIT
+          printf '%s' "$LUME_APK_KEYSTORE_BASE64" | base64 --decode > "$LUME_APK_KEYSTORE"
+          unset LUME_APK_KEYSTORE_BASE64
+          npm run release -- build
 
       - name: Gerar a descrição do release
         run: |
           APK=$(ls releases/*.apk | head -n 1)
           echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "UPDATE_MANIFEST=${APK%.apk}/update.json" >> "$GITHUB_ENV"
           npm run --silent release:notes -- "$TAG" --apk "$APK" --out release-notes.md
           cat release-notes.md
 
@@ -79,16 +93,23 @@ jobs:
         run: |
           TITLE="Lume ${TAG#v}"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            # já existe (por exemplo, criado pelo CLI): atualiza a descrição e troca os arquivos
-            gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md
-            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+            # O CLI pode ter publicado a mesma tag com um APK para mais arquiteturas.
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq 'update.json'; then
+              echo "Release $TAG já tem manifesto de atualização."
+            else
+              gh release upload "$TAG" "$APK" "$APK.sha256" "$UPDATE_MANIFEST" --clobber
+              gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md
+            fi
           else
-            gh release create "$TAG" "$APK" "$APK.sha256" --title "$TITLE" --notes-file release-notes.md --verify-tag
+            gh release create "$TAG" "$APK" "$APK.sha256" "$UPDATE_MANIFEST" --title "$TITLE" --notes-file release-notes.md --verify-tag
           fi
 
       - name: Guardar o APK como artefato
         uses: actions/upload-artifact@v4
         with:
           name: lume-apk
-          path: releases/*.apk
+          path: |
+            releases/*.apk
+            releases/*.sha256
+            releases/*/update.json
           retention-days: 30

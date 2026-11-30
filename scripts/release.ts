@@ -2,12 +2,14 @@ import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import {
-  apkName, cmakeInitScript, compareUrl, groupCommits, nextVersion, nextVersionCode, parseArgs, pickCmakeVersion, prependChangelog, renderEntry,
+  apkName, cmakeInitScript, compareUrl, groupCommits, manifestForApk, nextVersion, nextVersionCode, parseArgs, pickCmakeVersion, prependChangelog, renderEntry,
   renderReleaseNotes, repoWebUrl,
   type ApkInfo, type Commit, type Options,
 } from './release-lib';
+import { isSha256 } from '../src/data/updates/manifest';
+import { isReleaseRepository } from '../src/data/updates/github';
 
 /**
  * CLI de release do Lume: sobe a versão, escreve o changelog, compila o APK (local, sem EAS), guarda em
@@ -148,8 +150,7 @@ ${c.b('Opções')}
   --github        cria o release no GitHub com o APK anexado (inclui --push)
 
 ${c.b('O que ele faz')}  checagens → versão (app.json + package.json) → changelog → prebuild + gradle → releases/ → commit + tag
-${c.dim('O APK sai assinado com a chave de debug do template, que é estável: cada versão nova instala por cima da anterior.')}
-${c.dim('Para a Play Store será preciso uma chave própria.')}
+${c.dim('O APK público exige a chave de produção configurada. Builds locais sem essa chave são de teste.')}
 `;
 
 function status() {
@@ -210,17 +211,62 @@ function cmakeArgs(sdk: string, androidDir: string): string[] {
   return ['-I', init];
 }
 
+function signingConfig(required: boolean) {
+  const { LUME_APK_KEYSTORE: store, LUME_APK_KEY_ALIAS: alias, LUME_APK_STORE_PASSWORD: storePassword, LUME_APK_KEY_PASSWORD: keyPassword } = process.env;
+  const certificate = process.env.LUME_APK_CERT_SHA256?.toLowerCase();
+  if (!required && ![store, alias, storePassword, keyPassword, certificate].some(Boolean)) return null;
+  if (!store || !alias || !storePassword || !keyPassword || !isSha256(certificate) || !existsSync(resolve(store))) {
+    throw new Fail('Configure LUME_APK_KEYSTORE, LUME_APK_KEY_ALIAS, LUME_APK_STORE_PASSWORD, LUME_APK_KEY_PASSWORD e LUME_APK_CERT_SHA256 para assinar o APK.');
+  }
+  return { store: resolve(store), alias, certificate };
+}
+
+function apkTools(sdk: string) {
+  const root = join(sdk, 'build-tools');
+  const aapt = WIN ? 'aapt.exe' : 'aapt';
+  const dirs = existsSync(root) ? readdirSync(root).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })) : [];
+  const dir = dirs.map((name) => join(root, name)).find((p) => existsSync(join(p, aapt)) && existsSync(join(p, 'lib', 'apksigner.jar')));
+  if (!dir) throw new Fail('Instale o Android SDK Build-Tools (aapt e apksigner).');
+  return { aapt: join(dir, aapt), apksigner: join(dir, 'lib', 'apksigner.jar') };
+}
+
+const updateFile = (apk: string) => join(dirname(apk), basename(apk, '.apk'), 'update.json');
+
+function bundleArgs() {
+  const init = join(ANDROID, 'lume-bundle.gradle');
+  writeFileSync(init, `allprojects {
+    tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach {
+      inputs.property('lumeUpdateCertificate', System.getenv('EXPO_PUBLIC_LUME_APK_CERT_SHA256') ?: '')
+      inputs.property('lumeUpdateRepository', System.getenv('EXPO_PUBLIC_LUME_APK_TEST_REPOSITORY') ?: '')
+    }
+  }\n`);
+  return ['-I', init];
+}
+
 /** Compila o APK e devolve o caminho do arquivo final em releases/. */
 function buildApk(o: Options, version: string, code: number): string {
   const env = inspectEnv();
   if (!env.java) throw new Fail('Java não encontrado. Instale o JDK 17 e confira o JAVA_HOME.');
   if (!env.sdk) throw new Fail('Android SDK não encontrado. Defina ANDROID_HOME (ou instale o Android Studio).');
+  const signing = signingConfig(o.push || process.env.LUME_APK_REQUIRE_SIGNING === '1');
+  const tools = apkTools(env.sdk);
+  const testRepo = process.env.LUME_APK_TEST_REPOSITORY;
+  if (testRepo && (!signing || o.push || process.env.LUME_APK_REQUIRE_SIGNING === '1' || !isReleaseRepository(testRepo))) {
+    throw new Fail('LUME_APK_TEST_REPOSITORY exige um build assinado para teste local e um repositório no formato dono/nome.');
+  }
+  const buildEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    EXPO_PUBLIC_LUME_APK_CERT_SHA256: signing?.certificate ?? '',
+    EXPO_PUBLIC_LUME_APK_TEST_REPOSITORY: testRepo ?? '',
+  };
+  delete buildEnv.LUME_APK_STORE_PASSWORD;
+  delete buildEnv.LUME_APK_KEY_PASSWORD;
 
   const t0 = Date.now();
 
   step('Gerando o projeto nativo (expo prebuild)');
   run('npx', ['expo', 'prebuild', '--platform', 'android', '--no-install', ...(o.clean ? ['--clean'] : [])], {
-    shell: WIN, env: { ...process.env, CI: '1' },
+    shell: WIN, env: { ...buildEnv, CI: '1' },
   });
   ensureLocalProperties(env.sdk, ANDROID);
 
@@ -229,18 +275,42 @@ function buildApk(o: Options, version: string, code: number): string {
   step(`Compilando o APK (${o.allAbis ? 'todas as arquiteturas' : 'arm64-v8a'}) — a primeira vez demora`);
   run(WIN ? '.\\gradlew.bat' : './gradlew', [
     ...cmakeArgs(env.sdk, ANDROID),
+    ...bundleArgs(),
     'assembleRelease',
     `-PreactNativeArchitectures=${o.allAbis ? 'armeabi-v7a,arm64-v8a,x86,x86_64' : 'arm64-v8a'}`,
   ], {
-    cwd: ANDROID, shell: WIN, env: { ...process.env, ANDROID_HOME: env.sdk, NODE_ENV: 'production' },
+    cwd: ANDROID, shell: WIN, env: { ...buildEnv, ANDROID_HOME: env.sdk, NODE_ENV: 'production' },
   });
   const apk = join(ANDROID, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
   if (!existsSync(apk)) throw new Fail(`O Gradle terminou mas não achei o APK em ${apk}.`);
   mkdirSync(RELEASES, { recursive: true });
   const out = join(RELEASES, apkName(version, code));
-  copyFileSync(apk, out);
-  const sha = createHash('sha256').update(readFileSync(out)).digest('hex');
-  writeFileSync(`${out}.sha256`, `${sha}  ${apkName(version, code)}\n`);
+  const manifestPath = updateFile(out);
+  const staged = `${out}.tmp`;
+  let sha: string;
+  try {
+    if (signing) {
+      run('java', ['-jar', tools.apksigner, 'sign', '--ks', signing.store, '--ks-key-alias', signing.alias,
+        '--ks-pass', 'env:LUME_APK_STORE_PASSWORD', '--key-pass', 'env:LUME_APK_KEY_PASSWORD',
+        '--v4-signing-enabled', 'false', '--out', staged, apk]);
+    } else {
+      info(c.warn('Chave de debug do template. Este APK é apenas para teste local.'));
+      copyFileSync(apk, staged);
+    }
+    const certificates = capture('java', ['-jar', tools.apksigner, 'verify', '--print-certs', staged]);
+    const badging = capture(tools.aapt, ['dump', 'badging', staged]);
+    sha = createHash('sha256').update(readFileSync(staged)).digest('hex');
+    const m = manifestForApk(badging ?? '', certificates ?? '', basename(out), sha);
+    if (signing && (m.certificateSha256 !== signing.certificate || /CN=Android Debug/i.test(certificates ?? ''))) {
+      throw new Fail('O certificado do APK não corresponde à identidade de produção configurada.');
+    }
+    copyFileSync(staged, out);
+    writeFileSync(`${out}.sha256`, `${sha}  ${m.apk}\n`);
+    mkdirSync(dirname(manifestPath), { recursive: true });
+    writeJson(manifestPath, m);
+  } finally {
+    if (existsSync(staged)) unlinkSync(staged);
+  }
   info(`${c.ok('APK pronto')} em ${Math.round((Date.now() - t0) / 1000)} s: ${out}`);
   info(`${(statSync(out).size / 1024 / 1024).toFixed(1)} MB · sha256 ${sha.slice(0, 16)}…`);
   return out;
@@ -255,6 +325,7 @@ function preflight(o: Options) {
   const env = inspectEnv();
   if (!env.java) throw new Fail('Java não encontrado. Instale o JDK 17 e confira o JAVA_HOME.');
   if (!env.sdk) throw new Fail('Android SDK não encontrado. Defina ANDROID_HOME.');
+  if (!o.dryRun && o.push) signingConfig(true);
   if (o.github && !env.gh) throw new Fail('--github precisa do GitHub CLI (`gh`) instalado e logado.');
   if (o.install && !env.adb) throw new Fail('--install precisa do adb.');
   info(`Java ok · SDK ${env.sdk}`);
@@ -335,7 +406,7 @@ function release(o: Options) {
     const notes = join(tmpdir(), `lume-notes-${version}.md`);
     const repo = repoWebUrl(git('remote', 'get-url', 'origin'));
     writeFileSync(notes, renderReleaseNotes({ version, sections, compare: compareUrl(repo, prev, tag), apk: apkInfoOf(apk) }));
-    run('gh', ['release', 'create', tag, `${apk}#${apkName(version, code)}`, '--title', `Lume ${version}`, '--notes-file', notes]);
+    run('gh', ['release', 'create', tag, apk, `${apk}.sha256`, updateFile(apk), '--title', `Lume ${version}`, '--notes-file', notes, '--verify-tag', '--latest']);
   }
   if (o.install) {
     step('Instalando no celular');
