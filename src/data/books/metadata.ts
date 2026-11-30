@@ -6,6 +6,8 @@ import { estimatePages, parseEpub, spineWeights } from './epub';
 import { parsePdfInfo } from './pdfInfo';
 import { estimateTxtPages } from './txt';
 import { fileSource, openZipFile } from './source';
+import { openRarFile } from './source';
+import { rarImagePages } from './rar';
 import type { ZipFile } from './zip';
 
 export interface BookMeta {
@@ -21,7 +23,7 @@ export async function thumbnail(bytes: Uint8Array, name: string): Promise<string
   const tmp = new File(Paths.cache, `cover-${Date.now()}.${name.split('.').pop() ?? 'jpg'}`);
   try {
     tmp.create({ overwrite: true });
-    tmp.write(bytes);
+    await tmp.write(bytes);
     const ctx = ImageManipulator.manipulate(tmp.uri);
     ctx.resize({ width: 240 });
     const img = await ctx.renderAsync();
@@ -82,8 +84,21 @@ export async function readMetadata(file: File, format: BookFormat): Promise<Book
     handle = await openZipFile(file);
     return format === 'epub' ? await epubMeta(handle.zip) : await cbzMeta(handle.zip);
   } catch {
-    // .cbr é RAR de verdade (não zip): sem leitura de metadados por enquanto
-    return {};
+    if (format !== 'cbz') return {};
+    try {
+      const rar = await openRarFile(file);
+      try {
+        const pages = rarImagePages(rar.rar);
+        if (!pages.length) return {};
+        let thumb: string | undefined;
+        try { thumb = await thumbnail(await rar.rar.read(pages[0]), pages[0]); } catch { /* capa comprimida indisponível */ }
+        return { pages: pages.length, thumb };
+      } finally {
+        rar.close();
+      }
+    } catch {
+      return {};
+    }
   } finally {
     handle?.close();
   }

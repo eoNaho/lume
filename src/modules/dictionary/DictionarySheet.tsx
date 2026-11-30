@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { events } from '@/core/events';
 import { usePrefs } from '@/core/prefs';
 import { useDocs } from '@/data/hooks';
-import { cleanWord } from '@/data/dictionary/words';
+import { cleanLookup } from '@/data/dictionary/words';
 import { COLL, removeWord, saveWord } from '@/domain/actions';
 import type { Book, VocabWord } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
@@ -40,7 +40,7 @@ export function DictionarySheet({ book }: { book: Book }) {
   useEffect(() => {
     const off = events.on('reader:word', ({ bookId, word, context }) => {
         if (bookId !== book.id) return;
-        const clean = cleanWord(word);
+        const clean = cleanLookup(word);
         if (!clean) return;
         haptic.success();
         const p = { word: clean, context };

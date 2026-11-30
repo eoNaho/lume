@@ -1,4 +1,6 @@
-import { ScrollView, Switch, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, ScrollView, Switch, View } from 'react-native';
+import * as Brightness from 'expo-brightness';
 import { usePrefs } from '@/core/prefs';
 import { readerThemes } from '@/theme/tokens';
 import { MONO, SERIF } from '@/ui/fontFamilies';
@@ -44,6 +46,35 @@ export function SettingsSheet({ open, onClose, format }: Props) {
   const { c, accent } = useTheme();
   const prefs = usePrefs((s) => s.prefs);
   const set = usePrefs((s) => s.set);
+  const [brightness, setBrightness] = useState<number | null>(null);
+  const brightnessQueue = useRef<Promise<void>>(Promise.resolve());
+  const brightnessChanged = useRef(false);
+  useEffect(() => {
+    let active = true;
+    let original: number | undefined;
+    let system = false;
+    brightnessQueue.current = (async () => {
+      if (!await Brightness.isAvailableAsync()) return;
+      original = await Brightness.getBrightnessAsync();
+      if (Platform.OS === 'android') system = await Brightness.isUsingSystemBrightnessAsync();
+      if (active) setBrightness(original);
+    })().catch(() => {});
+    return () => {
+      active = false;
+      brightnessQueue.current = brightnessQueue.current.then(async () => {
+        if (original === undefined || !brightnessChanged.current) return;
+        if (system && Platform.OS === 'android') await Brightness.restoreSystemBrightnessAsync();
+        else await Brightness.setBrightnessAsync(original);
+      }).catch(() => {});
+    };
+  }, []);
+  const changeBrightness = (delta: number) => {
+    if (brightness === null) return;
+    const next = step(brightness, delta, 0.05, 1, 2);
+    setBrightness(next);
+    brightnessChanged.current = true;
+    brightnessQueue.current = brightnessQueue.current.then(() => Brightness.setBrightnessAsync(next)).catch(() => {});
+  };
   const sizePct = (prefs.readerSize - READER_MIN_SIZE) / (READER_MAX_SIZE - READER_MIN_SIZE);
   const marginPct = (prefs.readerMargin - READER_MIN_MARGIN) / (READER_MAX_MARGIN - READER_MIN_MARGIN);
   const zoomPct = (prefs.readerPdfZoom - READER_MIN_ZOOM) / (READER_MAX_ZOOM - READER_MIN_ZOOM);
@@ -202,6 +233,17 @@ export function SettingsSheet({ open, onClose, format }: Props) {
           })}
         </View>
 
+        {brightness !== null ? <>
+          <Text variant="label" color="faint" style={{ marginTop: 18 }}>Brilho da tela</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
+            <IconButton icon="close" label="Diminuir brilho" size={44} onPress={() => changeBrightness(-0.1)} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <ProgressBar value={brightness} height={4} delay={0} color={accent} />
+              <Text variant="caption" color="dim" align="center">{Math.round(brightness * 100)}%</Text>
+            </View>
+            <IconButton icon="plus" label="Aumentar brilho" size={44} onPress={() => changeBrightness(0.1)} />
+          </View>
+        </> : null}
         <Text variant="label" color="faint" style={{ marginTop: 18 }}>Escurecer</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
           <IconButton icon="close" label="Escurecer menos" size={44} onPress={() => set({ readerDim: step(prefs.readerDim, -0.1, 0, 0.6) })} />

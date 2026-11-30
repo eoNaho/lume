@@ -7,7 +7,8 @@ import { readerThemes } from '../src/theme/tokens';
 test('uma palavra vai ao dicionário; frase vai ao tradutor e ao grifo', () => {
   assert.equal(isLookupWord('casa'), true);
   assert.equal(isLookupWord('guarda-chuva'), true);
-  assert.equal(isLookupWord('uma casa'), false);
+  assert.equal(isLookupWord('uma casa'), true);
+  assert.equal(isLookupWord('a'.repeat(81)), false);
   assert.equal(canHighlight('casa'), false);
   assert.equal(canHighlight('um trecho maior'), true);
 });

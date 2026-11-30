@@ -9,6 +9,12 @@ export function cleanWord(raw: string): string {
   return w;
 }
 
+/** Normaliza uma palavra ou expressão curta para procurar no dicionário. */
+export function cleanLookup(raw: string): string {
+  const term = raw.trim().replace(/\s+/gu, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  return term.length <= 80 && /\p{L}/u.test(term) ? term : '';
+}
+
 /** "Ação" e "acao" devem achar a mesma entrada: minúscula e sem acento. */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 
@@ -19,6 +25,7 @@ export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').to
 export function lookupKeys(word: string): string[] {
   const w = word.toLowerCase();
   const out = [w];
+  if (/\s/u.test(w)) return out;
   const add = (s: string) => {
     if (s.length >= 2 && !out.includes(s)) out.push(s);
   };

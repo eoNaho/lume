@@ -153,8 +153,9 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
       }
       return out;
     };
-    const readAloud = () =>
-      new Promise<string>((resolve) => {
+    const readAloud = async () => {
+      const index = live.current.place.index;
+      const current = await new Promise<string>((resolve) => {
         const timer = setTimeout(() => {
           speechWaiter.current = null;
           resolve('');
@@ -165,6 +166,14 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
         };
         web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
       });
+      if (!current) return '';
+      const chapters = [current];
+      for (const item of loaded.pkg.spine.slice(index + 1)) {
+        const html = await loaded.zip.readText(item.path);
+        chapters.push(htmlToText(html));
+      }
+      return chapters.join('\n\n');
+    };
     onTools({
       toc: tocRef.current, goTo, search, readAloud,
       turn: (d) => web.current?.injectJavaScript(`window.__turn&&window.__turn(${d});true;`),

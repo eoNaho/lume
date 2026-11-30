@@ -3,9 +3,10 @@
 export const SELECT_MAX = 2000;
 export const HIGHLIGHT_MIN = 8;
 
-/** Uma palavra só, curta o bastante para o dicionário. */
+/** Palavra ou expressão curta para o dicionário. */
 export function isLookupWord(text: string): boolean {
-  return /^\S{1,40}$/.test(text.trim());
+  const term = text.trim().replace(/\s+/gu, ' ');
+  return term.length <= 80 && /\p{L}/u.test(term);
 }
 
 export function canHighlight(text: string): boolean {

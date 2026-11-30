@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findOffline, parseDictionary } from '../src/data/dictionary/offline';
-import { cleanWord, fold, lookupKeys } from '../src/data/dictionary/words';
+import { cleanLookup, cleanWord, fold, lookupKeys } from '../src/data/dictionary/words';
 import { parseWiktionary, wiktionaryUrl } from '../src/data/dictionary/wiktionary';
 
 test('cleanWord tira pontuação das pontas e recusa mais de uma palavra', () => {
@@ -25,6 +25,12 @@ test('lookupKeys tenta a palavra e depois a forma base', () => {
   assert.ok(lookupKeys('walking').includes('walk'));
   assert.ok(lookupKeys('baked').includes('bake'));
   assert.ok(!lookupKeys('pass').includes('pas')); // "ss" não é plural
+});
+
+test('consulta expressões sem alterar a forma', () => {
+  assert.equal(cleanLookup(' «de  repente» '), 'de repente');
+  assert.deepEqual(lookupKeys('de repente'), ['de repente']);
+  assert.equal(cleanLookup('a'.repeat(81)), '');
 });
 
 test('fold ignora acento e maiúscula', () => {

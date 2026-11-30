@@ -64,6 +64,8 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
       }
       setOpen(false);
       startSpeaking(chunks, { language, rate, sleepMin: timer || undefined });
+    } catch {
+      toast.show('Não consegui preparar o texto para leitura em voz alta.');
     } finally {
       setBusy(false);
     }
@@ -81,7 +83,7 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
       </View>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Ler em voz alta">
-        <Text variant="small" color="dim">Começa de onde você está e vai até o fim do capítulo (EPUB) ou da página (PDF).</Text>
+        <Text variant="small" color="dim">Começa de onde você está e continua pelos próximos capítulos no EPUB ou até o fim da página no PDF.</Text>
 
         <View style={{ gap: 8 }}>
           <Text variant="label" color="faint">Velocidade</Text>

@@ -55,7 +55,7 @@ export interface SlotSpec {
 
 /** Sumário que um motor pode oferecer ao leitor (EPUB). `target` é o que `goTo` entende. */
 export interface ReaderTools {
-  /** Texto do ponto onde a pessoa está até o fim do capítulo (EPUB) ou da página (PDF), para ler em voz alta. */
+  /** Texto a partir da posição atual, para leitura em voz alta. */
   readAloud?: () => Promise<string>;
   toc: { label: string; depth: number; target: number }[];
   /** Vai ao início do capítulo; com `mark`, destaca a primeira ocorrência desse texto. */

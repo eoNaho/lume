@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, Image, useWindowDimensions, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ReaderEngineProps } from '@/core/module';
 import { cbzPages } from '@/data/books/cbz';
@@ -22,6 +22,9 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   const [error, setError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [uri, setUri] = useState<string | null>(null);
+  const [nextUri, setNextUri] = useState<string | null>(null);
+  const { width, height } = useWindowDimensions();
+  const spread = width > height && width >= 600;
   const [rtl, setRtl] = useState(false);
   const zip = useRef<{ read: (name: string) => Promise<Uint8Array> } | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
@@ -91,7 +94,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         const out = new File(dir.current, `${i}.${name.split('.').pop()}`);
         if (!out.exists) {
           out.create();
-          out.write(await zip.current.read(name));
+          await out.write(await zip.current.read(name));
         }
         return out.uri;
       })();
@@ -106,10 +109,12 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     if (!names) return;
     let alive = true;
     setUri(null);
+    setNextUri(null);
     load(index)
       .then((u) => {
         if (!alive) return;
         setUri(u);
+        if (spread && index + 1 < names.length) void load(index + 1).then((next) => { if (alive) setNextUri(next); }).catch(() => {});
         onPage(index + 1, names.length);
         for (const j of [index + 1, index + 2]) if (j < names.length) void load(j).then((x) => Image.prefetch(x)).catch(() => {});
       })
@@ -118,12 +123,12 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, names, load]);
+  }, [index, names, load, spread]);
 
   const go = (d: number) => {
     if (!names) return;
-    const next = index + d;
-    if (next >= 0 && next < names.length) setIndex(next);
+    const next = Math.max(0, Math.min(names.length - 1, index + d * (spread ? 2 : 1)));
+    if (next !== index) setIndex(next);
   };
 
   useEffect(() => {
@@ -136,7 +141,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       turn: (d) => go(rtl ? -d : d),
     });
     return () => onTools?.(null);
-  }, [names, rtl, onTools, index]);
+  }, [names, rtl, onTools, index, spread]);
 
   /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. Centro esconde a moldura. */
   const onTap = (x: number) => {
@@ -155,7 +160,12 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <ZoomView key={index} onTap={onTap}>
         {uri ? (
-          <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 1} de ${names.length}`} />
+          <View style={{ flex: 1, flexDirection: rtl ? 'row-reverse' : 'row' }}>
+            <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 1} de ${names.length}`} />
+            {spread && index + 1 < names.length ? <View style={{ flex: 1 }}>
+              {nextUri ? <Image source={{ uri: nextUri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 2} de ${names.length}`} /> : <ActivityIndicator color={theme.sub} />}
+            </View> : null}
+          </View>
         ) : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator color={theme.sub} />

@@ -4,7 +4,7 @@ import { uid } from '@/core/date';
 import { docStore, type Doc } from '@/data/docStore';
 import { findOffline, parseDictionary, type OfflineDict } from '@/data/dictionary/offline';
 import type { DefSection, LookupResult } from '@/data/dictionary/types';
-import { cleanWord, lookupKeys } from '@/data/dictionary/words';
+import { cleanLookup, lookupKeys } from '@/data/dictionary/words';
 import { DICIONARIO_ABERTO_NAME, dicionarioAbertoUrl, parseDicionarioAberto } from '@/data/dictionary/dicionarioAberto';
 import { MAX_DICTIONARY_BYTES, parseDictionaryUrl } from '@/data/dictionary/sources';
 import { parseWiktionary, wiktionaryUrl } from '@/data/dictionary/wiktionary';
@@ -156,7 +156,7 @@ async function lookupOnline(word: string, edition: string): Promise<LookupResult
 
 /** Procura nos dicionários offline (na ordem em que foram importados) e, se permitido, no Wiktionary. */
 export async function lookupWord(raw: string, opts: { online: boolean; edition: string }): Promise<Outcome> {
-  const word = cleanWord(raw);
+  const word = cleanLookup(raw);
   if (!word) return { kind: 'none' };
   for (const meta of listDictionaries()) {
     try {
