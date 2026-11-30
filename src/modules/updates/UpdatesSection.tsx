@@ -1,4 +1,6 @@
-import { Linking, Switch, View } from 'react-native';
+import { useState } from 'react';
+import { Switch, View } from 'react-native';
+import { File, Paths } from 'expo-file-system';
 import { useNav } from '@/core/routes';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
@@ -6,16 +8,32 @@ import { Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { checkForUpdates, dismissUpdate, installedVersion, setAutomatic, updatesEnabled, useUpdates } from './store';
+import { ReleaseNotes } from './ReleaseNotes';
 
 export function UpdatesSection() {
   const { c } = useTheme();
   const { ready, checking, result, error, lastAttempt, automatic } = useUpdates();
+  const [downloading, setDownloading] = useState(false);
   if (!installedVersion) return null;
   const offer = result?.kind === 'available' ? result.offer : null;
   const status = error ? 'Não foi possível verificar.'
     : result?.kind === 'latest' ? 'Você está na versão mais recente.'
     : result?.kind === 'incompatible' ? 'A atualização disponível é incompatível com este aparelho.'
     : null;
+
+  const downloadUpdate = async () => {
+    if (!offer || downloading) return;
+    setDownloading(true);
+    try {
+      const destination = new File(Paths.cache, offer.apk);
+      const apk = await File.downloadFileAsync(offer.url, destination, { idempotent: true });
+      await apk.preview({ title: `Lume ${offer.version}`, mimeType: 'application/vnd.android.package-archive' });
+    } catch {
+      toast.show('Não foi possível baixar ou abrir o instalador. Confira a conexão e tente novamente.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <Reveal style={{ gap: 10, marginTop: 8 }}>
@@ -45,18 +63,15 @@ export function UpdatesSection() {
             {offer ? (
               <>
                 <Text variant="title">Lume {offer.version}</Text>
-                {offer.notes ? (
-                  <Text variant="small" color="dim">
-                    {offer.notes.replace(/^## Lume .*\n+/m, '').replace(/^#{1,6} /gm, '').replace(/^- /gm, '• ')}
-                  </Text>
-                ) : null}
+                {offer.notes ? <ReleaseNotes markdown={offer.notes} /> : null}
                 <Button
-                  label="Baixar APK"
+                  label={downloading ? 'Baixando atualização…' : 'Baixar e instalar'}
                   icon="download"
                   variant="accent"
                   style={{ alignSelf: 'flex-start' }}
-                  onPress={() => void Linking.openURL(offer.url).catch(() => toast.show('Não foi possível abrir o navegador.'))}
+                  onPress={downloading ? undefined : () => void downloadUpdate()}
                 />
+                <Text variant="caption" color="faint">O APK será baixado pelo Lume. O Android pedirá confirmação para instalar.</Text>
               </>
             ) : null}
           </>

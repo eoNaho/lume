@@ -21,6 +21,7 @@ interface Release {
 export interface UpdateOffer {
   version: string;
   versionCode: number;
+  apk: string;
   notes: string;
   url: string;
 }
@@ -67,7 +68,7 @@ export async function fetchUpdate(installed: Installed, fetcher = fetch, reposit
     if (m.versionCode <= installed.versionCode) return { kind: 'latest' };
     if (m.minSdk > installed.apiLevel || !m.architectures.some((abi) => installed.architectures.includes(abi))) return { kind: 'incompatible' };
     const notes = typeof release.body === 'string' ? release.body.split(/^---\s*$/m)[0].trim() : '';
-    return { kind: 'available', offer: { version: m.version, versionCode: m.versionCode, notes, url: apk.url } };
+    return { kind: 'available', offer: { version: m.version, versionCode: m.versionCode, apk: m.apk, notes, url: apk.url } };
   } finally {
     clearTimeout(timeout);
   }

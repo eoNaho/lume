@@ -30,7 +30,7 @@ test('manifesto traz versão, assinatura e ABIs do APK efetivamente gerado', () 
 test('versão A encontra B e a versão B informa que já está atualizada', async () => {
   assert.deepEqual(await fetchUpdate(installed, source()), {
     kind: 'available',
-    offer: { version: '0.2.0', versionCode: 2, notes: release.body, url: `${releaseUrl}/${manifest.apk}` },
+    offer: { version: '0.2.0', versionCode: 2, apk: manifest.apk, notes: release.body, url: `${releaseUrl}/${manifest.apk}` },
   });
   assert.deepEqual(await fetchUpdate({ ...installed, versionCode: 2 }, source()), { kind: 'latest' });
 });
