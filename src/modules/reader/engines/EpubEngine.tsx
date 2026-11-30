@@ -45,6 +45,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   const live = useRef({ place: { index: 0, position: { ratio: 0 } } as EpubLocation, highlights, ready: false, rebase: false, label: undefined as string | undefined });
   live.current.highlights = highlights;
   const marked = useRef(new Set<string>());
+  const speechWaiter = useRef<((text: string) => void) | null>(null);
   const tocRef = useRef<Awaited<ReturnType<typeof readToc>>>([]);
   const pendingMark = useRef<string | null>(null);
   const references = useRef(new EpubReferences());
@@ -154,7 +155,19 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       }
       return out;
     };
-    onTools({ toc: tocRef.current, goTo, search });
+    const readAloud = () =>
+      new Promise<string>((resolve) => {
+        const timer = setTimeout(() => {
+          speechWaiter.current = null;
+          resolve('');
+        }, 4000);
+        speechWaiter.current = (text) => {
+          clearTimeout(timer);
+          resolve(text);
+        };
+        web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
+      });
+    onTools({ toc: tocRef.current, goTo, search, readAloud });
     return () => onTools(null);
   }, [loaded, goTo, onTools]);
 
@@ -170,7 +183,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
       if (!loaded) return;
-      let m: { t: string; v: number; p?: EpubPosition; d?: number; q?: string; h?: string; heading?: string; c?: string };
+      let m: { t: string; v: number; p?: EpubPosition; d?: number; q?: string; h?: string; heading?: string; c?: string; text?: string };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -210,6 +223,9 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
           const next = target.kind === 'anchor' ? index : target.index;
           open({ index: next, position: { ratio: next === index ? origin.ratio : 0, anchor: target.anchor } });
         }
+      } else if (m.t === 'speech') {
+        speechWaiter.current?.(typeof m.text === 'string' ? m.text : '');
+        speechWaiter.current = null;
       } else if (m.t === 'word' && typeof m.q === 'string' && m.q) {
         onWord?.(m.q, typeof m.c === 'string' ? m.c : undefined);
       } else if (m.t === 'highlight' && m.q) {

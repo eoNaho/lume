@@ -248,7 +248,7 @@ function ReaderSession({ bookId }: { bookId: string }) {
         </PressableScale>
       </View>
 
-      <Slot name="reader.overlay" props={{ book }} />
+      <Slot name="reader.overlay" props={{ book, tools }} />
       <SettingsSheet open={sheet} onClose={() => setSheet(false)} />
       {editingReminder ? (
         <ReminderEditor bookId={bookId} reminder={reminder} position={editingReminder} onClose={() => setEditingReminder(null)} />

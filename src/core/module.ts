@@ -40,7 +40,7 @@ export interface SlotPropsMap {
   'book-options.sections': { book: Book };
   'detail.actions': { book: Book };
   /** Por cima do leitor (folhas e avisos de um módulo). Recebe o livro aberto. */
-  'reader.overlay': { book: Book };
+  'reader.overlay': { book: Book; tools: ReaderTools | null };
   'settings.sections': Record<string, never>;
 }
 export type SlotName = keyof SlotPropsMap;
@@ -54,6 +54,8 @@ export interface SlotSpec {
 
 /** Sumário que um motor pode oferecer ao leitor (EPUB). `target` é o que `goTo` entende. */
 export interface ReaderTools {
+  /** Texto do ponto onde a pessoa está até o fim do capítulo (EPUB) ou da página (PDF), para ler em voz alta. */
+  readAloud?: () => Promise<string>;
   toc: { label: string; depth: number; target: number }[];
   /** Vai ao início do capítulo; com `mark`, destaca a primeira ocorrência desse texto. */
   goTo: (target: number, mark?: string) => void;

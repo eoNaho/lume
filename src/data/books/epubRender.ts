@@ -124,7 +124,7 @@ export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
   `;
 }
 
-/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), word (uma palavra selecionada), link (href tocado). */
+/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), word (uma palavra selecionada), speech (texto para ler em voz alta), link (href tocado). */
 const BRIDGE = `
 (function(){
   var cfg=window.__cfg||{p:{ratio:0},hl:[]}, ready=false;
@@ -200,6 +200,17 @@ const BRIDGE = `
     }
     return false;
   }
+  // texto dos parágrafos que ainda não passaram (do que está na tela até o fim do capítulo), para a leitura em voz alta
+  window.__speech=function(){
+    var els=document.querySelectorAll('p,li,blockquote,h1,h2,h3,h4,h5,h6'), out=[], n=0;
+    for(var i=0;i<els.length&&n<30000;i++){
+      var e=els[i];
+      if(e.querySelector('p,li,blockquote,h1,h2,h3,h4,h5,h6')||e.getBoundingClientRect().bottom<=2) continue;
+      var t=String(e.textContent).replace(/\\s+/g,' ').trim();
+      if(t){out.push(t);n+=t.length;}
+    }
+    post({t:'speech',text:out.join('\\n')});
+  };
   window.__mark=mark;
 
   function restore(){

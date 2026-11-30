@@ -28,10 +28,23 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
   const toc = useRef<{ label: string; depth: number; target: number }[]>([]);
   const searches = useRef(new Map<number, (hits: { target: number; snippet: string; where: string }[]) => void>());
   const nextId = useRef(0);
+  const speechWaiter = useRef<((text: string) => void) | null>(null);
 
   const publishTools = useCallback(() => {
     onTools?.({
       toc: toc.current,
+      readAloud: () =>
+        new Promise<string>((resolve) => {
+          const timer = setTimeout(() => {
+            speechWaiter.current = null;
+            resolve('');
+          }, 4000);
+          speechWaiter.current = (text) => {
+            clearTimeout(timer);
+            resolve(text);
+          };
+          web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
+        }),
       goTo: (page: number) => web.current?.injectJavaScript(`window.__goto(${Math.max(1, Math.round(page))});true;`),
       search: (q: string) =>
         new Promise((resolve) => {
@@ -70,7 +83,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string };
+      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -90,6 +103,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
         const done = searches.current.get(m.id);
         searches.current.delete(m.id);
         done?.((m.hits ?? []).map((h) => ({ target: h.p, snippet: h.s, where: `Página ${h.p}` })));
+      } else if (m.t === 'speech') {
+        speechWaiter.current?.(m.text ?? '');
+        speechWaiter.current = null;
       } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
       else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
       else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');

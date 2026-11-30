@@ -9,6 +9,7 @@ import home from './home';
 import library from './library';
 import notes from './notes';
 import ranking from './ranking';
+import readAloud from './read-aloud';
 import reminder from './reminder';
 import review from './review';
 import themes from './themes';
@@ -52,4 +53,5 @@ export const modules: LumeModule[] = [
   queroLer,
   dictionary,
   review,
+  readAloud,
 ];

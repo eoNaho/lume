@@ -81,6 +81,13 @@ ${WORD_AT_JS}
     }catch(e){post({t:'error',m:String(e&&e.message||e)});}
   };
   window.__goto=show;
+  // texto da página atual, para a leitura em voz alta
+  window.__speech=function(){
+    if(!curPage){post({t:'speech',text:''});return;}
+    curPage.getTextContent().then(function(tc){
+      post({t:'speech',text:tc.items.map(function(it){return it.str+(it.hasEOL?'\\n':' ');}).join('')});
+    }).catch(function(){post({t:'speech',text:''});});
+  };
 
   // Busca: lê o texto página a página (até 80 resultados) e responde com {t:'search', id, hits:[{p, s}]}.
   window.__search=function(id,q){

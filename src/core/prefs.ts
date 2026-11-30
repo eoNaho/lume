@@ -24,6 +24,10 @@ export interface Prefs extends Doc {
   dictionaryOnline: boolean;
   /** Edição do Wiktionary usada na consulta: o idioma das definições. */
   dictionaryEdition: 'pt' | 'en' | 'es' | 'fr';
+  /** Velocidade da leitura em voz alta (1 = normal). */
+  ttsRate: number;
+  /** Idioma da voz (BCP 47). */
+  ttsLanguage: string;
   /** Desgaste visual das capas e lombadas. */
   coverEffect: CoverEffect;
   /** Id do tema escolhido ('builtin:…' ou 'th_…'). Vazio = usar `mode` e `accent`. */
@@ -45,6 +49,8 @@ export const defaultPrefs: Prefs = {
   onlineMetadata: false,
   dictionaryOnline: false,
   dictionaryEdition: 'pt',
+  ttsRate: 1,
+  ttsLanguage: 'pt-BR',
   coverEffect: 'vhs',
   themeId: '',
 };
