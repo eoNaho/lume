@@ -22,6 +22,7 @@ interface IndexState {
   revision: number;
   error: boolean;
   checkedAt?: number;
+  stale?: boolean;
 }
 
 export const useSearchIndex = create<IndexState>(() => ({
@@ -95,6 +96,7 @@ export function scheduleSearchIndex(retry: boolean | 'all' = false) {
   retrySkipped ||= !!retry;
   rebuild ||= retry === 'all';
   pending = true;
+  useSearchIndex.setState({ stale: true });
   if (timer || indexing) return;
   timer = setTimeout(() => {
     timer = undefined;
@@ -168,7 +170,7 @@ async function refreshIndex() {
     }
     const checkedAt = Date.now();
     await docStore.setMeta('search:indexedAt', String(checkedAt));
-    useSearchIndex.setState({ checkedAt });
+    useSearchIndex.setState({ checkedAt, stale: pending });
     if (retry) invalidate();
   } catch (error) {
     console.warn('Não foi possível atualizar o índice de busca', error);

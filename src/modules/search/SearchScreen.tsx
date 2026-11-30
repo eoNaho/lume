@@ -31,12 +31,13 @@ export function SearchButton() {
 }
 
 export function SearchIndexDiagnostics() {
-  const { done, total, skipped, checkedAt, running, error } = useSearchIndex();
+  const { done, total, skipped, checkedAt, stale, running, error } = useSearchIndex();
   return <>
     <Text variant="title">Índice de busca</Text>
     <Text variant="small" color="dim" accessibilityLiveRegion="polite">
       {error ? 'A última atualização do índice falhou.'
         : running ? `Indexando ${done} de ${total} livros…`
+        : stale ? 'Há uma atualização do índice pendente.'
         : checkedAt ? `${done - skipped} de ${total} com texto no índice. Verificado em ${new Date(checkedAt).toLocaleString('pt-BR')}.`
         : 'O índice ainda não foi verificado nesta sessão.'}
     </Text>
