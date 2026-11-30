@@ -21,6 +21,7 @@ interface IndexState {
   skipped: number;
   revision: number;
   error: boolean;
+  checkedAt?: number;
 }
 
 export const useSearchIndex = create<IndexState>(() => ({
@@ -89,8 +90,10 @@ let pending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let indexing = false;
 let retrySkipped = false;
-export function scheduleSearchIndex(retry = false) {
-  retrySkipped ||= retry;
+let rebuild = false;
+export function scheduleSearchIndex(retry: boolean | 'all' = false) {
+  retrySkipped ||= !!retry;
+  rebuild ||= retry === 'all';
   pending = true;
   if (timer || indexing) return;
   timer = setTimeout(() => {
@@ -104,7 +107,9 @@ async function refreshIndex() {
   indexing = true;
   pending = false;
   const retry = retrySkipped;
+  const reindex = rebuild;
   retrySkipped = false;
+  rebuild = false;
   useSearchIndex.setState({ running: true, error: false });
   let done = 0;
   let skipped = 0;
@@ -140,10 +145,11 @@ async function refreshIndex() {
       if (AppState.currentState !== 'active') {
         pending = true;
         retrySkipped ||= retry;
+        rebuild ||= reindex;
         return;
       }
       const previous = indexed.get(book.id);
-      if (previous?.fingerprint !== fingerprint || (retry && previous.issue)) {
+      if (reindex || previous?.fingerprint !== fingerprint || (retry && previous.issue)) {
         if (previous) {
           await db.withExclusiveTransactionAsync((tx) => removeEntry(tx, book.id));
           invalidate();
@@ -160,7 +166,9 @@ async function refreshIndex() {
       } else if (previous.issue) skipped++;
       useSearchIndex.setState({ done: ++done, skipped });
     }
-    await docStore.setMeta('search:indexedAt', String(Date.now()));
+    const checkedAt = Date.now();
+    await docStore.setMeta('search:indexedAt', String(checkedAt));
+    useSearchIndex.setState({ checkedAt });
     if (retry) invalidate();
   } catch (error) {
     console.warn('Não foi possível atualizar o índice de busca', error);

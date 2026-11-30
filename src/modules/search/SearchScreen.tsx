@@ -30,6 +30,21 @@ export function SearchButton() {
   return <IconButton icon="search" label="Buscar na biblioteca" onPress={() => nav.navigate('Search')} />;
 }
 
+export function SearchIndexDiagnostics() {
+  const { done, total, skipped, checkedAt, running, error } = useSearchIndex();
+  return <>
+    <Text variant="title">Índice de busca</Text>
+    <Text variant="small" color="dim" accessibilityLiveRegion="polite">
+      {error ? 'A última atualização do índice falhou.'
+        : running ? `Indexando ${done} de ${total} livros…`
+        : checkedAt ? `${done - skipped} de ${total} com texto no índice. Verificado em ${new Date(checkedAt).toLocaleString('pt-BR')}.`
+        : 'O índice ainda não foi verificado nesta sessão.'}
+    </Text>
+    {skipped > 0 ? <Text variant="small" color="dim">{skipped} livro(s) sem texto indexado. PDFs escaneados, só com imagens, ficam fora da busca.</Text> : null}
+    <Button label="Reindexar livros" onPress={running ? undefined : () => scheduleSearchIndex('all')} />
+  </>;
+}
+
 export function SearchScreen() {
   const { c } = useTheme();
   const nav = useNav();

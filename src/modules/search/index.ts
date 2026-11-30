@@ -1,6 +1,6 @@
 import { defineModule } from '@/core/module';
 import { COLL } from '@/domain/actions';
-import { SearchButton, SearchScreen } from './SearchScreen';
+import { SearchButton, SearchIndexDiagnostics, SearchScreen } from './SearchScreen';
 import { startSearchIndex } from './indexer';
 import { PdfIndexWorker } from './PdfIndexWorker';
 
@@ -12,6 +12,7 @@ export default defineModule({
   slots: [
     { slot: 'library.actions', order: 15, component: SearchButton },
     { slot: 'app.background', component: PdfIndexWorker },
+    { slot: 'diagnostics.index', component: SearchIndexDiagnostics },
   ],
   setup: startSearchIndex,
 });
