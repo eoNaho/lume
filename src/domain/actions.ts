@@ -45,6 +45,11 @@ export function toggleFavorite(book: Book) {
   return docStore.put(COLL.books, { ...book, favorite: !book.favorite });
 }
 
+/** Põe o livro no fim da fila "quero ler" ou tira dela. */
+export function setQueued(book: Book, queued: boolean) {
+  return docStore.put(COLL.books, { ...book, queuedAt: queued ? Date.now() : undefined });
+}
+
 export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page' | 'chapter' | 'text'>) {
   const note: Note = { id: uid('n_'), createdAt: Date.now(), ...input };
   await docStore.put(COLL.notes, note);

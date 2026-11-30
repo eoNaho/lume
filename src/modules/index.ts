@@ -19,6 +19,7 @@ import backup from './backup';
 import onlineMetadata from './online-metadata';
 import serverLibrary from './server-library';
 import updates from './updates';
+import queroLer from './quero-ler';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -46,4 +47,5 @@ export const modules: LumeModule[] = [
   onlineMetadata,
   serverLibrary,
   updates,
+  queroLer,
 ];
