@@ -71,17 +71,46 @@ npm run release -- install             # instala o APK mais novo de releases/
 
 - O `versionCode` do Android sobe a cada release; é isso que permite instalar uma versão por cima da outra.
 - O APK sai só com **arm64-v8a** (menor e mais rápido). Use `--all-abis` para emulador x86 ou aparelhos antigos de 32 bits.
-- A assinatura é a chave de debug do template, que é estável: as versões novas atualizam as antigas. Para a Play Store será preciso uma chave própria.
+- Builds locais sem credenciais usam a chave de debug para teste. O canal público exige uma chave dedicada, mantida entre as versões. O Android só instala um APK por cima de outro com assinatura compatível e `versionCode` maior.
 - **Windows:** o build nativo falha com `ninja: error: mkdir(...)` quando um caminho passa de 260 caracteres, e só habilitar "caminhos longos" no Windows não basta, porque o Ninja do CMake 3.22.1 (padrão do Android Gradle Plugin) não os entende. O CLI usa sozinho o CMake 3.31.x do SDK (instale com `sdkmanager "cmake;3.31.6"`, ou pelo Android Studio em SDK Tools) e avisa se não achar. Habilite também os caminhos longos (`LongPathsEnabled = 1`). No Linux e no GitHub Actions nada disso é necessário.
 - Se o build falhar, o CLI desfaz as mudanças em `app.json`, `package.json` e `CHANGELOG.md` e não faz commit. Se o projeto nativo ficar estragado, rode com `--clean`.
 **GitHub Actions.** Em `.github/workflows/`:
 
-- `release.yml`: ao chegar uma tag `v*` no GitHub (`npm run release -- --push`), compila o APK, gera a descrição do release e publica com o APK e o `.sha256` anexados. Também dá para rodar à mão (Actions → Release → *Run workflow*) para republicar uma tag. Se o release já existir (por exemplo, criado pelo CLI com `--github`), ele só atualiza a descrição e troca os arquivos.
+- `release.yml`: ao chegar uma tag `v*` no GitHub (`npm run release -- --push`), compila e assina o APK, gera as notas e publica o APK, o `.sha256` e o `update.json`. Também dá para rodar à mão (Actions → Release → *Run workflow*) para completar uma publicação da mesma tag.
 - `ci.yml`: typecheck e testes em todo push na `main` e em todo pull request.
 
 A **descrição do release** sai sozinha dos commits desde a tag anterior, agrupados por tipo (`feat` → Novidades, `fix` → Correções, `perf` → Desempenho, o resto em Outras mudanças), com instruções de instalação, o hash do APK e o link de comparação entre as versões. Para ver o texto antes de publicar: `npm run release:notes -- v0.2.0`. Quanto mais seguidas as mensagens de commit (`feat: ...`, `fix(leitor): ...`), melhor o resultado; merges e commits de release ficam de fora.
 
-O workflow confere que a tag bate com a versão do `app.json` (o `npm run release` já cria as duas juntas) e usa só o `GITHUB_TOKEN`, sem segredos.
+O workflow confere que a tag bate com a versão do `app.json`. O CLI e o CI geram o `update.json` a partir do APK final, com versão, `versionCode`, nome do arquivo, arquiteturas, SHA-256, certificado e API mínima do Android.
+
+#### Assinatura do canal Android
+
+Gere um keystore PKCS12 dedicado ao Lume e mantenha uma cópia protegida fora do repositório. O mesmo keystore precisa assinar as próximas versões. O `keytool` solicita a senha de forma interativa.
+
+```bash
+keytool -genkeypair -storetype PKCS12 -keystore lume-release.p12 -alias lume -keyalg RSA -keysize 4096 -validity 10000
+keytool -list -v -keystore lume-release.p12 -alias lume
+```
+
+| Configuração | CLI local | GitHub Actions |
+|---|---|---|
+| Keystore | `LUME_APK_KEYSTORE` com o caminho do arquivo | Secret `LUME_APK_KEYSTORE_BASE64` com o arquivo codificado em Base64 |
+| Alias | `LUME_APK_KEY_ALIAS` | Secret de mesmo nome |
+| Senhas | `LUME_APK_STORE_PASSWORD` e `LUME_APK_KEY_PASSWORD` | Secrets de mesmo nome |
+| SHA-256 do certificado, sem separadores | `LUME_APK_CERT_SHA256` | Variável de repositório de mesmo nome |
+
+#### Migração do APK de teste e validação do canal
+
+Confira a assinatura de um APK anterior com `apksigner verify --print-certs caminho.apk`. Se ele foi assinado com a chave de debug e a versão oficial usa a chave de produção, o Android exige uma instalação nova. Verifique a recuperação num aparelho de teste antes de pedir que alguém desinstale o app.
+
+1. No APK antigo, exporte o JSON em **Ajustes → Backup**. Para cada livro, guarde o EPUB, PDF ou CBZ original ou envie o arquivo ao espaço privado do servidor pelos detalhes do livro. O JSON guarda os metadados, as notas e o progresso, e os arquivos devem ser guardados à parte.
+2. Em outro aparelho de teste ou emulador compatível, abra o APK oficial. Restaure o JSON e reimporte os arquivos originais, ou conecte a conta sincronizada e baixe cada arquivo. Abra um livro e confira a posição de leitura e a nota antes de desinstalar o app antigo.
+3. Publique o atualizador como a versão A. Confirme em uma sessão anônima que a API pública de releases retorna a versão estável e que os links do `update.json` e do APK funcionam. Para validar sem promover versões no repositório oficial, configure `LUME_APK_TEST_REPOSITORY=dono/repositorio` nos builds locais assinados e anexe os três artefatos a releases públicas estáveis nesse repositório de teste.
+4. Em A, importe um livro, faça um grifo ou nota e avance a leitura. Gere B com `versionCode` maior e a mesma chave. Em **Ajustes → Atualizações**, encontre B, leia as notas, baixe e instale por cima de A. Confira livro, arquivo, nota e progresso. Em B, repita a consulta com e sem internet.
+
+Em **Ajustes → Atualizações**, o APK oficial Android mostra a versão instalada e consulta o GitHub ao tocar em **Verificar agora**. A consulta automática é opcional e usa o Início para avisar sobre uma versão disponível. O navegador baixa o APK e o Android confirma a instalação.
+
+Faça o teste pelo navegador em um Android físico certificado da região em que você vai distribuir. A verificação de desenvolvedores começou a ser aplicada em regiões como o Brasil, com diferenças entre aparelhos e fluxos de instalação. [Verificação do desenvolvedor Android](https://developer.android.com/developer-verification)
 
 - `android/` e `releases/` não vão para o Git. A lógica de versão e changelog está em `scripts/release-lib.ts`, com testes.
 
