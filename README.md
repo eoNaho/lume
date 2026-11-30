@@ -121,12 +121,12 @@ Faça o teste pelo navegador em um Android físico certificado da região em que
 | Tela | Módulo | Destaques |
 |---|---|---|
 | Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
-| Estante | `library` | prateleiras por gênero, livros "caem" na prateleira; busca (título, autor, gênero, série, tag), filtros Lendo / Quero ler / Lidos / Favoritos e ordenação |
+| Estante | `library` | prateleiras por gênero, busca, filtros e ordenação. Segure a capa para editar, organizar em coleções ou apagar o livro com opção de desfazer |
 | Explorar | `explore` | busca sem acento, filtro por gênero, listas |
 | Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |
 | Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda, pinça para ampliar), painel de fonte/tamanho/tema e **escurecer**, cronômetro da sessão (pausa sozinho sem atividade), **sumário** e **busca no texto** (EPUB e PDF) e **marcadores de página** (todos os formatos). Reabre onde parou |
 | Da última vez… | `reader` | lembrete opcional por livro, posição e último grifo na reabertura. O lembrete entra no backup JSON e sincroniza com a conta |
-| Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar, renomear, apagar e adicionar livros pela tela do livro; fileira de lombadas animada |
+| Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar subcoleções, mover, renomear e excluir. Os livros continuam na estante ao excluir uma coleção |
 | Estatísticas | `stats` | anel da meta anual, meta semanal, barras da semana, recorde, gêneros, resumo do ano e conquistas |
 | Notas | `notes` | grifos e anotações, filtro, segure para apagar; **exportar em Markdown** pela tela do livro |
 | Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas (dia, semana, ano) |

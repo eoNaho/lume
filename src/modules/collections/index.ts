@@ -8,5 +8,8 @@ export default defineModule({
   id: 'collections',
   collections: [COLL.books, COLL.collections, COLL.notes],
   screens: [{ name: 'Collections', component: CollectionsScreen }],
-  slots: [{ slot: 'detail.actions', order: 10, component: AddToCollection }],
+  slots: [
+    { slot: 'detail.actions', order: 10, component: AddToCollection },
+    { slot: 'book-options.sections', order: 10, component: AddToCollection },
+  ],
 });

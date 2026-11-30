@@ -64,7 +64,7 @@ export function LibraryScreen() {
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Slot name="library.actions" />
-          <IconButton icon="shelf" label="Abrir coleções" onPress={() => nav.navigate('Collections', {})} />
+          <IconButton icon="shelf" label="Abrir coleções" onPress={() => nav.navigate('Collections', { mode: 'collections' })} />
         </View>
       </View>
 
@@ -122,6 +122,10 @@ export function LibraryScreen() {
         </Text>
       ) : null}
 
+      {shelves.length ? (
+        <Text variant="caption" color="dim" align="center" style={{ marginTop: 14 }}>Segure um livro para gerenciar.</Text>
+      ) : null}
+
       {shelves.map(([genre, list], si) => (
         <View key={genre} style={{ marginTop: 18 }}>
           <Reveal i={si} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -156,6 +160,11 @@ export function LibraryScreen() {
                   <PressableScale
                     pressedScale={0.94}
                     accessibilityLabel={`${b.title}, de ${b.author}`}
+                    accessibilityActions={[{ name: 'manage', label: 'Gerenciar livro' }]}
+                    onAccessibilityAction={(e) => {
+                      if (e.nativeEvent.actionName === 'manage') nav.navigate('BookOptions', { bookId: b.id });
+                    }}
+                    onLongPress={() => nav.navigate('BookOptions', { bookId: b.id })}
                     onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
                   >
                     <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={COVER_W} />

@@ -1,17 +1,50 @@
 import { useState } from 'react';
 import { Alert, ScrollView, TextInput, View } from 'react-native';
-import { useNav } from '@/core/routes';
-import { deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
+import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNav, type RouteMap } from '@/core/routes';
+import { Slot } from '@/core/Slot';
+import { docStore } from '@/data/docStore';
+import { useDoc } from '@/data/hooks';
+import { COLL, deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
 import { parseTags } from '@/domain/tags';
 import { statusOf, type Book } from '@/domain/types';
 import { removeLocalFile } from '@/data/server/files';
 import { useTheme } from '@/theme/useTheme';
-import { Button } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
+import { Screen } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { haptic } from '@/ui/haptics';
 import { toast } from '@/ui/Toast';
+
+declare module '@/core/routes' {
+  interface RouteMap {
+    BookOptions: { bookId: string };
+  }
+}
+
+export function BookOptionsScreen() {
+  const nav = useNav();
+  const { bookId } = useRoute<RouteProp<RouteMap, 'BookOptions'>>().params;
+  const book = useDoc<Book>(COLL.books, bookId);
+  return (
+    <Screen>
+      <View style={{ gap: 10 }}>
+        <IconButton icon="arrowLeft" label="Voltar à estante" onPress={() => nav.goBack()} />
+        {book ? (
+          <>
+            <Text variant="title">{book.title}</Text>
+            <Slot name="book-options.sections" props={{ book }} />
+            <BookManage key={book.id} book={book} />
+          </>
+        ) : (
+          <Text variant="body" color="dim">Este livro saiu da estante.</Text>
+        )}
+      </View>
+    </Screen>
+  );
+}
 
 /** Encaixado em `detail.actions`: nota, marcar como lido, editar e apagar. */
 export function BookManage({ book }: { book: Book }) {
@@ -22,7 +55,7 @@ export function BookManage({ book }: { book: Book }) {
   const rounded = Math.round(book.rating);
 
   const confirmDelete = () =>
-    Alert.alert(`Apagar "${book.title}"?`, 'Some da estante, das coleções e das notas. Dá para desfazer logo depois.', [
+    Alert.alert(`Apagar "${book.title}"?`, 'O livro sai da estante e das coleções. As notas, o lembrete e o arquivo deste aparelho também são removidos. Dá para desfazer logo depois.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',
@@ -34,7 +67,7 @@ export function BookManage({ book }: { book: Book }) {
             // o arquivo só some depois do aviso: desfazer precisa dele
             let undone = false;
             setTimeout(() => {
-              if (undone) return;
+              if (undone || docStore.get<Book>(COLL.books, book.id)) return;
               try {
                 removeLocalFile(book);
               } catch {
@@ -46,10 +79,10 @@ export function BookManage({ book }: { book: Book }) {
               onPress: () => {
                 undone = true;
                 haptic.success();
-                void restoreBook(deleted);
+                void restoreBook(deleted).catch(() => toast.show('Não foi possível restaurar o livro.'));
               },
             });
-          });
+          }).catch(() => toast.show('Não foi possível apagar o livro.'));
         },
       },
     ]);

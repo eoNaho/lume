@@ -77,6 +77,8 @@ export interface Bookmark {
 export interface Collection {
   id: string;
   name: string;
+  /** Ausente em coleções na raiz e nas versões antigas. */
+  parentId?: string;
   bookIds: string[];
   /** Cor da capa do cartão na tela Explorar. */
   color: string;

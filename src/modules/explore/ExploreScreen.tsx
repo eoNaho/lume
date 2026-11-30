@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
+import { collectionPath } from '@/domain/collections';
 import type { Book, Collection } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Cover } from '@/ui/Cover';
@@ -20,6 +21,7 @@ export function ExploreScreen() {
   const { c, accent } = useTheme();
   const books = useDocs<Book>(COLL.books);
   const lists = useDocs<Collection>(COLL.collections);
+  const collectionsById = useMemo(() => new Map(lists.map((collection) => [collection.id, collection])), [lists]);
   const [query, setQuery] = useState('');
   const [genre, setGenre] = useState('Todos');
 
@@ -112,18 +114,23 @@ export function ExploreScreen() {
             <Text variant="title">Listas para você</Text>
           </Reveal>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {lists.map((l, k) => (
-              <Animated.View key={l.id} entering={rise(200 + stagger(k, 40, 6))} style={{ width: '48.5%' }}>
-                <PressableScale
-                  accessibilityLabel={`${l.name}, ${l.bookIds.length} livros`}
-                  onPress={() => nav.navigate('Collections', { collectionId: l.id })}
-                  style={{ height: 110, borderRadius: 22, padding: 14, justifyContent: 'space-between', backgroundColor: l.color }}
-                >
-                  <Text variant="headline" size={22} color={l.onColor} numberOfLines={2}>{l.name}</Text>
-                  <Text variant="caption" weight={600} color={l.onColor} style={{ opacity: 0.8 }}>{l.bookIds.length} livros</Text>
-                </PressableScale>
-              </Animated.View>
-            ))}
+            {lists.map((l, k) => {
+              const folder = collectionPath(collectionsById, l.id).at(-2)?.name;
+              return (
+                <Animated.View key={l.id} entering={rise(200 + stagger(k, 40, 6))} style={{ width: '48.5%' }}>
+                  <PressableScale
+                    accessibilityLabel={`${folder ? `${folder}, ` : ''}${l.name}, ${l.bookIds.length} livros`}
+                    onPress={() => nav.navigate('Collections', { collectionId: l.id })}
+                    style={{ height: 110, borderRadius: 22, padding: 14, justifyContent: 'space-between', backgroundColor: l.color }}
+                  >
+                    <Text variant="headline" size={22} color={l.onColor} numberOfLines={2}>{l.name}</Text>
+                    <Text variant="caption" weight={600} color={l.onColor} numberOfLines={1} style={{ opacity: 0.8 }}>
+                      {folder ? `${folder} · ` : ''}{l.bookIds.length} livros
+                    </Text>
+                  </PressableScale>
+                </Animated.View>
+              );
+            })}
           </View>
         </>
       ) : null}

@@ -37,6 +37,7 @@ export interface SlotPropsMap {
   'home.header': Record<string, never>;
   'home.body': Record<string, never>;
   'library.actions': Record<string, never>;
+  'book-options.sections': { book: Book };
   'detail.actions': { book: Book };
   'settings.sections': Record<string, never>;
 }

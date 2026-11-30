@@ -2,6 +2,7 @@ import { docStore } from '@/data/docStore';
 import { getDeviceId } from '@/data/server/session';
 import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
+import { canMoveCollection, collectionPath } from './collections';
 import { mergeBookMeta, type MetaPatch } from './meta';
 import { planSamplePurge } from './sampleData';
 import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
@@ -91,28 +92,48 @@ const COLLECTION_COLORS: [string, string][] = [
   ['#3A0F14', '#E9E2D6'],
 ];
 
-export async function createCollection(name: string, bookIds: string[] = []): Promise<Collection> {
+export async function createCollection(name: string, bookIds: string[] = [], parentId?: string): Promise<Collection> {
   const count = docStore.snapshot<Collection>(COLL.collections).length;
   const [color, onColor] = COLLECTION_COLORS[count % COLLECTION_COLORS.length];
-  const col: Collection = { id: uid('col'), name: name.trim().slice(0, 40), bookIds, color, onColor };
+  const parent = parentId ? docStore.get<Collection>(COLL.collections, parentId) : undefined;
+  const col: Collection = { id: uid('col'), name: name.trim().slice(0, 40), bookIds, color, onColor, parentId: parent?.id };
   await docStore.put(COLL.collections, col);
   return col;
 }
 
 export function renameCollection(col: Collection, name: string) {
-  return docStore.put(COLL.collections, { ...col, name: name.trim().slice(0, 40) });
+  const current = docStore.get<Collection>(COLL.collections, col.id);
+  if (!current) return Promise.resolve();
+  return docStore.put(COLL.collections, { ...current, name: name.trim().slice(0, 40) });
 }
 
-export function deleteCollection(col: Collection) {
-  return docStore.remove(COLL.collections, col.id);
+export async function moveCollection(id: string, parentId?: string) {
+  const collections = new Map(docStore.snapshot<Collection>(COLL.collections).map((c) => [c.id, c]));
+  const current = collections.get(id);
+  if (!current || current.parentId === parentId) return;
+  if (parentId && !canMoveCollection(collections, id, parentId)) throw new Error('Essa coleção não pode ser o destino.');
+  await docStore.put(COLL.collections, { ...current, parentId });
+}
+
+export async function deleteCollection(col: Collection) {
+  const collections = new Map(docStore.snapshot<Collection>(COLL.collections).map((c) => [c.id, c]));
+  const parentId = collectionPath(collections, col.id).at(-2)?.id;
+  for (const child of collections.values()) {
+    if (child.parentId !== col.id || child.id === col.id) continue;
+    const current = docStore.get<Collection>(COLL.collections, child.id);
+    if (current?.parentId === col.id) await docStore.put(COLL.collections, { ...current, parentId });
+  }
+  await docStore.remove(COLL.collections, col.id);
 }
 
 /** Liga ou desliga um livro numa coleção (sem repetir). */
 export function setBookInCollection(col: Collection, bookId: string, inside: boolean) {
-  const has = col.bookIds.includes(bookId);
+  const current = docStore.get<Collection>(COLL.collections, col.id);
+  if (!current) return Promise.resolve();
+  const has = current.bookIds.includes(bookId);
   if (inside === has) return Promise.resolve();
-  const bookIds = inside ? [...col.bookIds, bookId] : col.bookIds.filter((id) => id !== bookId);
-  return docStore.put(COLL.collections, { ...col, bookIds });
+  const bookIds = inside ? [...current.bookIds, bookId] : current.bookIds.filter((id) => id !== bookId);
+  return docStore.put(COLL.collections, { ...current, bookIds });
 }
 
 // ---------- gerenciar livro ----------
