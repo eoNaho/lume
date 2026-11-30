@@ -3,6 +3,7 @@ import { COLL } from '@/domain/actions';
 import { CbzEngine } from './engines/CbzEngine';
 import { EpubEngine } from './engines/EpubEngine';
 import { PdfEngine } from './engines/PdfEngine';
+import { TxtEngine } from './engines/TxtEngine';
 import { ReaderScreen } from './ReaderScreen';
 
 /**
@@ -16,6 +17,7 @@ export default defineModule({
   formats: [
     { id: 'epub', label: 'EPUB', extensions: ['.epub'], Reader: EpubEngine },
     { id: 'pdf', label: 'PDF', extensions: ['.pdf'], Reader: PdfEngine },
+    { id: 'txt', label: 'Texto', extensions: ['.txt'], Reader: TxtEngine },
     { id: 'cbz', label: 'CBZ / mangá', extensions: ['.cbz', '.cbr'], Reader: CbzEngine },
   ],
 });

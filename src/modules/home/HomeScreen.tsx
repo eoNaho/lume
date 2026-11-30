@@ -87,7 +87,7 @@ export function HomeScreen() {
           <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 20, gap: 6 }}>
             <Text variant="title">{books.length === 0 ? 'Sua estante está vazia' : 'Nenhum livro em andamento'}</Text>
             <Text variant="small" color="dim">
-              {books.length === 0 ? 'Importe um EPUB, PDF ou CBZ pela Estante para começar a ler.' : 'Abra um livro da estante para começar a ler.'}
+              {books.length === 0 ? 'Importe um EPUB, PDF, CBZ ou TXT pela Estante para começar a ler.' : 'Abra um livro da estante para começar a ler.'}
             </Text>
             {books.length === 0 ? (
               <Button label="Abrir a estante" variant="accent" size="sm" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />

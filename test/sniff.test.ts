@@ -18,7 +18,8 @@ test('sem extensão, detecta pelo conteúdo', () => {
 });
 
 test('arquivo desconhecido devolve null', () => {
-  assert.equal(sniffFormat('nota.txt', bytes('olá')), null);
+  assert.equal(sniffFormat('nota.docx', bytes('olá')), null);
+  assert.deepEqual(sniffFormat('nota.txt', bytes('olá')), { format: 'txt', ext: 'txt' });
   assert.equal(sniffFormat('1234', bytes('MZ\x90\0')), null);
 });
 

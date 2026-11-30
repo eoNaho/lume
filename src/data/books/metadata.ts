@@ -4,6 +4,7 @@ import type { BookFormat } from '@/domain/types';
 import { cbzPages, imageMime } from './cbz';
 import { estimatePages, parseEpub, spineWeights } from './epub';
 import { parsePdfInfo } from './pdfInfo';
+import { estimateTxtPages } from './txt';
 import { fileSource, openZipFile } from './source';
 import type { ZipFile } from './zip';
 
@@ -74,6 +75,7 @@ export async function readMetadata(file: File, format: BookFormat): Promise<Book
       return {};
     }
   }
+  if (format === 'txt') return { pages: estimateTxtPages(file.size ?? 0) };
   if (format !== 'epub' && format !== 'cbz') return {};
   let handle: Awaited<ReturnType<typeof openZipFile>> | null = null;
   try {

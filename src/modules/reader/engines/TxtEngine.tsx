@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
+import type { ReaderEngineProps } from '@/core/module';
+import { buildDocument } from '@/data/books/epubRender';
+import { decodeText, estimateTxtPages, textToHtml } from '@/data/books/txt';
+import { setPages } from '@/domain/actions';
+import { EngineMessage, MISSING_FILE } from './EngineMessage';
+import { useBookFile } from './useBookFile';
+
+const FAMILY = {
+  serif: 'Georgia, "Times New Roman", serif',
+  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  mono: 'ui-monospace, Menlo, Consolas, monospace',
+} as const;
+
+/**
+ * Leitor de .txt. O texto vira parágrafos HTML e usa a mesma página do EPUB (rolagem, seleção de palavra,
+ * grifo, voz alta), como se o livro tivesse um capítulo só. A página é estimada pelo tamanho do texto.
+ */
+export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, onTools }: ReaderEngineProps) {
+  const fileState = useBookFile(book);
+  const [text, setText] = useState<{ body: string; pages: number } | null>(null);
+  const [document, setDocument] = useState<{ html: string; id: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const web = useRef<WebViewHandle>(null);
+  const documentId = useRef(0);
+  const marked = useRef(new Set<string>());
+  const speechWaiter = useRef<((text: string) => void) | null>(null);
+  const live = useRef({ ratio: 0, ready: false, rebase: false, pages: 1, highlights });
+  live.current.highlights = highlights;
+
+  // 1) lê o arquivo
+  useEffect(() => {
+    if (fileState.state !== 'ready') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const raw = decodeText(new Uint8Array(await fileState.file.arrayBuffer()));
+        const pages = estimateTxtPages(raw.length);
+        if (cancelled) return;
+        live.current.pages = pages;
+        live.current.ratio = Math.min(0.9999, Math.max(0, initialPage / pages));
+        void setPages(book, pages);
+        setText({ body: textToHtml(raw), pages });
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileState.state, book.id]);
+
+  // 2) gera a página (de novo se tema ou fonte mudarem, mantendo onde a pessoa estava)
+  useEffect(() => {
+    if (!text) return;
+    const id = ++documentId.current;
+    if (live.current.ready) live.current.rebase = true;
+    live.current.ready = false;
+    marked.current = new Set(live.current.highlights);
+    setDocument({
+      id,
+      html: buildDocument(text.body, '', { theme, fontFamily: FAMILY[fontFamily], fontSize }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights }),
+    });
+  }, [text, theme, fontFamily, fontSize]);
+
+  const pageAt = (ratio: number) => Math.min(live.current.pages, Math.max(0, Math.round(ratio * live.current.pages)));
+
+  // 3) ferramentas do leitor: sem sumário; ir para uma página e entregar texto à voz alta
+  useEffect(() => {
+    if (!text || !onTools) return;
+    onTools({
+      toc: [],
+      goTo: (page: number) =>
+        web.current?.injectJavaScript(`window.scrollTo(0,${Math.min(1, Math.max(0, page / text.pages))}*Math.max(0,document.documentElement.scrollHeight-window.innerHeight));true;`),
+      readAloud: () =>
+        new Promise<string>((resolve) => {
+          const timer = setTimeout(() => {
+            speechWaiter.current = null;
+            resolve('');
+          }, 4000);
+          speechWaiter.current = (t) => {
+            clearTimeout(timer);
+            resolve(t);
+          };
+          web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
+        }),
+    });
+    return () => onTools(null);
+  }, [text, onTools]);
+
+  // novos grifos aparecem na hora, sem recarregar
+  useEffect(() => {
+    for (const q of highlights) {
+      if (marked.current.has(q)) continue;
+      marked.current.add(q);
+      web.current?.injectJavaScript(`window.__mark&&window.__mark(${JSON.stringify(q)});true;`);
+    }
+  }, [highlights]);
+
+  const onMessage = useCallback(
+    (e: WebViewMessageEvent) => {
+      let m: { t: string; v: number; p?: { ratio: number }; q?: string; c?: string; text?: string };
+      try {
+        m = JSON.parse(e.nativeEvent.data);
+      } catch {
+        return;
+      }
+      if (m?.v !== documentId.current) return;
+      if (m.t === 'scroll' || m.t === 'ready') {
+        if (m.t === 'ready') live.current.ready = true;
+        if (!live.current.ready || !m.p || !Number.isFinite(m.p.ratio)) return;
+        live.current.ratio = m.p.ratio;
+        onPage(pageAt(m.p.ratio), live.current.pages, { rebase: live.current.rebase });
+        live.current.rebase = false;
+      } else if (m.t === 'highlight' && m.q) {
+        marked.current.add(m.q);
+        onHighlight?.(m.q, pageAt(live.current.ratio));
+      } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
+      else if (m.t === 'speech') {
+        speechWaiter.current?.(m.text ?? '');
+        speechWaiter.current = null;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onPage, onHighlight, onWord],
+  );
+
+  const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
+
+  if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
+  if (error) return <EngineMessage theme={theme} title="Não consegui abrir este texto" body={error} />;
+  if (!source) return <EngineMessage theme={theme} title="Abrindo…" busy />;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <WebView
+        key={document?.id}
+        ref={web}
+        source={source}
+        originWhitelist={['*']}
+        onMessage={onMessage}
+        javaScriptEnabled
+        domStorageEnabled={false}
+        allowFileAccess={false}
+        setSupportMultipleWindows={false}
+        onShouldStartLoadWithRequest={(r) => r.url === 'about:blank' || r.url.startsWith('about:blank#') || r.url.startsWith('data:')}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1, backgroundColor: theme.bg }}
+        containerStyle={{ backgroundColor: theme.bg }}
+      />
+    </View>
+  );
+}

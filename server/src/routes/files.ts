@@ -12,6 +12,7 @@ const ALLOWED: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.cbz': 'application/vnd.comicbook+zip',
   '.cbr': 'application/vnd.comicbook-rar',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 const safeId = (s: string) => /^[a-zA-Z0-9_.-]{1,120}$/.test(s) && !s.includes('..');

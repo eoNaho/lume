@@ -27,6 +27,12 @@
             "LSItemContentTypes": ["com.adobe.pdf"]
           },
           {
+            "CFBundleTypeName": "Texto",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.plain-text"]
+          },
+          {
             "CFBundleTypeName": "Quadrinho CBZ/CBR",
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
@@ -72,7 +78,9 @@
             { "scheme": "content", "mimeType": "application/vnd.comicbook-rar" },
             { "scheme": "file", "mimeType": "application/vnd.comicbook-rar" },
             { "scheme": "content", "mimeType": "application/x-cbr" },
-            { "scheme": "file", "mimeType": "application/x-cbr" }
+            { "scheme": "file", "mimeType": "application/x-cbr" },
+            { "scheme": "content", "mimeType": "text/plain" },
+            { "scheme": "file", "mimeType": "text/plain" }
           ]
         },
         {

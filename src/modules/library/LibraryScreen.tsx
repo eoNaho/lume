@@ -118,7 +118,7 @@ export function LibraryScreen() {
 
       {books.length === 0 ? (
         <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>
-          Sua estante está vazia. Importe um EPUB, PDF ou CBZ pelo botão no topo.
+          Sua estante está vazia. Importe um EPUB, PDF, CBZ ou TXT pelo botão no topo.
         </Text>
       ) : null}
 

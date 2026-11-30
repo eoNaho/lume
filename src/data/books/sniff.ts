@@ -8,7 +8,7 @@ import type { BookFormat } from '@/domain/types';
 
 export interface Sniffed {
   format: BookFormat;
-  ext: 'epub' | 'pdf' | 'cbz' | 'cbr';
+  ext: 'epub' | 'pdf' | 'cbz' | 'cbr' | 'txt';
 }
 
 const EXT: Record<string, Sniffed> = {
@@ -16,6 +16,7 @@ const EXT: Record<string, Sniffed> = {
   pdf: { format: 'pdf', ext: 'pdf' },
   cbz: { format: 'cbz', ext: 'cbz' },
   cbr: { format: 'cbz', ext: 'cbr' },
+  txt: { format: 'txt', ext: 'txt' },
 };
 
 export const extensionOf = (name: string) => (name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '');
