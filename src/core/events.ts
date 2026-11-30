@@ -7,6 +7,7 @@
  */
 export interface EventMap {
   'book:opened': { bookId: string };
+  'book:file-changed': { bookId: string };
   'session:logged': { bookId: string; minutes: number; pages: number };
   'note:created': { noteId: string; bookId: string };
   /** O leitor tocou numa palavra (seleção de uma palavra só). Quem quiser consultá-la escuta aqui. */

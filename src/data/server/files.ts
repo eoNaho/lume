@@ -6,6 +6,7 @@ import { isLoggedIn } from './session';
 import { docStore } from '../docStore';
 import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
+import { events } from '@/core/events';
 import { findDuplicate } from '../books/duplicates';
 import { readMetadata } from '../books/metadata';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
@@ -138,6 +139,7 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
       const dest = localFileOf(dup);
       if (dest && !dest.exists) {
         await new File(asset.uri).copy(dest);
+        events.emit('book:file-changed', { bookId: dup.id });
         result.restored.push(asset.name);
       } else {
         result.duplicates.push(asset.name);
@@ -252,7 +254,10 @@ export async function downloadBook(book: Book) {
 /** Remove só a cópia deste aparelho (o servidor continua com o arquivo). */
 export function removeLocalFile(book: Book) {
   const f = localFileOf(book);
-  if (f?.exists) f.delete();
+  if (f?.exists) {
+    f.delete();
+    events.emit('book:file-changed', { bookId: book.id });
+  }
 }
 
 export async function deleteFromServer(book: Book) {

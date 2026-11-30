@@ -6,6 +6,7 @@ import { useTheme } from '@/theme/useTheme';
 import { ToastHost } from '@/ui/Toast';
 import { FloatingTabBar } from './FloatingTabBar';
 import { registry } from './registry';
+import { Slot } from './Slot';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -49,6 +50,7 @@ export function AppShell() {
           <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ animation: s.animation ?? 'slide_from_right' }} />
         ))}
       </Stack.Navigator>
+      <Slot name="app.background" />
       <ToastHost />
     </NavigationContainer>
   );

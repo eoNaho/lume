@@ -23,6 +23,7 @@ import onlineMetadata from './online-metadata';
 import serverLibrary from './server-library';
 import updates from './updates';
 import queroLer from './quero-ler';
+import search from './search';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -54,4 +55,5 @@ export const modules: LumeModule[] = [
   dictionary,
   review,
   readAloud,
+  search,
 ];
