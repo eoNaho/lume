@@ -35,8 +35,8 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       onLayout={onLayout}
       style={{
         position: 'absolute',
-        left: 18,
-        right: 18,
+        left: insets.left + 18,
+        right: insets.right + 18,
         bottom: insets.bottom + 14,
         height: 66,
         borderRadius: 33,

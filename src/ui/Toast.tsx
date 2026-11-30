@@ -46,7 +46,7 @@ export function ToastHost() {
       key={t.id}
       entering={rise(0, 12)}
       accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', left: 18, right: 18, bottom: insets.bottom + 96 }}
+      style={{ position: 'absolute', left: insets.left + 18, right: insets.right + 18, bottom: insets.bottom + 96 }}
     >
       <View
         style={{

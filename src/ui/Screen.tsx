@@ -29,7 +29,8 @@ export function Screen({ children, glow, scroll = true, tabBar = false, padded =
     {
       paddingTop: insets.top + 12,
       paddingBottom: (tabBar ? TAB_BAR_SPACE : 28) + insets.bottom,
-      paddingHorizontal: padded ? SCREEN_PADDING : 0,
+      paddingLeft: insets.left + (padded ? SCREEN_PADDING : 0),
+      paddingRight: insets.right + (padded ? SCREEN_PADDING : 0),
     },
     contentStyle,
   ];

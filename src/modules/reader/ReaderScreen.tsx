@@ -186,7 +186,8 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
       <View
         style={{
           paddingTop: insets.top + 8,
-          paddingHorizontal: 22,
+          paddingLeft: insets.left + 28,
+          paddingRight: insets.right + 28,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -256,7 +257,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         ) : null}
       </View>
 
-      <View style={{ paddingHorizontal: 28, paddingBottom: insets.bottom + 18 }}>
+      <View style={{ paddingLeft: insets.left + 28, paddingRight: insets.right + 28, paddingBottom: insets.bottom + 18 }}>
         <View style={{ height: 3, borderRadius: 3, backgroundColor: theme.chip }}>
           <View style={{ height: 3, borderRadius: 3, width: `${book.pages > 0 ? Math.min(100, Math.round((book.read / book.pages) * 100)) : 0}%`, backgroundColor: theme.fg }} />
         </View>
