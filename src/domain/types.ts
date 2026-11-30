@@ -3,7 +3,7 @@
  * Um módulo NUNCA importa outro módulo; ele importa daqui, do `ui`, do `core` ou do `data`.
  */
 
-export type BookFormat = 'sample' | 'epub' | 'pdf' | 'cbz';
+export type BookFormat = 'epub' | 'pdf' | 'cbz';
 export type CoverShape = 'arch' | 'dot' | 'band';
 
 export interface CoverSpec {
@@ -34,6 +34,8 @@ export interface Book {
   series?: string;
   seriesIndex?: number;
   tags?: string[];
+  /** Id deste livro no catálogo compartilhado do servidor (veio de lá ou foi publicado lá). Outro aparelho baixa o arquivo por esse id. */
+  libraryId?: string;
   favorite?: boolean;
   addedAt: number;
   lastReadAt?: number;

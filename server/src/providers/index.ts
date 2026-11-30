@@ -1,0 +1,17 @@
+import type { ProvidersConfig } from '../config.js';
+import { gutenberg } from './gutenberg.js';
+import type { NetDeps } from './net.js';
+import { opds } from './opds.js';
+import { openLibrary } from './openlibrary.js';
+import type { Provider } from './types.js';
+
+/** As fontes ligadas na configuração: as embutidas que o admin ativou e os catálogos OPDS que ele cadastrou. */
+export function createProviders(cfg: ProvidersConfig, deps: NetDeps = {}): Map<string, Provider> {
+  const map = new Map<string, Provider>();
+  if (cfg.enabled.includes('gutenberg')) map.set('gutenberg', gutenberg(deps));
+  if (cfg.enabled.includes('openlibrary')) map.set('openlibrary', openLibrary(deps));
+  for (const feed of cfg.opds) map.set(feed.id, opds(feed.id, feed.url, deps));
+  return map;
+}
+
+export type { Provider } from './types.js';

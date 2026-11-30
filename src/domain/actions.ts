@@ -3,6 +3,7 @@ import { getDeviceId } from '@/data/server/session';
 import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
 import { mergeBookMeta, type MetaPatch } from './meta';
+import { planSamplePurge } from './sampleData';
 import type { Book, Bookmark, Collection, Note, ReadingSession } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
@@ -196,4 +197,30 @@ export async function fillBookMeta(book: Book, patch: MetaPatch): Promise<string
   const { book: next, filled } = mergeBookMeta(current, patch);
   if (filled.length) await docStore.put(COLL.books, next);
   return filled;
+}
+
+// ---------- dados de exemplo antigos ----------
+
+/** Apaga os livros, notas, marcadores, sessões e coleções fictícios que versões antigas gravavam. Devolve quantos itens saíram. */
+export async function purgeSampleData(): Promise<number> {
+  const plan = planSamplePurge({
+    books: docStore.snapshot<Book>(COLL.books),
+    notes: docStore.snapshot<Note>(COLL.notes),
+    bookmarks: docStore.snapshot<Bookmark>(COLL.bookmarks),
+    sessions: docStore.snapshot<ReadingSession>(COLL.sessions),
+    collections: docStore.snapshot<Collection>(COLL.collections),
+  });
+  for (const id of plan.books) await docStore.remove(COLL.books, id);
+  for (const id of plan.notes) await docStore.remove(COLL.notes, id);
+  for (const id of plan.bookmarks) await docStore.remove(COLL.bookmarks, id);
+  for (const id of plan.sessions) await docStore.remove(COLL.sessions, id);
+  for (const id of plan.collectionsToDelete) await docStore.remove(COLL.collections, id);
+  for (const { id, bookIds } of plan.collectionsToStrip) {
+    const col = docStore.get<Collection>(COLL.collections, id);
+    if (col) await docStore.put(COLL.collections, { ...col, bookIds });
+  }
+  return (
+    plan.books.length + plan.notes.length + plan.bookmarks.length + plan.sessions.length +
+    plan.collectionsToDelete.length + plan.collectionsToStrip.length
+  );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { deleteFromServer, downloadBook, hasLocalFile, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
+import { checkLibraryFile, downloadCatalogBook, libraryKey } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import type { Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
@@ -15,11 +16,10 @@ export function BookFileActions({ book }: { book: Book }) {
   const { c } = useTheme();
   const token = useServer((s) => s.token);
   const remote = useRemoteFiles((s) => s.files[book.id]);
-  const progress = useRemoteFiles((s) => s.busy[book.id]);
+  const progress = useRemoteFiles((s) => s.busy[book.id] ?? (book.libraryId ? s.busy[libraryKey(book.libraryId)] : undefined));
   const [error, setError] = useState<string | null>(null);
+  const [checkingCopy, setCheckingCopy] = useState(false);
   const [tick, setTick] = useState(0); // força reler o disco depois de baixar/remover
-
-  if (book.format === 'sample') return null;
 
   const local = hasLocalFile(book);
   void tick;
@@ -36,7 +36,22 @@ export function BookFileActions({ book }: { book: Book }) {
     }
   };
 
-  const where = local && remote ? 'Neste aparelho e no servidor' : local ? 'Só neste aparelho' : remote ? 'Só no servidor' : 'Arquivo indisponível';
+  const freeSpace = () => run(async () => {
+    if (checkingCopy) return;
+    if (!remote && book.libraryId) {
+      setCheckingCopy(true);
+      try {
+        await checkLibraryFile(book.libraryId);
+        if (useServer.getState().token !== token) throw new Error('A sessão mudou. Tente liberar espaço de novo.');
+      } finally {
+        setCheckingCopy(false);
+      }
+    }
+    removeLocalFile(book);
+  });
+
+  const inCatalog = !!book.libraryId;
+  const where = local && remote ? 'Neste aparelho e no servidor' : local && inCatalog ? 'Neste aparelho e no catálogo do servidor' : local ? 'Só neste aparelho' : remote ? 'Só no servidor' : inCatalog ? 'No catálogo do servidor' : 'Arquivo indisponível';
 
   return (
     <View style={{ gap: 10, marginTop: 14, backgroundColor: c.surface2, borderRadius: 20, padding: 14 }}>
@@ -51,9 +66,17 @@ export function BookFileActions({ book }: { book: Book }) {
 
       {token ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {local && !remote ? <Button label="Enviar ao servidor" icon="upload" variant="accent" size="sm" onPress={() => void run(() => uploadBook(book))} /> : null}
+          {local && !remote && !inCatalog ? <Button label="Enviar ao servidor" icon="upload" variant="accent" size="sm" onPress={() => void run(() => uploadBook(book))} /> : null}
           {!local && remote ? <Button label="Baixar para este aparelho" icon="download" variant="accent" size="sm" onPress={() => void run(() => downloadBook(book))} /> : null}
-          {local && remote ? <Button label="Liberar espaço" variant="ghost" size="sm" onPress={() => void run(async () => removeLocalFile(book))} /> : null}
+          {!local && !remote && inCatalog ? <Button label="Baixar do catálogo" icon="download" variant="accent" size="sm" onPress={() => void run(async () => void (await downloadCatalogBook(book)))} /> : null}
+          {local && (remote || inCatalog) ? (
+            <Button
+              label={checkingCopy ? 'Verificando cópia…' : 'Liberar espaço'}
+              variant="ghost"
+              size="sm"
+              onPress={checkingCopy ? undefined : () => void freeSpace()}
+            />
+          ) : null}
           {remote ? <Button label="Remover do servidor" variant="ghost" size="sm" onPress={() => void run(() => deleteFromServer(book))} /> : null}
         </View>
       ) : (

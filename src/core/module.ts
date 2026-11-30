@@ -102,8 +102,6 @@ export interface LumeModule {
   screens?: ScreenSpec[];
   slots?: SlotSpec[];
   formats?: FormatEngine[];
-  /** Dados de exemplo na primeira abertura (só roda com `config.seedSampleData`). */
-  seed?: () => Promise<void>;
   /** Roda uma vez no boot, depois do banco pronto. Pode devolver uma função de limpeza. */
   setup?: (ctx: ModuleContext) => void | (() => void);
 }

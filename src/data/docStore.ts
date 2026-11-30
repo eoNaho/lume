@@ -105,14 +105,11 @@ class DocStore {
 
   // ---------- escrita ----------
 
-  /**
-   * Grava um documento. Por padrão fica "sujo" e será enviado na próxima sincronização.
-   * `seed: true` grava sem enviar e com data 0, assim qualquer dado real da nuvem vence os exemplos.
-   */
-  async put<T extends Doc>(collection: string, doc: T, opts: { seed?: boolean } = {}) {
-    const updatedAt = opts.seed ? 0 : this.nextStamp(collection, doc.id);
+  /** Grava um documento. Fica "sujo" e será enviado na próxima sincronização. */
+  async put<T extends Doc>(collection: string, doc: T) {
+    const updatedAt = this.nextStamp(collection, doc.id);
     this.stamps.set(`${collection}/${doc.id}`, updatedAt);
-    const dirty = opts.seed ? 0 : 1;
+    const dirty = 1;
     this.cacheSet(collection, doc);
     this.notify(collection);
     await this.db.runAsync(

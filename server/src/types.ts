@@ -1,6 +1,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from './config.js';
 import type { DB } from './db.js';
+import type { LibraryStore } from './library/store.js';
+import type { NetDeps } from './providers/net.js';
+import type { Provider } from './providers/types.js';
 
 export interface AuthUser {
   id: string;
@@ -25,6 +28,11 @@ declare module 'fastify' {
   interface FastifyInstance {
     db: DB;
     config: Config;
+    /** Catálogo compartilhado de livros do servidor. */
+    library: LibraryStore;
+    /** Fontes de livros ligadas (Gutenberg, Open Library, OPDS cadastrados). */
+    providers: Map<string, Provider>;
+    netDeps: NetDeps;
     authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
   }

@@ -33,17 +33,58 @@ docker compose exec lume node dist/cli.js invite
 
 Outros comandos: `users`, `reset-password <usuario> <senha>`, `backup`.
 
+## Catálogo e fontes de livros
+
+Além dos arquivos de cada pessoa, o servidor tem um **catálogo compartilhado**: uma biblioteca única que todas as
+contas veem e da qual baixam pelo app (em **Estante → ícone de nuvem**). Cada pessoa continua com estante, progresso e
+notas só dela; o catálogo guarda só os arquivos, e o mesmo arquivo nunca é guardado duas vezes (compara o SHA-256).
+
+Os livros entram no catálogo de dois jeitos:
+
+1. **Publicar:** quem já enviou um livro ao próprio espaço publica para todos (`POST /v1/library/publish`).
+2. **Fontes permitidas (providers):** o servidor busca e baixa de fontes que o **admin liga**. Só implementamos
+   fontes que distribuem as obras legalmente:
+
+| Fonte | O que traz | Como ligar |
+|---|---|---|
+| `gutenberg` | Project Gutenberg (domínio público), EPUB | `LUME_PROVIDERS` (ligada por padrão) |
+| `openlibrary` | Open Library / Internet Archive, **só acesso público** (domínio público e licenças abertas), EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
+| qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
+
+```env
+LUME_PROVIDERS=gutenberg,openlibrary        # vazio = nenhuma fonte embutida
+LUME_OPDS_FEEDS=casa=http://100.64.0.2:8080/opds
+LUME_PROVIDER_IMPORT=users                  # users = qualquer pessoa logada | admin = só administradores
+LUME_PROVIDER_MAX_MB=100                    # tamanho máximo de um livro baixado de uma fonte
+LUME_PROVIDER_HOURLY_LIMIT=20               # importações por pessoa por hora (0 = sem limite)
+```
+
+**Segurança.** Um servidor que baixa coisas da internet precisa de cuidado, então toda requisição a uma fonte passa por
+uma única porta (`src/providers/net.ts`):
+
+- só os hosts da própria fonte são acessados, **inclusive a cada redirecionamento** (o app nunca fala direto com a fonte,
+  nem para as capas: o servidor repassa);
+- só `https`, sem usuário/senha na URL e sem porta estranha; endereços da rede interna, de loopback, de link-local
+  (como `169.254.169.254`) e do Tailscale são recusados nas fontes embutidas;
+- um catálogo **OPDS** cadastrado pelo admin pode ficar na rede interna e usar `http` (por exemplo, um Calibre em casa),
+  mas o servidor só acessa **aquele host**;
+- o formato é conferido pelo **conteúdo** do arquivo (EPUB, PDF ou CBZ), não pelo nome nem pelo que a fonte declarou;
+  uma página HTML no lugar do livro é recusada;
+- há limite de tamanho, de tempo, de importações por hora e **uma importação por pessoa de cada vez**.
+
+> O admin é quem decide de onde vêm os livros. Ligue só fontes cujo conteúdo você pode distribuir.
+
 ## Backup
 
 Todo dia às `LUME_BACKUP_HOUR` (padrão 4h) o servidor grava `<backup>/AAAAMMDD-HHMMSS/` com `lume.db`
-(cópia online do SQLite) e `files/`. Os arquivos usam *hardlinks*, então um backup extra quase não ocupa espaço.
+(cópia online do SQLite), `files/` e `library/` (o catálogo). Os arquivos usam *hardlinks*, então um backup extra quase não ocupa espaço.
 Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 
 > Hardlink protege de apagar sem querer, **não** de disco quebrado. Aponte `BACKUP_PATH` para **outro disco**
 > (nesse caso os arquivos são copiados de verdade) ou sincronize a pasta com rclone/restic.
 
 **Restaurar:** pare o servidor, copie `lume.db` para `data/lume.db` (apague `lume.db-wal`/`-shm`)
-e `files/` para `data/files/`, e suba de novo.
+`files/` para `data/files/` e `library/` para `data/library/`, e suba de novo.
 
 ## Configuração (variáveis de ambiente)
 
@@ -54,11 +95,19 @@ e `files/` para `data/files/`, e suba de novo.
 | `LUME_MAX_UPLOAD_MB` | `512` | Tamanho máximo de um arquivo |
 | `LUME_SESSION_DAYS` | `90` | Validade do login em cada aparelho |
 | `LUME_BACKUP_*` | 4h / 14 | Hora, quantidade e pasta |
+| `LUME_PROVIDERS` | `gutenberg,openlibrary` | Fontes embutidas ligadas (veja acima) |
+| `LUME_OPDS_FEEDS` | vazio | Catálogos OPDS: `id=url,id=url` |
+| `LUME_PROVIDER_IMPORT` | `users` | Quem importa das fontes: `users` ou `admin` |
+| `LUME_PROVIDER_MAX_MB` | `100` | Tamanho máximo de um livro vindo de uma fonte |
+| `LUME_PROVIDER_HOURLY_LIMIT` | `20` | Importações por pessoa por hora (0 = sem limite) |
 
 ## API (resumo)
 
 `POST /v1/auth/register|login|logout` · `GET/PATCH /v1/me` · `GET /v1/sync/pull?cursor=` · `POST /v1/sync/push` ·
-`PUT/GET/DELETE /v1/files/:bookId` (GET aceita `Range`) · `GET /v1/stats/me?today=` ·
+`PUT/GET/DELETE /v1/files/:bookId` (GET aceita `Range`) ·
+`GET /v1/library?q=&limit=&offset=` · `GET /v1/library/:id` · `GET /v1/library/:id/file` (aceita `Range`) · `GET /v1/library/:id/cover` ·
+`POST /v1/library/publish` · `DELETE /v1/library/:id` (admin ou quem publicou) ·
+`GET /v1/providers` · `GET /v1/providers/:id/search?q=&page=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
 `GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `/v1/admin/*` (convites, usuários, backups).
 
 ## Desenvolvimento
@@ -66,5 +115,5 @@ e `files/` para `data/files/`, e suba de novo.
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # 24 testes de integração
+npm test         # testes de integração (contas, sincronização, arquivos, catálogo e fontes)
 ```
