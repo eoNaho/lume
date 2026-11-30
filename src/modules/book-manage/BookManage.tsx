@@ -7,6 +7,7 @@ import { docStore } from '@/data/docStore';
 import { useDoc } from '@/data/hooks';
 import { COLL, deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
 import { parseTags } from '@/domain/tags';
+import { parseSeriesVolume } from '@/domain/series';
 import { statusOf, type Book } from '@/domain/types';
 import { removeLocalFile } from '@/data/server/files';
 import { useTheme } from '@/theme/useTheme';
@@ -138,14 +139,16 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
   const [seriesIndex, setSeriesIndex] = useState(book.seriesIndex ? String(book.seriesIndex) : '');
   const [tags, setTags] = useState((book.tags ?? []).join(', '));
 
-  const field = (label: string, value: string, set: (v: string) => void, numeric = false) => (
+  const volume = parseSeriesVolume(seriesIndex);
+  const invalidVolume = !!series.trim() && !!seriesIndex.trim() && volume === undefined;
+  const field = (label: string, value: string, set: (v: string) => void, keyboard: 'number-pad' | 'decimal-pad' | 'default' = 'default') => (
     <TextInput
       value={value}
       onChangeText={set}
       placeholder={label}
       placeholderTextColor={faint}
       accessibilityLabel={label}
-      keyboardType={numeric ? 'number-pad' : 'default'}
+      keyboardType={keyboard}
       style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: bg, color: text, fontWeight: '500', fontSize: 15 }}
     />
   );
@@ -156,23 +159,24 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
       {field('Título', title, setTitle)}
       {field('Autor', author, setAuthor)}
       {field('Gênero', genre, setGenre)}
-      {field('Páginas', pages, setPages, true)}
+      {field('Páginas', pages, setPages, 'number-pad')}
       {field('Série (opcional)', series, setSeries)}
-      {field('Número na série', seriesIndex, setSeriesIndex, true)}
+      {field('Número na série', seriesIndex, setSeriesIndex, 'decimal-pad')}
+      {invalidVolume ? <Text variant="small" accessibilityLiveRegion="polite">Informe um número maior que zero ou deixe em branco.</Text> : null}
       {field('Tags separadas por vírgula', tags, setTags)}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
           label="Salvar"
           variant="accent"
-          onPress={() => {
+          onPress={invalidVolume ? undefined : () => {
             void updateBookInfo(book, {
               title,
               author,
               genre,
               pages: Number(pages.replace(/\D/g, '')),
               series,
-              seriesIndex: Number(seriesIndex.replace(/\D/g, '')),
+              seriesIndex: volume ?? 0,
               tags: parseTags(tags),
             });
             onClose();
