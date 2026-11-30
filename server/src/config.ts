@@ -47,7 +47,7 @@ function num(v: string | undefined, fallback: number): number {
 
 const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary'];
 
-/** `LUME_OPDS_FEEDS="standardebooks=https://standardebooks.org/feeds/opds,casa=http://100.64.0.2:8080/opds"` */
+/** `LUME_OPDS_FEEDS="casa=http://100.64.0.2:8080/opds"` */
 export function parseOpdsFeeds(raw: string | undefined): OpdsFeed[] {
   const out: OpdsFeed[] = [];
   for (const part of (raw ?? '').split(',')) {

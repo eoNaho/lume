@@ -49,11 +49,11 @@ Os livros entram no catálogo de dois jeitos:
 |---|---|---|
 | `gutenberg` | Project Gutenberg (domínio público), EPUB | `LUME_PROVIDERS` (ligada por padrão) |
 | `openlibrary` | Open Library / Internet Archive, **só acesso público** (domínio público e licenças abertas), EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
-| qualquer nome | **OPDS**: o padrão de catálogos de e-books (Standard Ebooks, Calibre, Calibre-Web, o seu próprio) | `LUME_OPDS_FEEDS` |
+| qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
 
 ```env
 LUME_PROVIDERS=gutenberg,openlibrary        # vazio = nenhuma fonte embutida
-LUME_OPDS_FEEDS=standardebooks=https://standardebooks.org/feeds/opds,casa=http://100.64.0.2:8080/opds
+LUME_OPDS_FEEDS=casa=http://100.64.0.2:8080/opds
 LUME_PROVIDER_IMPORT=users                  # users = qualquer pessoa logada | admin = só administradores
 LUME_PROVIDER_MAX_MB=100                    # tamanho máximo de um livro baixado de uma fonte
 LUME_PROVIDER_HOURLY_LIMIT=20               # importações por pessoa por hora (0 = sem limite)

@@ -106,6 +106,7 @@ O workflow confere que a tag bate com a versão do `app.json` (o `npm run releas
 | Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
 | Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |
 | Arquivos | `files` | importar EPUB/PDF/CBZ do aparelho (título, autor, páginas e capa saem de dentro do arquivo); enviar e baixar do servidor na tela do livro |
+| Baixar livros | `server-library` | catálogo compartilhado e fontes habilitadas pelo servidor, com download para a estante e leitura offline |
 | Placar | `ranking` | horas por pessoa (7 dias, mês, ano, tudo), sequência e livros terminados, top 3 no Início |
 
 ## AMOLED
@@ -197,6 +198,8 @@ O backend fica em `server/` (Fastify + SQLite, um contêiner) e fala com o app p
 **O que o servidor faz:** uma conta por pessoa (biblioteca, progresso e horas separados); sincroniza os documentos; guarda os arquivos dos livros; soma as horas de todos os aparelhos da pessoa (sequência e metas), monta o placar e a atividade entre perfis (só de quem deixou "Aparecer no placar" ligado); e faz backup diário do banco e dos arquivos.
 
 **Vários aparelhos:** cada sessão de leitura é gravada com o id do aparelho (`dia-livro-aparelho`), então ler no celular e no tablet no mesmo dia soma em vez de um sobrescrever o outro.
+
+**Baixar livros:** na **Estante**, toque na nuvem. Em **Catálogo**, baixe os livros que já estão no servidor. Em **Fontes**, escolha uma fonte permitida e baixe um título. O servidor o adiciona ao catálogo compartilhado antes de enviá-lo ao seu aparelho. Para compartilhar um arquivo seu, abra seus detalhes e toque em **Publicar no catálogo do servidor**.
 
 **Sem servidor:** o app funciona 100% local; a sincronização só liga depois do login.
 
