@@ -1,4 +1,5 @@
 import type { Book, Note } from '@/domain/types';
+import { highlightPalette } from '../../theme/highlights';
 
 const day = (t: number) => {
   const d = new Date(t);
@@ -23,7 +24,9 @@ export function notesToMarkdown(book: Pick<Book, 'title' | 'author'>, notes: Not
     out.push('');
     if (n.quote.trim()) out.push(quote(n.quote));
     if (n.text?.trim()) out.push('', n.text.trim());
-    out.push('', `— ${n.kind === 'highlight' ? 'grifo' : 'nota'}${n.page > 0 ? `, pág. ${n.page}` : ''}, ${day(n.createdAt)}`);
+    const color = n.kind === 'highlight' && n.color ? highlightPalette[n.color] : undefined;
+    const kind = n.kind === 'highlight' ? (color ? `grifo ${color.marker}` : 'grifo') : 'nota';
+    out.push('', `— ${kind}${n.page > 0 ? `, pág. ${n.page}` : ''}, ${day(n.createdAt)}`);
   }
   return out.join('\n') + '\n';
 }

@@ -46,12 +46,24 @@ export interface Book {
   finishedAt?: number;
 }
 
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+/** Limites da seleção na camada de texto de uma página PDF. */
+export interface PdfHighlightRange {
+  startSpan: number;
+  startOffset: number;
+  endSpan: number;
+  endOffset: number;
+}
+
 export interface Note {
   id: string;
   bookId: string;
   kind: 'highlight' | 'note';
   quote: string;
   text?: string;
+  color?: HighlightColor;
+  pdfRange?: PdfHighlightRange;
   page: number;
   chapter?: string;
   createdAt: number;

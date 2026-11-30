@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SEARCH_JS, buildPdfDocument } from '../src/data/books/pdfHtml';
+import { SEARCH_JS, buildPdfDocument, isPdfHighlightRange } from '../src/data/books/pdfHtml';
 import { findSnippets } from '../src/data/books/search';
 
 // a busca que roda dentro da página do PDF precisa dar o mesmo resultado que a do app (EPUB)
@@ -33,6 +33,17 @@ test('a página do PDF monta JavaScript válido (ponte com busca e sumário)', (
   assert.doesNotThrow(() => new Function(scripts[2])); // só compila; não executa (não há DOM aqui)
   assert.match(scripts[2], /window\.__search=/);
   assert.match(scripts[2], /function loadOutline/);
+  assert.match(scripts[2], /renderTextLayer/);
+  assert.match(scripts[2], /replace\(\/\\s\+/);
+  assert.match(html, /data-color="blue"/);
+});
+
+test('a âncora PDF exige uma seleção ordenada e não vazia', () => {
+  assert.equal(isPdfHighlightRange({ startSpan: 2, startOffset: 5, endSpan: 3, endOffset: 0 }), true);
+  assert.equal(isPdfHighlightRange({ startSpan: 2, startOffset: 5, endSpan: 2, endOffset: 9 }), true);
+  assert.equal(isPdfHighlightRange({ startSpan: 2, startOffset: 5, endSpan: 2, endOffset: 5 }), false);
+  assert.equal(isPdfHighlightRange({ startSpan: 3, startOffset: 0, endSpan: 2, endOffset: 5 }), false);
+  assert.equal(isPdfHighlightRange({ startSpan: 2, startOffset: -1, endSpan: 3, endOffset: 0 }), false);
 });
 
 // ---- palavra sob o dedo (toque longo no PDF) ----

@@ -22,10 +22,11 @@ import { formatClock, isPaused, newClock, ping, rebase, tick, type Clock } from 
 import { NavigateSheet } from './NavigateSheet';
 import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
+import { HighlightSheet } from './HighlightSheet';
 
 declare module '@/core/routes' {
   interface RouteMap {
-    Reader: { bookId: string };
+    Reader: { bookId: string; passage?: { target: number; mark: string; offset?: number } };
   }
 }
 
@@ -33,11 +34,11 @@ declare module '@/core/routes' {
 const DIM_COLOR = 'rgba(0,0,0,1)';
 
 export function ReaderScreen() {
-  const { bookId } = useRoute<RouteProp<RouteMap, 'Reader'>>().params;
-  return <ReaderSession key={bookId} bookId={bookId} />;
+  const { bookId, passage } = useRoute<RouteProp<RouteMap, 'Reader'>>().params;
+  return <ReaderSession key={bookId} bookId={bookId} passage={passage} />;
 }
 
-function ReaderSession({ bookId }: { bookId: string }) {
+function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const book = useDoc<Book>(COLL.books, bookId);
@@ -49,19 +50,38 @@ function ReaderSession({ bookId }: { bookId: string }) {
   const [sheet, setSheet] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [tools, setTools] = useState<ReaderTools | null>(null);
-  const [showContext, setShowContext] = useState(() => !!reminder || !!latestHighlight);
+  const [showContext, setShowContext] = useState(() => !passage && (!!reminder || !!latestHighlight));
   const [editingReminder, setEditingReminder] = useState<ReadingPosition | null>(null);
+  const [pendingHighlight, setPendingHighlight] = useState<Pick<Note, 'quote' | 'page' | 'chapter' | 'pdfRange'> | null>(null);
   const [referenceReturn, setReferenceReturn] = useState<(() => void) | null>(null);
+  const openedPassage = useRef<typeof passage>(undefined);
+  useEffect(() => {
+    if (passage && tools && openedPassage.current !== passage) {
+      openedPassage.current = passage;
+      setShowContext(false);
+      tools.goTo(passage.target, passage.mark, passage.offset);
+    }
+  }, [passage, tools]);
   const consulting = useRef(false);
   /** Salto para uma página marcada: o motor é remontado já abrindo ali. */
   const [jump, setJump] = useState<{ page: number; n: number } | null>(null);
 
   const theme = readerThemes[prefs.readerTheme] ?? readerThemes[3];
   const engine = book ? registry.formatFor(book.format) : undefined;
-  const highlights = useMemo(
-    () => notes.filter((n) => n.bookId === bookId && n.kind === 'highlight').map((n) => n.quote),
+  const bookHighlights = useMemo(
+    () => notes.filter((n) => n.bookId === bookId && n.kind === 'highlight'),
     [notes, bookId],
   );
+  const highlights = useMemo(() => bookHighlights.map((note) => note.quote), [bookHighlights]);
+  const highlightColors = useMemo(
+    () => Object.fromEntries(bookHighlights.flatMap((note) =>
+      note.color ? [[note.quote, note.color] as const] : [],
+    )),
+    [bookHighlights],
+  );
+  const pdfHighlights = useMemo(() => book?.format === 'pdf'
+    ? bookHighlights.filter((note) => note.pdfRange).map(({ id, page, color, pdfRange }) => ({ id, page, color, pdfRange }))
+    : undefined, [book?.format, bookHighlights]);
   const marks = useMemo(() => allMarks.filter((m) => m.bookId === bookId), [allMarks, bookId]);
 
   // Refs para o motor poder chamar callbacks estáveis sem reler o livro a cada página.
@@ -119,14 +139,18 @@ function ReaderSession({ bookId }: { bookId: string }) {
     setCurrent(page);
   }, []);
 
-  const onHighlight = useCallback(
-    (quote: string, page: number, chapter?: string) => {
+  const onHighlight = useCallback<NonNullable<ReaderEngineProps['onHighlight']>>(
+    (quote, page, chapter, pdfRange) => {
       const b = bookRef.current;
-      if (!b || highlights.includes(quote)) return;
-      haptic.success();
-      void addNote({ bookId: b.id, kind: 'highlight', quote, page, chapter });
+      if (!b) return;
+      const exists = pdfRange ? bookHighlights.some((note) => {
+        const range = note.pdfRange;
+        return note.page === page && range && range.startSpan === pdfRange.startSpan && range.startOffset === pdfRange.startOffset
+          && range.endSpan === pdfRange.endSpan && range.endOffset === pdfRange.endOffset;
+      }) : highlights.includes(quote);
+      if (!exists) setPendingHighlight((pending) => pending ?? { quote, page, chapter, pdfRange });
     },
-    [highlights],
+    [bookHighlights, highlights],
   );
 
   const onWord = useCallback((word: string, context?: string) => {
@@ -213,6 +237,8 @@ function ReaderSession({ bookId }: { bookId: string }) {
             onWord={onWord}
             onReferenceReturn={onReferenceReturn}
             highlights={highlights}
+            highlightColors={highlightColors}
+            pdfHighlights={pdfHighlights}
             onTools={setTools}
           />
         ) : (
@@ -250,6 +276,19 @@ function ReaderSession({ bookId }: { bookId: string }) {
 
       <Slot name="reader.overlay" props={{ book, tools }} />
       <SettingsSheet open={sheet} onClose={() => setSheet(false)} />
+      {pendingHighlight ? (
+        <HighlightSheet
+          quote={pendingHighlight.quote}
+          initialColor={prefs.highlightColor ?? 'yellow'}
+          onClose={() => setPendingHighlight(null)}
+          onSave={async (color, text) => {
+            await addNote({ ...pendingHighlight, bookId, kind: 'highlight', color, text: text || undefined });
+            usePrefs.getState().set({ highlightColor: color });
+            setPendingHighlight(null);
+            haptic.success();
+          }}
+        />
+      ) : null}
       {editingReminder ? (
         <ReminderEditor bookId={bookId} reminder={reminder} position={editingReminder} onClose={() => setEditingReminder(null)} />
       ) : null}

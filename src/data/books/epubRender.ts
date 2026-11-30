@@ -2,6 +2,8 @@ import { bytesToBase64 } from './base64';
 import { resolvePath, type EpubPackage } from './epub';
 import type { EpubPosition } from './epubNavigation';
 import type { ZipFile } from './zip';
+import type { HighlightColor } from '../../domain/types';
+import { highlightColors, highlightPalette } from '../../theme/highlights';
 
 /**
  * Transforma um capítulo de EPUB em uma página HTML autossuficiente para a WebView:
@@ -26,6 +28,7 @@ export interface RenderOpts {
 export interface RenderCfg extends EpubPosition {
   documentId?: number;
   highlights: string[];
+  highlightColors?: Record<string, HighlightColor>;
 }
 
 const MIME: Record<string, string> = {
@@ -120,7 +123,10 @@ export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
   img{display:block;margin:1em auto}
   pre,code{white-space:pre-wrap}
   mark.lume{background:${theme.highlight}!important;color:inherit!important;border-radius:3px}
+  ${highlightColors.map((color) => `mark.lume[data-lume-color="${color}"]{background:${highlightPalette[color][theme.bg === '#000000' ? 'dark' : 'light']}!important;color:${theme.fg}!important}`).join('\n')}
   ::selection{background:${theme.highlight}}
+  ::highlight(lume-search){background:${theme.highlight};text-decoration:underline}
+  .lume-search-box{position:absolute;pointer-events:none;box-sizing:border-box;border-bottom:2px solid ${theme.fg}}
   `;
 }
 
@@ -188,15 +194,24 @@ const BRIDGE = `
     },single?600:900);
   });
 
-  function mark(q){
+  function mark(q,color){
     if(!q) return false;
+    var marks=document.querySelectorAll('mark.lume');
+    for(var j=0;j<marks.length;j++){
+      if(marks[j].textContent===q){
+        if(color) marks[j].dataset.lumeColor=color;
+        return true;
+      }
+    }
     var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null);
     var n;
     while((n=w.nextNode())){
       var i=n.nodeValue.indexOf(q);
       if(i<0||(n.parentNode&&n.parentNode.className==='lume')) continue;
       var r=document.createRange(); r.setStart(n,i); r.setEnd(n,i+q.length);
-      var m=document.createElement('mark'); m.className='lume'; r.surroundContents(m); return true;
+      var m=document.createElement('mark'); m.className='lume';
+      if(color) m.dataset.lumeColor=color;
+      r.surroundContents(m); return true;
     }
     return false;
   }
@@ -212,6 +227,73 @@ const BRIDGE = `
     post({t:'speech',text:out.join('\\n')});
   };
   window.__mark=mark;
+  function foldMatch(text){
+    return text.replace(/[\\u00c0-\\u024f]/g,function(ch){return ch.normalize('NFD')[0]||ch;}).toLowerCase();
+  }
+  window.__focusMatch=function(query,preferredOffset){
+    var words=foldMatch(query.trim()).split(/\\s+/).filter(Boolean);
+    if(!words.length) return;
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,{
+      acceptNode:function(node){
+        if(node.nodeType===3||node.tagName==='BR') return NodeFilter.FILTER_ACCEPT;
+        if(node.tagName==='SCRIPT'||node.tagName==='STYLE') return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_SKIP;
+      }
+    });
+    var n,block,last=null,text='',nodes=[];
+    while((n=w.nextNode())){
+      if(n.nodeType===1){text+=' ';continue;}
+      block=n.parentElement.closest(selector);
+      if(text&&block!==last) text+=' ';
+      nodes.push({node:n,start:text.length});
+      text+=n.nodeValue; last=block;
+    }
+    var pattern=words.map(function(word){
+      return Array.from(word).map(function(ch){return /[a-z0-9]/i.test(ch)?ch:'\\\\u{'+ch.codePointAt(0).toString(16)+'}';}).join('');
+    }).join('\\\\s+');
+    var re=new RegExp(pattern,'gu'), folded=foldMatch(text), hit=re.exec(folded);
+    if(!hit) return;
+    if(typeof preferredOffset==='number'){
+      var at=0,count=0,closest=Infinity,candidate=hit;
+      do{
+        count+=text.slice(at,candidate.index).replace(/\\s+/g,' ').length;
+        at=candidate.index;
+        var delta=Math.abs(count-preferredOffset);
+        if(delta>=closest) break;
+        hit=candidate;closest=delta;
+      }while((candidate=re.exec(folded)));
+    }
+    var start=hit.index,end=start+hit[0].length;
+    var first=nodes.find(function(p){return start>=p.start&&start<p.start+p.node.length;});
+    var lastNode=nodes.find(function(p){return end>p.start&&end<=p.start+p.node.length;});
+    if(!first||!lastNode) return;
+    var range=document.createRange();
+    range.setStart(first.node,start-first.start);range.setEnd(lastNode.node,end-lastNode.start);
+    document.querySelectorAll('.lume-search-box').forEach(function(el){el.remove();});
+    if(window.CSS&&CSS.highlights&&window.Highlight) CSS.highlights.set('lume-search',new Highlight(range));
+    else Array.from(range.getClientRects()).forEach(function(rect){
+      var el=document.createElement('div');el.className='lume-search-box';
+      el.style.left=(rect.left+window.scrollX)+'px';el.style.top=(rect.top+window.scrollY)+'px';
+      el.style.width=rect.width+'px';el.style.height=rect.height+'px';
+      document.body.appendChild(el);
+    });
+    var focus=range.getBoundingClientRect();
+    window.scrollTo(0,window.scrollY+focus.top-window.innerHeight*0.3);
+    return true;
+  };
+  window.__openPassage=function(query,offset,fallbackRatio){
+    if(!window.__focusMatch(query,offset)&&typeof fallbackRatio==='number'){
+      window.scrollTo(0,fallbackRatio*maxScroll());
+    }
+    post({t:'scroll',p:position(),rebase:true});
+  };
+  window.__syncHighlights=function(id,quotes,colors){
+    if(id!==cfg.v) return;
+    quotes.forEach(function(q){
+      var color=colors&&Object.prototype.hasOwnProperty.call(colors,q)?colors[q]:null;
+      mark(q,color);
+    });
+  };
 
   function restore(){
     var p=cfg.p, anchor=p.anchor, saved=p.paragraph;
@@ -221,7 +303,7 @@ const BRIDGE = `
     window.scrollTo(0,block?window.scrollY+block.getBoundingClientRect().top-saved.viewportOffset:p.ratio*maxScroll());
   }
   function start(){
-    (cfg.hl||[]).forEach(mark);
+    window.__syncHighlights(cfg.v,cfg.hl||[],cfg.colors);
     restore();
     setTimeout(function(){
       restore();
@@ -236,9 +318,18 @@ const BRIDGE = `
 })();
 `;
 
+export function syncHighlightsScript(documentId: number, quotes: string[], colors?: Record<string, HighlightColor>): string {
+  return `window.__syncHighlights?.(${documentId},${escapeScript(JSON.stringify(quotes))},${escapeScript(JSON.stringify(colors ?? {}))});true;`;
+}
+
+export function openPassageScript(text: string, offset?: number, ratio?: number): string {
+  const args = [text, Number.isFinite(offset) ? offset : null, Number.isFinite(ratio) ? ratio : null];
+  return `window.__openPassage?.(...${escapeScript(JSON.stringify(args))});true;`;
+}
+
 export function buildDocument(body: string, bookCss: string, opts: RenderOpts, cfg: RenderCfg): string {
-  const { documentId, highlights, ...position } = cfg;
-  const json = escapeScript(JSON.stringify({ p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) }, v: documentId, hl: highlights }));
+  const { documentId, highlights, highlightColors: colors, ...position } = cfg;
+  const json = escapeScript(JSON.stringify({ p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) }, v: documentId, hl: highlights, colors }));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>${bookCss}</style><style>${readerCss(opts)}</style></head><body>${body}
 <script>window.__cfg=${json};</script><script>${BRIDGE}</script></body></html>`;

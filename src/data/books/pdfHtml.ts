@@ -1,8 +1,12 @@
+import { highlightColors, highlightPalette } from '../../theme/highlights';
+import type { PdfHighlightRange } from '../../domain/types';
+import { PDF_PAGE_TEXT_JS } from './pdfExtractionHtml';
+
 /**
  * Página HTML que desenha um PDF com pdf.js dentro da WebView. O pdf.js é embutido (funciona offline).
  * App → página: `__load(base64, pagina)`, `__goto(n)`, `__turn(±1)`.
  * App → página também: `__search(id, texto)`.
- * Página → app: pages (total), page (atual), toc (sumário), search (resultados), word (toque longo numa palavra), error.
+ * Página → app: pages, page, toc, search, word, highlight (trecho e âncora) e error.
  */
 
 export interface PdfTheme {
@@ -45,29 +49,139 @@ function lumeWordAt(boxes,px,py){
 const BRIDGE = `
 ${SEARCH_JS}
 ${WORD_AT_JS}
+${PDF_PAGE_TEXT_JS}
 (function(){
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+  var layer=document.getElementById('text'), paint=document.getElementById('marks');
   var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null;
+  var spans=[], marks=[], searchRange=null, selectionTimer, textReady=false;
   function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   // O worker vai como script comum: o pdf.js o usa no modo principal, sem depender de Web Worker/Blob (varia entre WebViews).
   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.js';
 
-  function show(n){
+  function drawMarks(){
+    paint.replaceChildren();
+    if(!textReady) return;
+    var origin=paint.getBoundingClientRect();
+    function draw(r,color){
+      var a=spans[r.startSpan]&&spans[r.startSpan].firstChild;
+      var b=spans[r.endSpan]&&spans[r.endSpan].firstChild;
+      if(!a||!b||r.startOffset>a.length||r.endOffset>b.length) return;
+      var range=document.createRange();
+      range.setStart(a,r.startOffset);range.setEnd(b,r.endOffset);
+      var first;
+      Array.from(range.getClientRects()).forEach(function(rect){
+        if(!rect.width||!rect.height) return;
+        var block=document.createElement('div');
+        if(color) block.dataset.color=color;
+        block.style.left=(rect.left-origin.left)+'px';block.style.top=(rect.top-origin.top)+'px';
+        block.style.width=rect.width+'px';block.style.height=rect.height+'px';
+        paint.appendChild(block);
+        if(!first)first=block;
+      });
+      return first;
+    }
+    marks.forEach(function(item){
+      if(item.page===cur&&item.pdfRange) draw(item.pdfRange,item.color);
+    });
+    if(searchRange)return draw(searchRange,'yellow');
+  }
+  window.__pdfHighlights=function(value){marks=value;drawMarks();};
+
+  function renderText(page,vp){
+    layer.style.setProperty('--scale-factor',vp.scale);
+    return page.getTextContent().then(function(content){
+      return pdfjsLib.renderTextLayer({
+        textContentSource:content,container:layer,viewport:vp,textDivs:spans
+      }).promise;
+    }).then(function(){
+      spans.forEach(function(span,index){span.dataset.span=String(index);});
+      textReady=true;drawMarks();
+    }).catch(function(){layer.replaceChildren();});
+  }
+
+  function findPassage(query,preferredOffset){
+    var words=lumeFold(query.trim()).split(/\\s+/).filter(Boolean);
+    if(!words.length)return null;
+    var starts=[],text='';
+    spans.forEach(function(span,index){
+      if(index>0)text+=' ';
+      starts.push(text.length);
+      text+=span.textContent;
+    });
+    var pattern=words.map(function(word){
+      return Array.from(word).map(function(ch){return '\\\\u{'+ch.codePointAt(0).toString(16)+'}';}).join('');
+    }).join('\\\\s+');
+    var re=new RegExp(pattern,'gu'),folded=lumeFold(text),hit=re.exec(folded);
+    if(!hit)return null;
+    if(typeof preferredOffset==='number'){
+      var at=0,count=0,closest=Infinity,candidate=hit;
+      do{
+        var before=text.slice(at,candidate.index).replace(/\\s+/g,' ');
+        count+=(at===0?before.trimStart():before).length;
+        at=candidate.index;
+        var delta=Math.abs(count-preferredOffset);
+        if(delta>=closest)break;
+        hit=candidate;closest=delta;
+      }while((candidate=re.exec(folded)));
+    }
+    var start=hit.index,end=start+hit[0].length;
+    var a=starts.findIndex(function(pos,i){return start>=pos&&start<pos+spans[i].textContent.length;});
+    var b=starts.findIndex(function(pos,i){return end>pos&&end<=pos+spans[i].textContent.length;});
+    if(a<0||b<0)return null;
+    return {startSpan:a,startOffset:start-starts[a],endSpan:b,endOffset:end-starts[b]};
+  }
+
+  function endpoint(node,offset){
+    var element=node.nodeType===3?node.parentElement:node;
+    if(!element||!layer.contains(element)||!element.hasAttribute('data-span')) return null;
+    return {index:Number(element.dataset.span),offset:node.nodeType===3?offset:(offset?element.textContent.length:0)};
+  }
+  document.addEventListener('selectionchange',function(){
+    clearTimeout(selectionTimer);
+    if(!textReady) return;
+    var s=window.getSelection();
+    if(!s.rangeCount||s.isCollapsed) return;
+    selectionTimer=setTimeout(function(){
+      if(!textReady||!s.rangeCount||s.isCollapsed) return;
+      var range=s.getRangeAt(0);
+      var start=endpoint(range.startContainer,range.startOffset),end=endpoint(range.endContainer,range.endOffset);
+      if(!start||!end) return;
+      var quote=String(s).replace(/\\s+/g,' ').trim();
+      if(/^\\S{1,40}$/.test(quote)){
+        post({t:'word',q:quote,c:spans[start.index].textContent});
+      }else if(quote.length>=8){
+        post({t:'highlight',q:quote.slice(0,600),p:cur,r:{startSpan:start.index,startOffset:start.offset,endSpan:end.index,endOffset:end.offset}});
+      }else{return;}
+      s.removeAllRanges();
+    },/^\\S{1,40}$/.test(String(s).trim())?700:1000);
+  });
+
+  function show(n,match){
     if(!pdf) return;
     n=Math.max(1,Math.min(pdf.numPages,n));
-    if(busy){pending=n;return;}
+    if(busy){pending={page:n,match:match};return;}
     busy=true; cur=n;
+    textReady=false;clearTimeout(selectionTimer);window.getSelection().removeAllRanges();
+    spans=[];searchRange=null;layer.replaceChildren();paint.replaceChildren();
     pdf.getPage(n).then(function(p){
       var w=document.documentElement.clientWidth;
       var base=p.getViewport({scale:1});
-      var scale=(w/base.width)*Math.min(2,window.devicePixelRatio||1);
-      var vp=p.getViewport({scale:scale});
-      curPage=p; curVp=vp;
-      canvas.width=vp.width; canvas.height=vp.height;
-      return p.render({canvasContext:ctx,viewport:vp}).promise;
+      var vp=p.getViewport({scale:w/base.width}), density=Math.min(2,window.devicePixelRatio||1);
+      curPage=p; curVp=p.getViewport({scale:vp.scale*density});
+      canvas.width=curVp.width; canvas.height=curVp.height;
+      canvas.style.height=vp.height+'px';
+      return p.render({canvasContext:ctx,viewport:vp,transform:[density,0,0,density,0,0]}).promise
+        .then(function(){return renderText(p,vp);});
     }).then(function(){
-      busy=false; window.scrollTo(0,0); post({t:'page',p:cur});
-      if(pending!==null){var q=pending;pending=null;show(q);}
+      busy=false; window.scrollTo(0,0);
+      if(match&&textReady){
+        searchRange=findPassage(match.text,match.offset);
+        var target=drawMarks();
+        if(target)window.scrollTo(0,Math.max(0,target.offsetTop-window.innerHeight*0.3));
+      }
+      post({t:'page',p:cur,rebase:!!match});
+      if(pending!==null){var q=pending;pending=null;show(q.page,q.match);}
     }).catch(function(e){busy=false;post({t:'error',m:String(e&&e.message||e)});});
   }
 
@@ -80,7 +194,7 @@ ${WORD_AT_JS}
       }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
     }catch(e){post({t:'error',m:String(e&&e.message||e)});}
   };
-  window.__goto=show;
+  window.__goto=function(page,text,offset){show(page,text?{text:text,offset:offset}:null);};
   // texto da página atual, para a leitura em voz alta
   window.__speech=function(){
     if(!curPage){post({t:'speech',text:''});return;}
@@ -97,7 +211,7 @@ ${WORD_AT_JS}
       if(i>pdf.numPages||hits.length>=80){post({t:'search',id:id,hits:hits});return;}
       var n=i++;
       pdf.getPage(n).then(function(p){return p.getTextContent();}).then(function(tc){
-        var text=tc.items.map(function(it){return it.str;}).join(' ').replace(/\\s+/g,' ').trim();
+        var text=lumePageText(tc.items);
         lumeSnippets(text,q,2,40).forEach(function(s){hits.push({p:n,s:s});});
         next();
       }).catch(next);
@@ -130,7 +244,7 @@ ${WORD_AT_JS}
   }
   window.__turn=function(d){show(cur+d);};
 
-  // Toque longo numa palavra: o PDF é um canvas (sem texto selecionável), então achamos o texto pela posição.
+  // Fallback do dicionário caso a camada de seleção não consiga ser desenhada.
   function wordAtPoint(x,y){
     if(!curPage||!curVp) return;
     var page=curPage, vp=curVp, r=canvas.getBoundingClientRect();
@@ -147,7 +261,7 @@ ${WORD_AT_JS}
   var down=null, hold=null;
   window.addEventListener('touchstart',function(e){
     var p=e.changedTouches[0];down={x:p.clientX,y:p.clientY,t:Date.now()};
-    clearTimeout(hold); hold=setTimeout(function(){ if(down){var d=down;down=null;wordAtPoint(d.x,d.y);} },500);
+    clearTimeout(hold); hold=setTimeout(function(){ if(down&&!busy&&!textReady){var d=down;down=null;wordAtPoint(d.x,d.y);} },500);
   },{passive:true});
   window.addEventListener('touchmove',function(e){
     var p=e.changedTouches[0];
@@ -158,7 +272,7 @@ ${WORD_AT_JS}
     if(!down) return; var p=e.changedTouches[0];
     var tap=Date.now()-down.t<280&&Math.abs(p.clientX-down.x)<10&&Math.abs(p.clientY-down.y)<10; down=null;
     var zoomed=window.visualViewport&&window.visualViewport.scale>1.05;
-    if(!tap||zoomed) return;
+    if(!tap||zoomed||String(window.getSelection())) return;
     show(cur+(p.clientX/window.innerWidth<0.35?-1:1));
   },{passive:true});
   post({t:'ready'});
@@ -166,10 +280,28 @@ ${WORD_AT_JS}
 `;
 
 export function buildPdfDocument(pdfJs: string, workerJs: string, theme: PdfTheme): string {
+  const colors = highlightColors.map((color) => `#marks [data-color="${color}"]{background:${highlightPalette[color][theme.invert ? 'dark' : 'light']}}`).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes">
-<style>html,body{margin:0;background:${theme.bg}}canvas{display:block;width:100%;height:auto;${theme.invert ? 'filter:invert(1) hue-rotate(180deg);' : ''}}</style></head>
-<body><canvas id="c"></canvas>
+<style>
+html,body{margin:0;background:${theme.bg}}
+#page{position:relative;isolation:isolate}
+canvas{display:block;width:100%;height:auto;${theme.invert ? 'filter:invert(1) hue-rotate(180deg);' : ''}}
+#text,#marks{position:absolute;inset:0;overflow:hidden}
+#text{line-height:1;text-size-adjust:none;z-index:2;user-select:text;-webkit-user-select:text}
+#text :is(span,br){color:transparent;position:absolute;white-space:pre;transform-origin:0 0}
+#marks{pointer-events:none;mix-blend-mode:${theme.invert ? 'screen' : 'multiply'};z-index:1}
+#marks div{position:absolute;border-radius:2px;background:${highlightPalette.yellow[theme.invert ? 'dark' : 'light']}}
+${colors}
+</style></head>
+<body><main id="page"><canvas id="c"></canvas><div id="marks" aria-hidden="true"></div><div id="text"></div></main>
 <script>${pdfJs.replace(/<\/script/gi, '<\\/script')}</script>
 <script>${workerJs.replace(/<\/script/gi, '<\\/script')}</script>
 <script>${BRIDGE}</script></body></html>`;
+}
+
+export function isPdfHighlightRange(value: unknown): value is PdfHighlightRange {
+  if (!value || typeof value !== 'object') return false;
+  const { startSpan, startOffset, endSpan, endOffset } = value as PdfHighlightRange;
+  if (![startSpan, startOffset, endSpan, endOffset].every((n) => Number.isSafeInteger(n) && n >= 0)) return false;
+  return endSpan > startSpan || (endSpan === startSpan && endOffset > startOffset);
 }

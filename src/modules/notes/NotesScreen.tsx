@@ -6,7 +6,8 @@ import Animated from 'react-native-reanimated';
 import type { RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL, removeNote } from '@/domain/actions';
-import type { Book, Note } from '@/domain/types';
+import type { Book, HighlightColor, Note } from '@/domain/types';
+import { highlightColors, highlightPalette } from '@/theme/highlights';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
@@ -31,14 +32,16 @@ export function NotesScreen() {
   const notes = useDocs<Note>(COLL.notes);
   const books = useDocs<Book>(COLL.books);
   const [filter, setFilter] = useState(0);
+  const [color, setColor] = useState<HighlightColor | null>(null);
   const insets = useSafeAreaInsets();
 
   const rows = useMemo(
     () =>
       notes
         .filter((n) => (!bookId || n.bookId === bookId) && (filter === 0 || (filter === 1 ? n.kind === 'highlight' : n.kind === 'note')))
+        .filter((n) => !color || (n.kind === 'highlight' && n.color === color))
         .sort((a, b) => b.createdAt - a.createdAt),
-    [notes, bookId, filter],
+    [notes, bookId, filter, color],
   );
   const bookTitle = (id: string) => books.find((b) => b.id === id)?.title ?? 'Livro removido';
 
@@ -74,7 +77,10 @@ export function NotesScreen() {
             <PressableScale
               key={f}
               accessibilityState={{ selected: on }}
-              onPress={() => setFilter(i)}
+              onPress={() => {
+                setFilter(i);
+                if (i === 2) setColor(null);
+              }}
               style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
             >
               <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{f}</Text>
@@ -82,6 +88,23 @@ export function NotesScreen() {
           );
         })}
       </Reveal>
+      {filter !== 2 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+          {([null, ...highlightColors] as const).map((value) => (
+            <PressableScale
+              key={value ?? 'all'}
+              accessibilityRole="button"
+              accessibilityState={{ selected: color === value }}
+              onPress={() => setColor(value)}
+              style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 22, backgroundColor: color === value ? accent : c.surface2 }}
+            >
+              <Text variant="small" color={color === value ? c.onAccent : c.text}>
+                {value ? highlightPalette[value].label : 'Todas as cores'}
+              </Text>
+            </PressableScale>
+          ))}
+        </View>
+      ) : null}
     </>
   );
 
@@ -93,7 +116,7 @@ export function NotesScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           <Text variant="body" color="dim" style={{ marginTop: 20 }}>
-            Nada por aqui ainda. Durante a leitura, segure um trecho para grifar.
+            {color ? 'Nenhum grifo com essa cor.' : 'Nada por aqui ainda. Durante a leitura, segure um trecho para grifar.'}
           </Text>
         }
         showsVerticalScrollIndicator={false}
@@ -109,7 +132,9 @@ export function NotesScreen() {
               style={{ backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, borderRadius: 24, padding: 16 }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text variant="label" color="accent">{n.kind === 'highlight' ? 'Grifo' : 'Nota'}</Text>
+                <Text variant="label" color="accent">
+                  {n.kind === 'highlight' ? n.color && highlightPalette[n.color] ? `Grifo · ${highlightPalette[n.color].label}` : 'Grifo' : 'Nota'}
+                </Text>
                 <Text variant="label" color="faint">Pág. {n.page}</Text>
               </View>
               <Text variant="body" size={17} style={{ marginTop: 8, lineHeight: 25 }}>“{n.quote}”</Text>

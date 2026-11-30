@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
-import { renderChapter } from '@/data/books/epubRender';
+import { openPassageScript, renderChapter, syncHighlightsScript } from '@/data/books/epubRender';
 import { EpubReferences, type EpubLocation, type EpubPosition } from '@/data/books/epubNavigation';
 import { openZipFile } from '@/data/books/source';
 import { resolveLink } from '@/data/books/links';
@@ -33,7 +33,7 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
   Math.min(data.pages, Math.max(0, Math.round(((data.cum[index] + ratio * data.weights[index]) / data.total) * data.pages)));
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, onTools, onReferenceReturn }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools, onReferenceReturn }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,10 +44,11 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   // estado "vivo" lido dentro de callbacks, sem recriar o WebView a cada rolagem
   const live = useRef({ place: { index: 0, position: { ratio: 0 } } as EpubLocation, highlights, ready: false, rebase: false, label: undefined as string | undefined });
   live.current.highlights = highlights;
-  const marked = useRef(new Set<string>());
+  const colors = useRef(highlightColors);
+  colors.current = highlightColors;
   const speechWaiter = useRef<((text: string) => void) | null>(null);
   const tocRef = useRef<Awaited<ReturnType<typeof readToc>>>([]);
-  const pendingMark = useRef<string | null>(null);
+  const pendingMark = useRef<{ text: string; offset?: number } | null>(null);
   const references = useRef(new EpubReferences());
   const documentId = useRef(0);
 
@@ -118,13 +119,12 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
     const id = ++documentId.current;
     if (live.current.ready) live.current.rebase = true;
     live.current.ready = false;
-    marked.current = new Set(live.current.highlights);
     renderChapter(
       loaded.zip,
       loaded.pkg,
       chapter.index,
       { theme, fontFamily: FAMILY[fontFamily], fontSize },
-      { ...live.current.place.position, documentId: id, highlights: live.current.highlights },
+      { ...live.current.place.position, documentId: id, highlights: live.current.highlights, highlightColors: colors.current },
     )
       .then((html) => !cancelled && setDocument({ html, id }))
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
@@ -134,15 +134,15 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   }, [loaded, chapter, theme, fontFamily, fontSize]);
 
   // sumário: pula para o início do capítulo escolhido
-  const goTo = useCallback((index: number, mark?: string) => {
+  const goTo = useCallback((index: number, mark?: string, offset?: number) => {
     if (!loaded || index < 0 || index >= loaded.pkg.spine.length) return;
     const fromReference = references.current.active;
     if (fromReference) {
       references.current.clear();
       onReferenceReturn?.(null);
     }
-    pendingMark.current = mark ?? null;
-    open({ index, position: { ratio: 0 } }, fromReference);
+    pendingMark.current = mark ? { text: mark, offset } : null;
+    open({ index, position: { ratio: 0 } }, fromReference || !!mark);
   }, [loaded, onReferenceReturn, open]);
 
   useEffect(() => {
@@ -173,17 +173,13 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
 
   // 3) novos grifos aparecem na hora, sem recarregar
   useEffect(() => {
-    for (const q of highlights) {
-      if (marked.current.has(q)) continue;
-      marked.current.add(q);
-      web.current?.injectJavaScript(`window.__mark&&window.__mark(${JSON.stringify(q)});true;`);
-    }
-  }, [highlights]);
+    if (live.current.ready) web.current?.injectJavaScript(syncHighlightsScript(documentId.current, highlights, highlightColors));
+  }, [highlights, highlightColors]);
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
       if (!loaded) return;
-      let m: { t: string; v: number; p?: EpubPosition; d?: number; q?: string; h?: string; heading?: string; c?: string; text?: string };
+      let m: { t: string; v: number; p?: EpubPosition; d?: number; q?: string; h?: string; heading?: string; c?: string; text?: string; rebase?: boolean };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -194,6 +190,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       if (m.t === 'scroll' || m.t === 'ready') {
         if (m.t === 'ready') {
           live.current.ready = true;
+          web.current?.injectJavaScript(syncHighlightsScript(documentId.current, live.current.highlights, colors.current));
           live.current.label = tocRef.current.find((item) => item.target === index)?.label || m.heading;
         }
         const position = m.p;
@@ -201,10 +198,11 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
         live.current.place = { index, position };
         references.current.report((rebase) => {
           onPage(pageAt(loaded, index, position.ratio), loaded.pages, { rebase, chapter: live.current.label });
-        }, live.current.rebase);
+        }, live.current.rebase || m.rebase === true);
         live.current.rebase = false;
         if (m.t === 'ready' && pendingMark.current) {
-          web.current?.injectJavaScript(`window.__mark&&window.__mark(${JSON.stringify(pendingMark.current)});true;`);
+          const { text, offset } = pendingMark.current;
+          web.current?.injectJavaScript(openPassageScript(text, offset));
           pendingMark.current = null;
         }
       } else if (m.t === 'edge') {
@@ -229,7 +227,6 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       } else if (m.t === 'word' && typeof m.q === 'string' && m.q) {
         onWord?.(m.q, typeof m.c === 'string' ? m.c : undefined);
       } else if (m.t === 'highlight' && m.q) {
-        marked.current.add(m.q);
         onHighlight?.(m.q, pageAt(loaded, index, live.current.place.position.ratio), live.current.label);
       }
     },

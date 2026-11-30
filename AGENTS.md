@@ -52,7 +52,7 @@ Antes de usar qualquer API do Expo ou do React Native, confira a versão em `pac
 - Tudo que lê arquivo e NÃO precisa de React Native fica em `src/data/books/` e ganha teste em `test/`. A parte com `expo-file-system`/WebView fica em `src/modules/reader/engines/`.
 - `WebView` se importa de `@/ui/WebView` (wrapper tipado), nunca direto de `react-native-webview`.
 - Caminho de arquivo é por aparelho e nunca é sincronizado. A capa (`Book.thumb`) é data URI pequena e VAI na sincronização.
-- `engines/pdfjs.generated.ts` é gerado; não edite à mão (veja README, "Formatos de leitura").
+- `src/data/books/pdfjs.generated.ts` é gerado; não edite à mão (veja README, "Formatos de leitura").
 
 ## Temas, efeitos e novos módulos
 

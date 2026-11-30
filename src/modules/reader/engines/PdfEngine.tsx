@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import type { ReaderEngineProps } from '@/core/module';
 import { bytesToBase64 } from '@/data/books/base64';
-import { buildPdfDocument } from '@/data/books/pdfHtml';
+import { buildPdfDocument, isPdfHighlightRange } from '@/data/books/pdfHtml';
 import { setPages } from '@/domain/actions';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
 import { useBookFile } from './useBookFile';
@@ -17,13 +17,20 @@ const isDark = (hex: string) => {
 };
 
 /** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
-export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }: ReaderEngineProps) {
+export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighlight, onTools, pdfHighlights }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const web = useRef<WebViewHandle>(null);
   const bytes = useRef<string | null>(null);
-  const started = useRef(false);
+  const currentPage = useRef(Math.max(1, initialPage || 1));
+  const sendHighlights = useCallback(() => {
+    const items = (pdfHighlights ?? [])
+      .filter((note) => Number.isSafeInteger(note.page) && note.page > 0 && isPdfHighlightRange(note.pdfRange))
+      .map(({ page, color, pdfRange }) => ({ page, color, pdfRange }));
+    web.current?.injectJavaScript(`window.__pdfHighlights?.(${JSON.stringify(items)});true;`);
+  }, [pdfHighlights]);
+  useEffect(sendHighlights, [sendHighlights]);
   // sumário e busca: o pdf.js mora dentro da WebView, então a busca é um pedido (com id) e uma resposta
   const toc = useRef<{ label: string; depth: number; target: number }[]>([]);
   const searches = useRef(new Map<number, (hits: { target: number; snippet: string; where: string }[]) => void>());
@@ -45,7 +52,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
           };
           web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
         }),
-      goTo: (page: number) => web.current?.injectJavaScript(`window.__goto(${Math.max(1, Math.round(page))});true;`),
+      goTo: (page, mark, offset) => web.current?.injectJavaScript(
+        `window.__goto(${Math.max(1, Math.round(page))},${JSON.stringify(mark ?? null)},${JSON.stringify(offset ?? null)});true;`,
+      ),
       search: (q: string) =>
         new Promise((resolve) => {
           const id = ++nextId.current;
@@ -66,7 +75,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
 
   const html = useMemo(() => {
     // lazy: só carrega 1,4 MB de pdf.js quando alguém abre um PDF
-    const { PDF_JS, PDF_WORKER_JS } = require('./pdfjs.generated') as typeof import('./pdfjs.generated');
+    const { PDF_JS, PDF_WORKER_JS } = require('@/data/books/pdfjs.generated') as typeof import('@/data/books/pdfjs.generated');
     return buildPdfDocument(PDF_JS, PDF_WORKER_JS, { bg: theme.bg, invert: isDark(theme.bg) });
   }, [theme.bg]);
 
@@ -83,16 +92,15 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string };
+      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string; r?: unknown; rebase?: boolean };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
         return;
       }
-      if (m.t === 'ready' && bytes.current && !started.current) {
-        started.current = true;
-        const first = Math.max(1, initialPage || 1);
-        web.current?.injectJavaScript(`window.__load(${JSON.stringify(bytes.current)},${first});true;`);
+      if (m.t === 'ready' && bytes.current) {
+        sendHighlights();
+        web.current?.injectJavaScript(`window.__load(${JSON.stringify(bytes.current)},${currentPage.current});true;`);
       } else if (m.t === 'pages' && m.n) {
         void setPages(book, m.n);
         publishTools();
@@ -107,11 +115,18 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
         speechWaiter.current?.(m.text ?? '');
         speechWaiter.current = null;
       } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
-      else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
+      else if (m.t === 'highlight' && typeof m.q === 'string' && m.q.length >= 8 && m.q.length <= 600
+        && m.p === currentPage.current && isPdfHighlightRange(m.r)) {
+        onHighlight?.(m.q, m.p, undefined, m.r);
+      } else if (m.t === 'page' && m.p) {
+        currentPage.current = m.p;
+        onPage(m.p, book.pages, { rebase: m.rebase === true });
+      }
       else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
     },
-    [book, initialPage, onPage, onWord, publishTools],
+    [book, onHighlight, onPage, onWord, publishTools, sendHighlights],
   );
+  const source = useMemo(() => ({ html, baseUrl: 'about:blank' }), [html]);
 
   if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
   if (error) return <EngineMessage theme={theme} title="Não consegui abrir este PDF" body={error} />;
@@ -121,7 +136,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }:
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <WebView
         ref={web}
-        source={{ html, baseUrl: 'about:blank' }}
+        source={source}
         originWhitelist={['*']}
         onMessage={onMessage}
         javaScriptEnabled

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import type { ReaderEngineProps } from '@/core/module';
-import { buildDocument } from '@/data/books/epubRender';
+import { buildDocument, openPassageScript, syncHighlightsScript } from '@/data/books/epubRender';
 import { decodeText, estimateTxtPages, textToHtml } from '@/data/books/txt';
 import { setPages } from '@/domain/actions';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
@@ -18,17 +18,19 @@ const FAMILY = {
  * Leitor de .txt. O texto vira parágrafos HTML e usa a mesma página do EPUB (rolagem, seleção de palavra,
  * grifo, voz alta), como se o livro tivesse um capítulo só. A página é estimada pelo tamanho do texto.
  */
-export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, onTools }: ReaderEngineProps) {
+export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [text, setText] = useState<{ body: string; pages: number } | null>(null);
   const [document, setDocument] = useState<{ html: string; id: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const web = useRef<WebViewHandle>(null);
   const documentId = useRef(0);
-  const marked = useRef(new Set<string>());
+  const pendingPassage = useRef<string | null>(null);
   const speechWaiter = useRef<((text: string) => void) | null>(null);
   const live = useRef({ ratio: 0, ready: false, rebase: false, pages: 1, highlights });
   live.current.highlights = highlights;
+  const colors = useRef(highlightColors);
+  colors.current = highlightColors;
 
   // 1) lê o arquivo
   useEffect(() => {
@@ -59,10 +61,9 @@ export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPa
     const id = ++documentId.current;
     if (live.current.ready) live.current.rebase = true;
     live.current.ready = false;
-    marked.current = new Set(live.current.highlights);
     setDocument({
       id,
-      html: buildDocument(text.body, '', { theme, fontFamily: FAMILY[fontFamily], fontSize }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights }),
+      html: buildDocument(text.body, '', { theme, fontFamily: FAMILY[fontFamily], fontSize }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
     });
   }, [text, theme, fontFamily, fontSize]);
 
@@ -73,8 +74,13 @@ export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPa
     if (!text || !onTools) return;
     onTools({
       toc: [],
-      goTo: (page: number) =>
-        web.current?.injectJavaScript(`window.scrollTo(0,${Math.min(1, Math.max(0, page / text.pages))}*Math.max(0,document.documentElement.scrollHeight-window.innerHeight));true;`),
+      goTo: (page, mark, offset) => {
+        const ratio = Math.min(1, Math.max(0, page / text.pages));
+        const script = mark ? openPassageScript(mark, offset, ratio)
+          : `window.scrollTo(0,${ratio}*Math.max(0,document.documentElement.scrollHeight-window.innerHeight));true;`;
+        if (live.current.ready) web.current?.injectJavaScript(script);
+        else pendingPassage.current = script;
+      },
       readAloud: () =>
         new Promise<string>((resolve) => {
           const timer = setTimeout(() => {
@@ -93,16 +99,12 @@ export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPa
 
   // novos grifos aparecem na hora, sem recarregar
   useEffect(() => {
-    for (const q of highlights) {
-      if (marked.current.has(q)) continue;
-      marked.current.add(q);
-      web.current?.injectJavaScript(`window.__mark&&window.__mark(${JSON.stringify(q)});true;`);
-    }
-  }, [highlights]);
+    if (live.current.ready) web.current?.injectJavaScript(syncHighlightsScript(documentId.current, highlights, highlightColors));
+  }, [highlights, highlightColors]);
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; v: number; p?: { ratio: number }; q?: string; c?: string; text?: string };
+      let m: { t: string; v: number; p?: { ratio: number }; q?: string; c?: string; text?: string; rebase?: boolean };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -110,13 +112,19 @@ export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPa
       }
       if (m?.v !== documentId.current) return;
       if (m.t === 'scroll' || m.t === 'ready') {
-        if (m.t === 'ready') live.current.ready = true;
+        if (m.t === 'ready') {
+          live.current.ready = true;
+          web.current?.injectJavaScript(syncHighlightsScript(documentId.current, live.current.highlights, colors.current));
+          if (pendingPassage.current) {
+            web.current?.injectJavaScript(pendingPassage.current);
+            pendingPassage.current = null;
+          }
+        }
         if (!live.current.ready || !m.p || !Number.isFinite(m.p.ratio)) return;
         live.current.ratio = m.p.ratio;
-        onPage(pageAt(m.p.ratio), live.current.pages, { rebase: live.current.rebase });
+        onPage(pageAt(m.p.ratio), live.current.pages, { rebase: live.current.rebase || m.rebase === true });
         live.current.rebase = false;
       } else if (m.t === 'highlight' && m.q) {
-        marked.current.add(m.q);
         onHighlight?.(m.q, pageAt(live.current.ratio));
       } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
       else if (m.t === 'speech') {

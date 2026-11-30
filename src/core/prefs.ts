@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { docStore, type Doc } from '@/data/docStore';
 import { DEFAULT_ACCENT, type ThemeMode } from '@/theme/tokens';
 import type { CoverEffect } from '@/theme/fx';
+import type { HighlightColor } from '@/domain/types';
 
 /** Preferências do usuário. Ficam na coleção "settings", então também sincronizam. */
 export interface Prefs extends Doc {
@@ -14,6 +15,7 @@ export interface Prefs extends Doc {
   readerTheme: number;
   /** Quanto escurecer a leitura por cima do tema, 0 a 0,6. */
   readerDim: number;
+  highlightColor?: HighlightColor;
   dailyGoalMin: number;
   /** Meta de minutos por semana (últimos 7 dias). */
   weeklyGoalMin: number;

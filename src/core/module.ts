@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { IconName } from '@/ui/Icon';
-import type { Book } from '@/domain/types';
+import type { Book, HighlightColor, Note, PdfHighlightRange } from '@/domain/types';
 import type { ReaderTheme } from '@/theme/tokens';
 
 /**
@@ -34,6 +34,7 @@ export interface ScreenSpec {
  * em uma tela que pertence a OUTRO módulo. Amplie `SlotPropsMap` para criar slots novos.
  */
 export interface SlotPropsMap {
+  'app.background': Record<string, never>;
   'home.header': Record<string, never>;
   'home.body': Record<string, never>;
   'library.actions': Record<string, never>;
@@ -58,7 +59,7 @@ export interface ReaderTools {
   readAloud?: () => Promise<string>;
   toc: { label: string; depth: number; target: number }[];
   /** Vai ao início do capítulo; com `mark`, destaca a primeira ocorrência desse texto. */
-  goTo: (target: number, mark?: string) => void;
+  goTo: (target: number, mark?: string, offset?: number) => void;
   /** Procura um texto no livro inteiro. */
   search?: (query: string) => Promise<{ target: number; snippet: string; /** Rótulo do lugar ("Página 12"); sem ele, a folha mostra "Capítulo N". */ where?: string }[]>;
 }
@@ -74,13 +75,17 @@ export interface ReaderEngineProps {
   /** O motor avisa a cada virada de página. */
   onPage: (page: number, total: number, options?: { rebase?: boolean; chapter?: string }) => void;
   /** Pressão longa num trecho: vira grifo. */
-  onHighlight?: (quote: string, page: number, chapter?: string) => void;
+  onHighlight?: (quote: string, page: number, chapter?: string, pdfRange?: PdfHighlightRange) => void;
   /** Uma palavra selecionada (sem espaço). `context` é o parágrafo em volta, para guardar junto. */
   onWord?: (word: string, context?: string) => void;
   /** Enquanto consulta links internos, oferece o retorno à posição de leitura. */
   onReferenceReturn?: (back: (() => void) | null) => void;
   /** Trechos já grifados, para o motor destacar. */
   highlights: string[];
+  /** Cor escolhida para cada trecho. Grifos antigos usam a cor padrão do leitor. */
+  highlightColors?: Record<string, HighlightColor>;
+  /** Grifos com posição na página, usados pelo PDF. */
+  pdfHighlights?: Pick<Note, 'id' | 'page' | 'color' | 'pdfRange'>[];
   /** O motor entrega (ou retira, com null) o que o leitor pode mostrar além da moldura, como o sumário. */
   onTools?: (tools: ReaderTools | null) => void;
 }

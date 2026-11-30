@@ -64,7 +64,7 @@ export function removeWord(id: string) {
   return docStore.remove(COLL.vocabulary, id);
 }
 
-export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page' | 'chapter' | 'text'>) {
+export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page' | 'chapter' | 'text' | 'color' | 'pdfRange'>) {
   const note: Note = { id: uid('n_'), createdAt: Date.now(), ...input };
   await docStore.put(COLL.notes, note);
   events.emit('note:created', { noteId: note.id, bookId: note.bookId });
