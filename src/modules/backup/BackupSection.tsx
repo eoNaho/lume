@@ -125,7 +125,7 @@ export function BackupSection() {
       </View>
       {AUTOMATIC_BACKUP_AVAILABLE ? <View style={{ borderRadius: 20, padding: 14, backgroundColor: c.surface2, gap: 10 }}>
         <Text variant="title">Backup automático</Text>
-        <Text variant="small" color="dim">Ao abrir o Lume, o app salva uma cópia JSON na pasta escolhida se o intervalo tiver passado. A cópia é legível por quem tem acesso à pasta.</Text>
+        <Text variant="small" color="dim">O Android agenda a cópia quando o intervalo passa. O Lume também verifica ao abrir. Quem tem acesso à pasta pode ler os arquivos JSON.</Text>
         {automatic.folder ? <Text variant="body">{automatic.folder}</Text> : null}
         {automatic.lastBackup ? <Text variant="small" color="dim">Último backup em {new Date(automatic.lastBackup).toLocaleString('pt-BR')}</Text> : null}
         {automatic.error ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{automatic.error}</Text> : null}

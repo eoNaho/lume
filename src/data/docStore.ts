@@ -69,10 +69,14 @@ class DocStore {
   /** Última data conhecida de cada documento. Garante que uma edição local sempre seja mais nova que a já vista. */
   private stamps = new Map<string, number>();
 
-  async init(collections: string[]) {
-    this.db = await SQLite.openDatabaseAsync('lume.db');
+  async init(collections: string[], isolated = false) {
+    this.db = await SQLite.openDatabaseAsync('lume.db', { useNewConnection: isolated });
     await this.db.execAsync(SCHEMA);
     for (const c of new Set(collections)) await this.load(c);
+  }
+
+  async close() {
+    await this.db?.closeAsync();
   }
 
   private async load(collection: string) {
@@ -271,6 +275,11 @@ class DocStore {
     );
   }
 
+  async setMetaIfUnchanged(key: string, previous: string, value: string) {
+    const result = await this.db.runAsync('UPDATE meta SET value = ? WHERE key = ? AND value = ?', [value, key, previous]);
+    return result.changes > 0;
+  }
+
   // ---------- internos ----------
 
   /** Agora, ou 1 ms depois da última versão conhecida, o que for maior (protege contra relógio atrasado). */
@@ -292,3 +301,14 @@ class DocStore {
 }
 
 export const docStore = new DocStore();
+
+/** Carrega coleções num contexto sem interface, sem substituir o cache do app. */
+export async function withLocalDocuments<T>(collections: string[], read: (store: DocStore) => Promise<T>): Promise<T> {
+  const store = new DocStore();
+  try {
+    await store.init(collections, true);
+    return await read(store);
+  } finally {
+    await store.close();
+  }
+}
