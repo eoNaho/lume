@@ -20,6 +20,10 @@ export interface Prefs extends Doc {
   yearGoalBooks: number;
   /** Libera o botão que busca dados do livro na Open Library. Desligado: nada sai do aparelho. */
   onlineMetadata: boolean;
+  /** Libera a consulta de palavras no Wiktionary (a palavra sai do aparelho). Desligado: só o dicionário offline. */
+  dictionaryOnline: boolean;
+  /** Edição do Wiktionary usada na consulta: o idioma das definições. */
+  dictionaryEdition: 'pt' | 'en' | 'es' | 'fr';
   /** Desgaste visual das capas e lombadas. */
   coverEffect: CoverEffect;
   /** Id do tema escolhido ('builtin:…' ou 'th_…'). Vazio = usar `mode` e `accent`. */
@@ -39,6 +43,8 @@ export const defaultPrefs: Prefs = {
   weeklyGoalMin: 150,
   yearGoalBooks: 30,
   onlineMetadata: false,
+  dictionaryOnline: false,
+  dictionaryEdition: 'pt',
   coverEffect: 'vhs',
   themeId: '',
 };

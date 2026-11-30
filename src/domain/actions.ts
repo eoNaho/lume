@@ -6,7 +6,7 @@ import { canMoveCollection, collectionPath } from './collections';
 import { mergeBookMeta, type MetaPatch } from './meta';
 import { planSamplePurge } from './sampleData';
 import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
-import type { Book, Bookmark, Collection, Note, ReadingPosition, ReadingReminder, ReadingSession } from './types';
+import type { Book, Bookmark, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
 export const COLL = {
@@ -16,6 +16,7 @@ export const COLL = {
   collections: 'collections',
   bookmarks: 'bookmarks',
   readingReminders: READING_REMINDERS,
+  vocabulary: 'vocabulary',
 } as const;
 
 /**
@@ -48,6 +49,19 @@ export function toggleFavorite(book: Book) {
 /** Põe o livro no fim da fila "quero ler" ou tira dela. */
 export function setQueued(book: Book, queued: boolean) {
   return docStore.put(COLL.books, { ...book, queuedAt: queued ? Date.now() : undefined });
+}
+
+/** Guarda uma palavra no vocabulário. A mesma palavra (sem diferenciar maiúscula) vira um registro só, com a definição mais recente. */
+export async function saveWord(input: Pick<VocabWord, 'word' | 'definition' | 'bookId' | 'context'>) {
+  const key = input.word.trim().toLowerCase();
+  const old = docStore.snapshot<VocabWord>(COLL.vocabulary).find((w) => w.word.toLowerCase() === key);
+  const word: VocabWord = { ...input, id: old?.id ?? uid('w_'), createdAt: old?.createdAt ?? Date.now() };
+  await docStore.put(COLL.vocabulary, word);
+  return word;
+}
+
+export function removeWord(id: string) {
+  return docStore.remove(COLL.vocabulary, id);
 }
 
 export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page' | 'chapter' | 'text'>) {

@@ -17,7 +17,7 @@ const isDark = (hex: string) => {
 };
 
 /** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
-export function PdfEngine({ book, theme, initialPage, onPage, onTools }: ReaderEngineProps) {
+export function PdfEngine({ book, theme, initialPage, onPage, onWord, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -70,7 +70,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onTools }: ReaderE
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[] };
+      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -90,10 +90,11 @@ export function PdfEngine({ book, theme, initialPage, onPage, onTools }: ReaderE
         const done = searches.current.get(m.id);
         searches.current.delete(m.id);
         done?.((m.hits ?? []).map((h) => ({ target: h.p, snippet: h.s, where: `Página ${h.p}` })));
-      } else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
+      } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
+      else if (m.t === 'page' && m.p) onPage(m.p, book.pages);
       else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
     },
-    [book, initialPage, onPage, publishTools],
+    [book, initialPage, onPage, onWord, publishTools],
   );
 
   if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;

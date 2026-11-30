@@ -124,7 +124,7 @@ export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
   `;
 }
 
-/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), link (href tocado). */
+/** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), word (uma palavra selecionada), link (href tocado). */
 const BRIDGE = `
 (function(){
   var cfg=window.__cfg||{p:{ratio:0},hl:[]}, ready=false;
@@ -173,13 +173,19 @@ const BRIDGE = `
     e.preventDefault(); if(ready) post({t:'link',h:h,p:position(a)});
   },true);
 
+  function around(){
+    var n=window.getSelection().anchorNode, e=n&&(n.nodeType===1?n:n.parentElement), b=e&&e.closest?e.closest(selector):null;
+    return b?String(b.textContent).replace(/\\s+/g,' ').trim().slice(0,240):'';
+  }
   var sel;
   document.addEventListener('selectionchange',function(){
     clearTimeout(sel);
+    var single=/^\\S{1,40}$/.test(String(window.getSelection()).trim());
     sel=setTimeout(function(){
       var s=String(window.getSelection()).replace(/\\s+/g,' ').trim();
-      if(s.length>=8){ post({t:'highlight',q:s.slice(0,600)}); window.getSelection().removeAllRanges(); }
-    },900);
+      if(/^\\S{1,40}$/.test(s)){ post({t:'word',q:s,c:around()}); window.getSelection().removeAllRanges(); }
+      else if(s.length>=8){ post({t:'highlight',q:s.slice(0,600)}); window.getSelection().removeAllRanges(); }
+    },single?600:900);
   });
 
   function mark(q){

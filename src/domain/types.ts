@@ -55,6 +55,18 @@ export interface Note {
   createdAt: number;
 }
 
+/** Palavra guardada na consulta do dicionário. */
+export interface VocabWord {
+  id: string;
+  word: string;
+  /** Definição como estava na tela ao salvar. */
+  definition: string;
+  bookId?: string;
+  /** Trecho do livro onde a palavra apareceu. */
+  context?: string;
+  createdAt: number;
+}
+
 export interface ReadingPosition {
   page: number;
   chapter?: string;

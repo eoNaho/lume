@@ -39,6 +39,8 @@ export interface SlotPropsMap {
   'library.actions': Record<string, never>;
   'book-options.sections': { book: Book };
   'detail.actions': { book: Book };
+  /** Por cima do leitor (folhas e avisos de um módulo). Recebe o livro aberto. */
+  'reader.overlay': { book: Book };
   'settings.sections': Record<string, never>;
 }
 export type SlotName = keyof SlotPropsMap;
@@ -71,6 +73,8 @@ export interface ReaderEngineProps {
   onPage: (page: number, total: number, options?: { rebase?: boolean; chapter?: string }) => void;
   /** Pressão longa num trecho: vira grifo. */
   onHighlight?: (quote: string, page: number, chapter?: string) => void;
+  /** Uma palavra selecionada (sem espaço). `context` é o parágrafo em volta, para guardar junto. */
+  onWord?: (word: string, context?: string) => void;
   /** Enquanto consulta links internos, oferece o retorno à posição de leitura. */
   onReferenceReturn?: (back: (() => void) | null) => void;
   /** Trechos já grifados, para o motor destacar. */

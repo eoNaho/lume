@@ -33,7 +33,7 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
   Math.min(data.pages, Math.max(0, Math.round(((data.cum[index] + ratio * data.weights[index]) / data.total) * data.pages)));
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, highlights, onTools, onReferenceReturn }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, onTools, onReferenceReturn }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -170,7 +170,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
       if (!loaded) return;
-      let m: { t: string; v: number; p?: EpubPosition; d?: number; q?: string; h?: string; heading?: string };
+      let m: { t: string; v: number; p?: EpubPosition; d?: number; q?: string; h?: string; heading?: string; c?: string };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -210,12 +210,14 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
           const next = target.kind === 'anchor' ? index : target.index;
           open({ index: next, position: { ratio: next === index ? origin.ratio : 0, anchor: target.anchor } });
         }
+      } else if (m.t === 'word' && typeof m.q === 'string' && m.q) {
+        onWord?.(m.q, typeof m.c === 'string' ? m.c : undefined);
       } else if (m.t === 'highlight' && m.q) {
         marked.current.add(m.q);
         onHighlight?.(m.q, pageAt(loaded, index, live.current.place.position.ratio), live.current.label);
       }
     },
-    [loaded, onHighlight, onPage, onReferenceReturn, back, open],
+    [loaded, onHighlight, onWord, onPage, onReferenceReturn, back, open],
   );
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);

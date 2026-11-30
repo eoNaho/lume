@@ -2,6 +2,7 @@ import type { LumeModule } from '@/core/module';
 import admin from './admin';
 import bookDetail from './book-detail';
 import collections from './collections';
+import dictionary from './dictionary';
 import explore from './explore';
 import files from './files';
 import home from './home';
@@ -48,4 +49,5 @@ export const modules: LumeModule[] = [
   serverLibrary,
   updates,
   queroLer,
+  dictionary,
 ];

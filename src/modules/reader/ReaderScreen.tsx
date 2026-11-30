@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Slot } from '@/core/Slot';
+import { events } from '@/core/events';
 import type { ReaderEngineProps, ReaderTools } from '@/core/module';
 import { registry } from '@/core/registry';
 import { usePrefs } from '@/core/prefs';
@@ -127,6 +129,11 @@ function ReaderSession({ bookId }: { bookId: string }) {
     [highlights],
   );
 
+  const onWord = useCallback((word: string, context?: string) => {
+    const b = bookRef.current;
+    if (b) events.emit('reader:word', { bookId: b.id, word, context });
+  }, []);
+
   // Ao sair, registra o tempo ativo e as páginas lidas (ignora aberturas de menos de 20 s).
   useEffect(() => {
     const s = session.current;
@@ -203,6 +210,7 @@ function ReaderSession({ bookId }: { bookId: string }) {
             initialPage={jump ? jump.page : startPage}
             onPage={onPage}
             onHighlight={onHighlight}
+            onWord={onWord}
             onReferenceReturn={onReferenceReturn}
             highlights={highlights}
             onTools={setTools}
@@ -240,6 +248,7 @@ function ReaderSession({ bookId }: { bookId: string }) {
         </PressableScale>
       </View>
 
+      <Slot name="reader.overlay" props={{ book }} />
       <SettingsSheet open={sheet} onClose={() => setSheet(false)} />
       {editingReminder ? (
         <ReminderEditor bookId={bookId} reminder={reminder} position={editingReminder} onClose={() => setEditingReminder(null)} />

@@ -2,7 +2,7 @@
  * Página HTML que desenha um PDF com pdf.js dentro da WebView. O pdf.js é embutido (funciona offline).
  * App → página: `__load(base64, pagina)`, `__goto(n)`, `__turn(±1)`.
  * App → página também: `__search(id, texto)`.
- * Página → app: pages (total), page (atual), toc (sumário), search (resultados), error.
+ * Página → app: pages (total), page (atual), toc (sumário), search (resultados), word (toque longo numa palavra), error.
  */
 
 export interface PdfTheme {
@@ -20,11 +20,34 @@ function lumeFold(s){var o='';for(var i=0;i<s.length;i++){var ch=s[i];var b=ch.n
 function lumeSnippets(text,query,max,ctx){var q=lumeFold(query.trim());if(q.length<2)return [];var hay=lumeFold(text),out=[],from=0;while(out.length<max){var i=hay.indexOf(q,from);if(i<0)break;var st=Math.max(0,i-ctx),en=Math.min(text.length,i+q.length+ctx);out.push((st>0?'\u2026':'')+text.slice(st,en).trim()+(en<text.length?'\u2026':''));from=i+q.length;}return out;}
 `;
 
+/**
+ * Palavra sob um ponto da página. `boxes` são os trechos de texto do pdf.js já em pixels do canvas:
+ * {s: texto, x, y: linha de base, w: largura, h: altura}. Devolve {w: palavra, c: trecho inteiro} ou null.
+ * O caractere é estimado pela posição dentro da largura do trecho (o pdf.js não dá a caixa de cada letra).
+ */
+export const WORD_AT_JS = `
+function lumeWordAt(boxes,px,py){
+  var re=/[\\p{L}\\p{N}'’-]/u;
+  for(var i=0;i<boxes.length;i++){
+    var b=boxes[i];
+    if(!b.s||!(b.w>0)||px<b.x||px>b.x+b.w||py<b.y-b.h||py>b.y+b.h*0.3) continue;
+    var k=Math.min(b.s.length-1,Math.max(0,Math.floor((px-b.x)/b.w*b.s.length)));
+    if(!re.test(b.s.charAt(k))) return null;
+    var a=k,z=k;
+    while(a>0&&re.test(b.s.charAt(a-1))) a--;
+    while(z<b.s.length-1&&re.test(b.s.charAt(z+1))) z++;
+    return {w:b.s.slice(a,z+1),c:b.s};
+  }
+  return null;
+}
+`;
+
 const BRIDGE = `
 ${SEARCH_JS}
+${WORD_AT_JS}
 (function(){
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
-  var pdf=null, cur=1, busy=false, pending=null;
+  var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null;
   function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   // O worker vai como script comum: o pdf.js o usa no modo principal, sem depender de Web Worker/Blob (varia entre WebViews).
   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.js';
@@ -39,6 +62,7 @@ ${SEARCH_JS}
       var base=p.getViewport({scale:1});
       var scale=(w/base.width)*Math.min(2,window.devicePixelRatio||1);
       var vp=p.getViewport({scale:scale});
+      curPage=p; curVp=vp;
       canvas.width=vp.width; canvas.height=vp.height;
       return p.render({canvasContext:ctx,viewport:vp}).promise;
     }).then(function(){
@@ -99,9 +123,31 @@ ${SEARCH_JS}
   }
   window.__turn=function(d){show(cur+d);};
 
-  var down=null;
-  window.addEventListener('touchstart',function(e){var p=e.changedTouches[0];down={x:p.clientX,y:p.clientY,t:Date.now()};},{passive:true});
+  // Toque longo numa palavra: o PDF é um canvas (sem texto selecionável), então achamos o texto pela posição.
+  function wordAtPoint(x,y){
+    if(!curPage||!curVp) return;
+    var page=curPage, vp=curVp, r=canvas.getBoundingClientRect();
+    var px=(x-r.left)*canvas.width/r.width, py=(y-r.top)*canvas.height/r.height;
+    page.getTextContent().then(function(tc){
+      var boxes=tc.items.map(function(it){
+        var t=pdfjsLib.Util.transform(vp.transform,it.transform);
+        return {s:it.str,x:t[4],y:t[5],w:it.width*vp.scale,h:Math.sqrt(t[2]*t[2]+t[3]*t[3])};
+      });
+      var hit=lumeWordAt(boxes,px,py);
+      if(hit) post({t:'word',q:hit.w,c:hit.c});
+    }).catch(function(){});
+  }
+  var down=null, hold=null;
+  window.addEventListener('touchstart',function(e){
+    var p=e.changedTouches[0];down={x:p.clientX,y:p.clientY,t:Date.now()};
+    clearTimeout(hold); hold=setTimeout(function(){ if(down){var d=down;down=null;wordAtPoint(d.x,d.y);} },500);
+  },{passive:true});
+  window.addEventListener('touchmove',function(e){
+    var p=e.changedTouches[0];
+    if(down&&(Math.abs(p.clientX-down.x)>10||Math.abs(p.clientY-down.y)>10)){clearTimeout(hold);down=null;}
+  },{passive:true});
   window.addEventListener('touchend',function(e){
+    clearTimeout(hold);
     if(!down) return; var p=e.changedTouches[0];
     var tap=Date.now()-down.t<280&&Math.abs(p.clientX-down.x)<10&&Math.abs(p.clientY-down.y)<10; down=null;
     var zoomed=window.visualViewport&&window.visualViewport.scale>1.05;
