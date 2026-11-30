@@ -66,8 +66,11 @@ function chapterBridge(position: EpubPosition, paragraphTop: number) {
     addEventListener: () => {},
   };
   const paragraph = { getBoundingClientRect: () => ({ top: paragraphTop - window.scrollY }) };
+  const element = () => ({ className: '', textContent: '', style: {}, classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, appendChild: () => {}, addEventListener: () => {} });
   const document = {
     readyState: 'complete',
+    body: element(),
+    createElement: element,
     documentElement: { scrollHeight: 1300 },
     querySelectorAll: () => [paragraph],
     querySelector: () => null,

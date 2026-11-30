@@ -4,6 +4,7 @@ import type { EpubPosition } from './epubNavigation';
 import type { ZipFile } from './zip';
 import type { HighlightColor } from '../../domain/types';
 import { highlightColors, highlightPalette } from '../../theme/highlights';
+import { SELECTION_BRIDGE, selectionCss } from './selectionBridge';
 
 /**
  * Transforma um capítulo de EPUB em uma página HTML autossuficiente para a WebView:
@@ -162,6 +163,7 @@ export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, pag
 
 /** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), word (uma palavra selecionada), speech (texto para ler em voz alta), link (href tocado). */
 const BRIDGE = `
+${SELECTION_BRIDGE}
 (function(){
   var cfg=window.__cfg||{p:{ratio:0},hl:[]}, ready=false;
   function post(o){ if(window.ReactNativeWebView){o.v=cfg.v;window.ReactNativeWebView.postMessage(JSON.stringify(o));} }
@@ -220,19 +222,14 @@ const BRIDGE = `
     e.preventDefault(); if(ready) post({t:'link',h:h,p:position(a),q:String(a.textContent||'').trim().slice(0,80)});
   },true);
 
-  function around(){
-    var n=window.getSelection().anchorNode, e=n&&(n.nodeType===1?n:n.parentElement), b=e&&e.closest?e.closest(selector):null;
+  function around(n){
+    var e=n&&(n.nodeType===1?n:n.parentElement), b=e&&e.closest?e.closest(selector):null;
     return b?String(b.textContent).replace(/\\s+/g,' ').trim().slice(0,240):'';
   }
-  var sel;
-  document.addEventListener('selectionchange',function(){
-    clearTimeout(sel);
-    sel=setTimeout(function(){
-      var s=String(window.getSelection()).replace(/\\s+/g,' ').trim();
-      if(!s||s.length>2000) return;
-      post({t:'select',q:s,c:around()});
-      window.getSelection().removeAllRanges();
-    },700);
+  lumeSelection(document.body,function(range){
+    var s=String(range).replace(/\\s+/g,' ').trim();
+    if(!s||s.length>2000) return;
+    post({t:'select',q:s,c:around(range.startContainer)});
   });
 
   function locateQuote(hay,quote){
@@ -408,6 +405,6 @@ export function buildDocument(body: string, bookCss: string, opts: RenderOpts, c
   const tag = opts.language?.trim().replace(/_/g, '-') ?? '';
   const language = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/i.test(tag) ? tag : 'pt-BR';
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=3,user-scalable=yes">
-<style>${bookCss}</style><style>${readerCss(opts)}</style></head><body>${body}
+<style>${bookCss}</style><style>${readerCss(opts)} body{-webkit-user-select:none;user-select:none}${selectionCss(opts.theme.bg, opts.theme.fg, opts.theme.highlight)}</style></head><body>${body}
 <script>window.__cfg=${json};</script><script>${BRIDGE}</script></body></html>`;
 }

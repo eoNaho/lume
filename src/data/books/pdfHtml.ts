@@ -1,6 +1,7 @@
 import { highlightColors, highlightPalette } from '../../theme/highlights';
 import type { PdfHighlightRange } from '../../domain/types';
 import { PDF_PAGE_TEXT_JS } from './pdfExtractionHtml';
+import { SELECTION_BRIDGE, selectionCss } from './selectionBridge';
 
 /**
  * Página HTML que desenha um PDF com pdf.js dentro da WebView. O pdf.js é embutido (funciona offline).
@@ -11,6 +12,7 @@ import { PDF_PAGE_TEXT_JS } from './pdfExtractionHtml';
 
 export interface PdfTheme {
   bg: string;
+  fg?: string;
   /** Inverter as cores do PDF (tema escuro). */
   invert: boolean;
 }
@@ -61,6 +63,7 @@ function lumeWordAt(boxes,px,py){
 `;
 
 const BRIDGE = `
+${SELECTION_BRIDGE}
 ${SEARCH_JS}
 ${WORD_AT_JS}
 ${CROP_JS}
@@ -69,7 +72,7 @@ ${PDF_PAGE_TEXT_JS}
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   var layer=document.getElementById('text'), paint=document.getElementById('marks');
   var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null, zoom=1, crop=false, flow='page';
-  var spans=[], marks=[], searchRange=null, selectionTimer, textReady=false;
+  var spans=[], marks=[], searchRange=null, textReady=false;
   function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   // O worker vai como script comum: o pdf.js o usa no modo principal, sem depender de Web Worker/Blob (varia entre WebViews).
   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.js';
@@ -152,21 +155,13 @@ ${PDF_PAGE_TEXT_JS}
     if(!element||!layer.contains(element)||!element.hasAttribute('data-span')) return null;
     return {index:Number(element.dataset.span),offset:node.nodeType===3?offset:(offset?element.textContent.length:0)};
   }
-  document.addEventListener('selectionchange',function(){
-    clearTimeout(selectionTimer);
+  lumeSelection(layer,function(range){
     if(!textReady) return;
-    var s=window.getSelection();
-    if(!s.rangeCount||s.isCollapsed) return;
-    selectionTimer=setTimeout(function(){
-      if(!textReady||!s.rangeCount||s.isCollapsed) return;
-      var range=s.getRangeAt(0);
       var start=endpoint(range.startContainer,range.startOffset),end=endpoint(range.endContainer,range.endOffset);
       if(!start||!end) return;
-      var quote=String(s).replace(/\\s+/g,' ').trim();
+      var quote=String(range).replace(/\\s+/g,' ').trim();
       if(!quote||quote.length>2000) return;
       post({t:'select',q:quote,c:spans[start.index].textContent,p:cur,r:{startSpan:start.index,startOffset:start.offset,endSpan:end.index,endOffset:end.offset}});
-      s.removeAllRanges();
-    },700);
   });
 
   function paintPage(p,targetCanvas,targetLayer,targetPaint){
@@ -190,7 +185,7 @@ ${PDF_PAGE_TEXT_JS}
     n=Math.max(1,Math.min(pdf.numPages,n));
     if(busy){pending={page:n,match:match};return;}
     busy=true; cur=n;
-    textReady=false;clearTimeout(selectionTimer);window.getSelection().removeAllRanges();
+    textReady=false;window.getSelection().removeAllRanges();
     spans=[];searchRange=null;layer.replaceChildren();paint.replaceChildren();
     document.body.classList.toggle('scroll',flow==='scroll');
     pdf.getPage(n).then(function(p){
@@ -342,11 +337,12 @@ body.scroll #stack{display:block}
 #stack{display:none}
 canvas{display:block;width:100%;height:auto;${theme.invert ? 'filter:invert(1) hue-rotate(180deg);' : ''}}
 #text,#marks{position:absolute;inset:0;overflow:hidden}
-#text{line-height:1;text-size-adjust:none;z-index:2;user-select:text;-webkit-user-select:text}
+#text{line-height:1;text-size-adjust:none;z-index:2;user-select:none;-webkit-user-select:none}
 #text :is(span,br){color:transparent;position:absolute;white-space:pre;transform-origin:0 0}
 #marks{pointer-events:none;mix-blend-mode:${theme.invert ? 'screen' : 'multiply'};z-index:1}
 #marks div{position:absolute;border-radius:2px;background:${highlightPalette.yellow[theme.invert ? 'dark' : 'light']}}
 ${colors}
+${selectionCss(theme.bg, theme.fg ?? (theme.invert ? '#ffffff' : '#000000'), highlightPalette.yellow[theme.invert ? 'dark' : 'light'])}
 </style></head>
 <body><main id="page"><canvas id="c"></canvas><div id="marks" aria-hidden="true"></div><div id="text"></div></main><div id="stack"></div>
 <script>${pdfJs.replace(/<\/script/gi, '<\\/script')}</script>

@@ -219,7 +219,8 @@
             "extraProguardRules": "# Room e WorkManager instanciam estas classes por reflexão.\n-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n-keep class expo.modules.backgroundtask.BackgroundTaskWork { <init>(android.content.Context, androidx.work.WorkerParameters); }"
           }
         }
-      ]
+      ],
+      "@hzblj/expo-translation"
     ],
     "extra": {
       "eas": {

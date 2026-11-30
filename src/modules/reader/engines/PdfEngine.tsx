@@ -88,7 +88,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   const html = useMemo(() => {
     // lazy: só carrega 1,4 MB de pdf.js quando alguém abre um PDF
     const { PDF_JS, PDF_WORKER_JS } = require('@/data/books/pdfjs.generated') as typeof import('@/data/books/pdfjs.generated');
-    return buildPdfDocument(PDF_JS, PDF_WORKER_JS, { bg: theme.bg, invert: theme.scheme === 'dark' || isDark(theme.bg) });
+    return buildPdfDocument(PDF_JS, PDF_WORKER_JS, { bg: theme.bg, fg: theme.fg, invert: theme.scheme === 'dark' || isDark(theme.bg) });
   }, [theme.bg, theme.scheme]);
 
   useEffect(() => {
