@@ -144,11 +144,13 @@ export interface ReadingSession {
 export type BookStatus = 'unread' | 'reading' | 'finished';
 
 export function statusOf(b: Book): BookStatus {
+  if (b.pages === 0 && b.finishedAt !== undefined) return 'finished';
   if (b.pages > 0 && b.read >= b.pages) return 'finished';
   if (b.read > 0) return 'reading';
   return 'unread';
 }
 
 export function progressOf(b: Book): number {
-  return b.pages === 0 ? 0 : Math.min(1, b.read / b.pages);
+  if (b.pages === 0) return b.finishedAt === undefined ? 0 : 1;
+  return Math.min(1, b.read / b.pages);
 }
