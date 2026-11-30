@@ -90,7 +90,7 @@ export function DictionarySheet({ book }: { book: Book }) {
           <View style={{ gap: 6 }}>
             <Text variant="body">Não achei "{key}".</Text>
             <Text variant="small" color="dim">
-              {online ? 'Nenhum dicionário importado nem o Wiktionary tem esta palavra.' : 'Nenhum dicionário offline tem esta palavra. Importe um nos Ajustes ou consulte o Wiktionary.'}
+              {online ? 'Nenhum dicionário importado nem as fontes online têm esta palavra.' : 'Nenhum dicionário offline tem esta palavra. Importe um nos Ajustes ou consulte online.'}
             </Text>
           </View>
         ) : null}
@@ -99,7 +99,7 @@ export function DictionarySheet({ book }: { book: Book }) {
 
       {outcome && !found && !online && picked ? (
         <Button
-          label={asking ? 'Consultando…' : 'Consultar no Wiktionary'}
+          label={asking ? 'Consultando…' : 'Consultar online'}
           icon="cloud"
           variant="surface"
           onPress={() => {

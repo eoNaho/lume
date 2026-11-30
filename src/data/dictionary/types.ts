@@ -7,7 +7,7 @@ export interface DefSection {
 export interface LookupResult {
   /** A palavra como foi achada (pode ser a forma base: "casas" → "casa"). */
   word: string;
-  source: 'offline' | 'wiktionary';
+  source: 'offline' | 'dicionario-aberto' | 'wiktionary';
   /** Nome do dicionário offline ou da edição do Wiktionary. */
   from: string;
   sections: DefSection[];

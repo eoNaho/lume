@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { Alert, Switch, TextInput, View } from 'react-native';
 import { usePrefs } from '@/core/prefs';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -10,9 +10,10 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Reveal } from '@/ui/Screen';
 import { Segmented } from '@/ui/Segmented';
+import { Sheet } from '@/ui/Sheet';
 import { toast } from '@/ui/Toast';
 import { Text } from '@/ui/Text';
-import { DICT_COLLECTION, importDictionary, removeDictionary, type DictMeta } from './service';
+import { DICT_COLLECTION, importDictionary, importDictionaryFromUrl, removeDictionary, type DictMeta } from './service';
 
 /** Seção "Dicionário" dos Ajustes (slot `settings.sections`). */
 export function DictionarySection() {
@@ -23,6 +24,8 @@ export function DictionarySection() {
   const dicts = useDocs<DictMeta>(DICT_COLLECTION);
   const vocab = useDocs<VocabWord>(COLL.vocabulary);
   const [busy, setBusy] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [link, setLink] = useState('');
   const edition = Math.max(0, WIKTIONARY_EDITIONS.findIndex((e) => e.id === prefs.dictionaryEdition));
 
   const add = async () => {
@@ -33,6 +36,21 @@ export function DictionarySection() {
       if (m) toast.show(`${m.name}: ${m.words.toLocaleString('pt-BR')} palavras`);
     } catch (e) {
       Alert.alert('Não deu para importar o dicionário', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fromLink = async () => {
+    if (busy || !link.trim()) return;
+    setBusy(true);
+    try {
+      const m = await importDictionaryFromUrl(link);
+      setLinkOpen(false);
+      setLink('');
+      toast.show(`${m.name}: ${m.words.toLocaleString('pt-BR')} palavras`);
+    } catch (e) {
+      Alert.alert('Não deu para importar do link', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -56,15 +74,18 @@ export function DictionarySection() {
               <IconButton icon="close" label={`Remover o dicionário ${d.name}`} tone="ghost" onPress={() => void removeDictionary(d)} />
             </View>
           ))}
-          <Button label={busy ? 'Importando…' : 'Importar dicionário'} icon="plus" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => void add()} />
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Button label={busy ? 'Importando…' : 'Importar arquivo'} icon="plus" size="sm" onPress={() => void add()} />
+            <Button label="Importar de um link" icon="download" size="sm" onPress={() => setLinkOpen(true)} />
+          </View>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <Text variant="body" weight={700}>Consultar no Wiktionary</Text>
-            <Text variant="small" color="dim">A palavra selecionada é enviada ao wiktionary.org. Desligado, ele só é consultado quando você pedir.</Text>
+            <Text variant="body" weight={700}>Consultar online</Text>
+            <Text variant="small" color="dim">A palavra selecionada é enviada ao Dicionário Aberto (português) e ao wiktionary.org. Desligado, só quando você pedir na folha.</Text>
           </View>
-          <Switch value={prefs.dictionaryOnline} onValueChange={(v) => set({ dictionaryOnline: v })} accessibilityLabel="Consultar o Wiktionary automaticamente" />
+          <Switch value={prefs.dictionaryOnline} onValueChange={(v) => set({ dictionaryOnline: v })} accessibilityLabel="Consultar dicionários online automaticamente" />
         </View>
         <View style={{ gap: 8 }}>
           <Text variant="small" color="dim">Idioma das definições</Text>
@@ -83,6 +104,29 @@ export function DictionarySection() {
           onPress={() => nav.navigate('Vocabulary', {})}
         />
       </View>
+
+      <Sheet open={linkOpen} onClose={() => setLinkOpen(false)} title="Importar de um link">
+        <Text variant="small" color="dim">
+          Cole o link de um arquivo JSON ou de texto (palavra, TAB, definição). Links do GitHub funcionam: abra o arquivo no GitHub e copie o endereço.
+        </Text>
+        <TextInput
+          value={link}
+          onChangeText={setLink}
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          placeholder="https://github.com/…/dicionario.json"
+          placeholderTextColor={c.faint}
+          accessibilityLabel="Link do dicionário"
+          onSubmitEditing={() => void fromLink()}
+          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontSize: 15 }}
+        />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button label={busy ? 'Baixando…' : 'Importar'} variant="accent" onPress={() => void fromLink()} />
+          <Button label="Cancelar" variant="ghost" onPress={() => setLinkOpen(false)} />
+        </View>
+      </Sheet>
     </Reveal>
   );
 }

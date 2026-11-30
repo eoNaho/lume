@@ -59,8 +59,12 @@ export function parseWiktionary(json: unknown): DefSection[] | null {
   }
   push();
 
-  // limita o total de linhas para a folha não virar um verbete inteiro
-  let left = MAX_LINES;
+  return sections.length ? limitSections(sections) : null;
+}
+
+/** Limita o total de linhas para a folha não virar um verbete inteiro. */
+export function limitSections(sections: DefSection[], max = MAX_LINES): DefSection[] {
+  let left = max;
   const out: DefSection[] = [];
   for (const s of sections) {
     if (left <= 0) break;
@@ -68,5 +72,5 @@ export function parseWiktionary(json: unknown): DefSection[] | null {
     left -= lines.length;
     out.push({ heading: s.heading, lines });
   }
-  return out.length ? out : null;
+  return out;
 }
