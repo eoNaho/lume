@@ -1,5 +1,6 @@
 import { bytesToBase64 } from './base64';
 import { resolvePath, type EpubPackage } from './epub';
+import type { EpubPosition } from './epubNavigation';
 import type { ZipFile } from './zip';
 
 /**
@@ -22,9 +23,8 @@ export interface RenderOpts {
   fontSize: number;
 }
 
-export interface RenderCfg {
-  /** Posição inicial dentro do capítulo, 0..1. */
-  ratio: number;
+export interface RenderCfg extends EpubPosition {
+  documentId?: number;
   highlights: string[];
 }
 
@@ -127,14 +127,28 @@ export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
 /** Ponte WebView ↔ app. Mensagens: scroll (posição), edge (fim/início do capítulo), highlight (trecho selecionado), link (href tocado). */
 const BRIDGE = `
 (function(){
-  var cfg=window.__cfg||{r:0,hl:[]};
-  function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
+  var cfg=window.__cfg||{p:{ratio:0},hl:[]}, ready=false;
+  function post(o){ if(window.ReactNativeWebView){o.v=cfg.v;window.ReactNativeWebView.postMessage(JSON.stringify(o));} }
   function maxScroll(){ return Math.max(0,document.documentElement.scrollHeight-window.innerHeight); }
   function ratio(){ var m=maxScroll(); return m<=0?1:Math.min(1,Math.max(0,window.scrollY/m)); }
+  var selector='p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,div';
+  function position(target){
+    if(!target&&document.elementFromPoint) target=document.elementFromPoint(window.innerWidth/2,36);
+    var p={ratio:ratio()}, e=target&&target.closest?target.closest(selector):null;
+    if(e){
+      var i=Array.prototype.indexOf.call(document.querySelectorAll(selector),e);
+      if(i>=0) p.paragraph={index:i,viewportOffset:e.getBoundingClientRect().top};
+    }
+    return p;
+  }
   var st;
-  window.addEventListener('scroll',function(){clearTimeout(st);st=setTimeout(function(){post({t:'scroll',r:ratio()});},120);},{passive:true});
+  window.addEventListener('scroll',function(){
+    if(!ready) return;
+    clearTimeout(st);st=setTimeout(function(){post({t:'scroll',p:position()});},120);
+  },{passive:true});
 
   function turn(d){
+    if(!ready) return;
     var step=window.innerHeight*0.88, max=maxScroll();
     if(d>0){ if(window.scrollY>=max-4){post({t:'edge',d:1});return;} window.scrollTo(0,Math.min(max,window.scrollY+step)); }
     else { if(window.scrollY<=4){post({t:'edge',d:-1});return;} window.scrollTo(0,Math.max(0,window.scrollY-step)); }
@@ -156,7 +170,7 @@ const BRIDGE = `
     var a=e.target&&e.target.closest?e.target.closest('a'):null;
     if(!a) return;
     var h=a.getAttribute('href'); if(!h) return;
-    e.preventDefault(); post({t:'link',h:h});
+    e.preventDefault(); if(ready) post({t:'link',h:h,p:position(a)});
   },true);
 
   var sel;
@@ -182,14 +196,32 @@ const BRIDGE = `
   }
   window.__mark=mark;
 
-  function restore(){ window.scrollTo(0,cfg.r*maxScroll()); }
-  function start(){ (cfg.hl||[]).forEach(mark); restore(); setTimeout(restore,250); setTimeout(function(){post({t:'ready',r:ratio(),h:document.documentElement.scrollHeight});},300); }
+  function restore(){
+    var p=cfg.p, anchor=p.anchor, saved=p.paragraph;
+    var target=anchor&&(document.getElementById(anchor)||document.getElementsByName(anchor)[0]);
+    if(target){target.scrollIntoView();return;}
+    var block=saved&&document.querySelectorAll(selector)[saved.index];
+    window.scrollTo(0,block?window.scrollY+block.getBoundingClientRect().top-saved.viewportOffset:p.ratio*maxScroll());
+  }
+  function start(){
+    (cfg.hl||[]).forEach(mark);
+    restore();
+    setTimeout(function(){
+      restore();
+      requestAnimationFrame(function(){
+        ready=true;
+        var heading=document.querySelector('h1,h2');
+        post({t:'ready',p:position(),heading:heading?heading.textContent.trim().slice(0,160):undefined});
+      });
+    },250);
+  }
   if(document.readyState==='complete') start(); else window.addEventListener('load',start);
 })();
 `;
 
 export function buildDocument(body: string, bookCss: string, opts: RenderOpts, cfg: RenderCfg): string {
-  const json = escapeScript(JSON.stringify({ r: Math.min(1, Math.max(0, cfg.ratio)), hl: cfg.highlights }));
+  const { documentId, highlights, ...position } = cfg;
+  const json = escapeScript(JSON.stringify({ p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) }, v: documentId, hl: highlights }));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>${bookCss}</style><style>${readerCss(opts)}</style></head><body>${body}
 <script>window.__cfg=${json};</script><script>${BRIDGE}</script></body></html>`;

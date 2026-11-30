@@ -67,9 +67,11 @@ export interface ReaderEngineProps {
   /** Página (0-based) em que o motor deve abrir. */
   initialPage: number;
   /** O motor avisa a cada virada de página. */
-  onPage: (page: number, total: number) => void;
+  onPage: (page: number, total: number, options?: { rebase?: boolean; chapter?: string }) => void;
   /** Pressão longa num trecho: vira grifo. */
-  onHighlight?: (quote: string, page: number) => void;
+  onHighlight?: (quote: string, page: number, chapter?: string) => void;
+  /** Enquanto consulta links internos, oferece o retorno à posição de leitura. */
+  onReferenceReturn?: (back: (() => void) | null) => void;
   /** Trechos já grifados, para o motor destacar. */
   highlights: string[];
   /** O motor entrega (ou retira, com null) o que o leitor pode mostrar além da moldura, como o sumário. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ReaderTools } from '@/core/module';
+import type { ReaderEngineProps, ReaderTools } from '@/core/module';
 import { registry } from '@/core/registry';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
@@ -39,6 +39,8 @@ export function ReaderScreen() {
   const [sheet, setSheet] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [tools, setTools] = useState<ReaderTools | null>(null);
+  const [referenceReturn, setReferenceReturn] = useState<(() => void) | null>(null);
+  const consulting = useRef(false);
   /** Salto para uma página marcada: o motor é remontado já abrindo ali. */
   const [jump, setJump] = useState<{ page: number; n: number } | null>(null);
 
@@ -66,9 +68,9 @@ export function ReaderScreen() {
   useEffect(() => {
     const id = setInterval(() => {
       const now = Date.now();
-      clock.current = tick(clock.current, now, AppState.currentState === 'active');
+      clock.current = tick(clock.current, now, AppState.currentState === 'active' && !consulting.current);
       setElapsed(clock.current.activeMs);
-      setPaused(isPaused(clock.current, now));
+      setPaused(consulting.current || isPaused(clock.current, now));
     }, 1000);
     return () => clearInterval(id);
   }, []);
@@ -78,15 +80,27 @@ export function ReaderScreen() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       const now = Date.now();
-      clock.current = state === 'active' ? rebase(clock.current, now) : tick(clock.current, now, true);
+      clock.current = state === 'active' ? rebase(clock.current, now) : tick(clock.current, now, !consulting.current);
     });
     return () => sub.remove();
   }, []);
 
-  const onPage = useCallback((page: number, _total: number) => {
+  const onReferenceReturn = useCallback((back: (() => void) | null) => {
+    const next = !!back;
+    if (consulting.current !== next) {
+      const now = Date.now();
+      clock.current = tick(clock.current, now, !consulting.current && AppState.currentState === 'active');
+      consulting.current = next;
+      if (!next) clock.current = ping(clock.current, now);
+      setPaused(next);
+    }
+    setReferenceReturn(() => back);
+  }, []);
+
+  const onPage = useCallback<ReaderEngineProps['onPage']>((page, _total, options) => {
     clock.current = ping(clock.current, Date.now());
     const b = bookRef.current;
-    if (b && page > lastPage.current) void setProgress(b, b.read + (page - lastPage.current));
+    if (b && !options?.rebase && page > lastPage.current) void setProgress(b, b.read + (page - lastPage.current));
     lastPage.current = page;
     setCurrent(page);
   }, []);
@@ -105,7 +119,7 @@ export function ReaderScreen() {
   useEffect(() => {
     const s = session.current;
     return () => {
-      clock.current = tick(clock.current, Date.now(), AppState.currentState === 'active');
+      clock.current = tick(clock.current, Date.now(), AppState.currentState === 'active' && !consulting.current);
       const secs = clock.current.activeMs / 1000;
       const b = bookRef.current;
       if (!b || secs < 20) return;
@@ -155,6 +169,16 @@ export function ReaderScreen() {
         </PressableScale>
       </View>
 
+      {referenceReturn ? (
+        <PressableScale
+          onPress={referenceReturn}
+          style={{ alignSelf: 'center', minHeight: 44, marginVertical: 4, paddingHorizontal: 16, borderRadius: 22, backgroundColor: theme.chip, flexDirection: 'row', gap: 8, alignItems: 'center' }}
+        >
+          <Icon name="back" size={16} color={theme.fg} />
+          <Text variant="small" weight={700} color={theme.fg}>Voltar ao texto</Text>
+        </PressableScale>
+      ) : null}
+
       <View style={{ flex: 1 }}>
         {engine ? (
           <engine.Reader
@@ -166,6 +190,7 @@ export function ReaderScreen() {
             initialPage={jump ? jump.page : startPage}
             onPage={onPage}
             onHighlight={onHighlight}
+            onReferenceReturn={onReferenceReturn}
             highlights={highlights}
             onTools={setTools}
           />
