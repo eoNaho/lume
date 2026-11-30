@@ -1,0 +1,38 @@
+name: Relatar um bug
+description: Conte o que falhou e como reproduzir.
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      description: Informe a tela, as ações e se acontece sempre. Para arquivos, informe o formato. Para busca ou download, informe a fonte e a etapa.
+      placeholder: Na Estante, abri Baixar livros, escolhi a fonte e toquei em Baixar.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: O que aconteceu
+      description: Copie a mensagem de erro, se houver.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Versão do Lume, aparelho e sistema
+      description: Se o problema envolver o servidor, informe também a versão dele, se souber.
+      placeholder: Lume 0.1.3, Pixel 7, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Capturas, logs ou arquivo de exemplo
+      description: Opcional. Remova credenciais e dados pessoais. Use arquivos de teste que você possa compartilhar.

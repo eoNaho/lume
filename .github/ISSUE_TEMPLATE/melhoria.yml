@@ -1,0 +1,23 @@
+name: Sugerir uma melhoria
+description: Descreva uma necessidade e o comportamento que resolveria o problema.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: O que você quer fazer no Lume?
+      description: Conte em que situação você sente falta do recurso e como faz isso hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Como a melhoria poderia funcionar?
+      description: Dê um exemplo de uso e indique a tela em que faria sentido.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Opcional. Inclua referências ou condições como leitura offline, tamanho de fonte ou uso de leitor de tela.

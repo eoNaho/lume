@@ -273,9 +273,7 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 
 ## Contribuir
 
-Contribuições são bem-vindas: abra uma issue para discutir uma ideia ou relatar um problema, ou envie um pull request com a mudança. Para mudanças maiores, descreva primeiro o comportamento esperado e o escopo.
-
-Antes de contribuir, leia [`AGENTS.md`](AGENTS.md), que registra as convenções de arquitetura e desenvolvimento. Em especial, cada função vive em `src/modules/<nome>` e módulos não importam uns aos outros. Rode o typecheck e os testes relevantes antes de abrir o pull request; mudanças em `server/` também devem passar pelos testes do servidor.
+O [guia de contribuição](CONTRIBUTING.md) explica como rodar o projeto, verificar mudanças e abrir um pull request. Use os [formulários de issue](https://github.com/eoNaho/lume/issues/new/choose) para relatar um bug ou propor uma melhoria. Para uma primeira contribuição, consulte as [tarefas com a etiqueta `good first issue`](https://github.com/eoNaho/lume/labels/good%20first%20issue).
 
 ## Licença
 
