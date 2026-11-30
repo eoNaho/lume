@@ -141,6 +141,16 @@ const MIGRATIONS: string[] = [
     INSERT INTO library_search(rowid, title, author) VALUES (new.rowid, new.title, new.author);
   END;
   `,
+
+  /* 4 — um link OPDS de leitura revogável por conta */ `
+  CREATE TABLE opds_tokens (
+    user_id      TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    token_hash   TEXT NOT NULL UNIQUE,
+    created_at   INTEGER NOT NULL,
+    last_used_at INTEGER,
+    revoked_at   INTEGER
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

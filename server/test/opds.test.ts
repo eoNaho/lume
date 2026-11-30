@@ -61,7 +61,7 @@ describe('servidor OPDS', () => {
 
   const make = async (opdsServer: boolean) => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lume-opds-'));
-    const built = await buildApp({ dataDir: d, opdsServer, backup: { enabled: false, hour: 4, keep: 2, dir: path.join(d, 'b') } }, { logger: false });
+    const built = await buildApp({ dataDir: d, opdsServer, registration: 'open', backup: { enabled: false, hour: 4, keep: 2, dir: path.join(d, 'b') } }, { logger: false });
     await built.app.inject({
       method: 'POST',
       url: '/v1/auth/register',
@@ -79,7 +79,7 @@ describe('servidor OPDS', () => {
     fs.writeFileSync(tmp, EPUB);
     app.library.insert(
       {
-        id: bookId, title: 'Dom & Casmurro', author: 'Machado de Assis', description: '', language: 'pt', genre: '', format: 'epub',
+        id: bookId, title: 'Dom & Casmurro', author: 'Machado de Assis', description: '', language: 'pt', genre: 'Ficção & prosa', format: 'epub',
         filename: 'dom.epub', mime: 'application/epub+zip', size: EPUB.length, sha256: createHash('sha256').update(EPUB).digest('hex'),
         source: 'upload', source_ref: null, added_by: null,
       },
@@ -134,6 +134,69 @@ describe('servidor OPDS', () => {
     assert.equal((await app.inject({ method: 'GET', url: `/opds/books/${bookId}/cover`, headers: h })).statusCode, 404);
     assert.equal((await app.inject({ method: 'GET', url: '/opds/books/lb_ffffffffffffffff/file', headers: h })).statusCode, 404);
     assert.equal((await app.inject({ method: 'GET', url: '/opds/books/..%2F..%2Fetc%2Fpasswd/file', headers: h })).statusCode, 404);
+  });
+
+  test('link revogável percorre o catálogo e baixa por intervalo sem acessar dados privados', async () => {
+    const login = await app.inject({ method: 'POST', url: '/v1/auth/login', payload: { username: 'ana', password: 'senha-forte-1' } });
+    const ana = { authorization: `Bearer ${login.json().token}` };
+    const register = await app.inject({
+      method: 'POST', url: '/v1/auth/register', payload: { username: 'bia', password: 'senha-forte-2' },
+    });
+    assert.equal(register.statusCode, 201);
+    const bia = { authorization: `Bearer ${register.json().token}` };
+    const privateId = 'livro-privado';
+    const fileBody = Buffer.concat([
+      Buffer.from('--lume\r\nContent-Disposition: form-data; name="file"; filename="privado.epub"\r\nContent-Type: application/epub+zip\r\n\r\n'),
+      EPUB, Buffer.from('\r\n--lume--\r\n'),
+    ]);
+    const uploaded = await app.inject({ method: 'PUT', url: `/v1/files/${privateId}`,
+      headers: { ...bia, 'content-type': 'multipart/form-data; boundary=lume' }, payload: fileBody });
+    assert.equal(uploaded.statusCode, 201);
+
+    const endpoint = '/v1/opds/token';
+    assert.equal((await app.inject({ url: '/v1/opds' })).statusCode, 401);
+    assert.equal((await app.inject({ method: 'PUT', url: endpoint })).statusCode, 401);
+    const created = await app.inject({ method: 'PUT', url: endpoint, headers: ana });
+    assert.equal(created.statusCode, 200);
+    assert.equal(created.headers['cache-control'], 'no-store');
+    const { token } = created.json();
+    const stored = app.db.prepare('SELECT token_hash FROM opds_tokens').get() as { token_hash: string };
+    assert.equal(stored.token_hash, createHash('sha256').update(token).digest('hex'));
+    const href = (path: string, query = '') => `/v1/opds${path}?token=${token}${query}`;
+
+    const root = await app.inject(href(''));
+    assert.equal(root.statusCode, 200);
+    assert.equal(root.headers['referrer-policy'], 'no-referrer');
+    assert.ok(root.body.includes(href('/authors')));
+    const authors = await app.inject(href('/authors'));
+    assert.ok(authors.body.includes('/v1/opds/books?author=Machado%20de%20Assis&amp;token='));
+    const genres = await app.inject(href('/genres'));
+    assert.ok(genres.body.includes('<title>Ficção &amp; prosa</title>'));
+    const query = await app.inject(href('/opensearch.xml'));
+    assert.ok(query.body.includes('/v1/opds/search?q={searchTerms}&amp;token='));
+    const result = await app.inject(href('/search', '&q=machado&author=Machado%20de%20Assis'));
+    assert.equal(result.statusCode, 200);
+    assert.ok(result.body.includes(href(`/books/${bookId}/file`)));
+    assert.ok(!result.body.includes(privateId));
+    const miss = await app.inject(href('/books', '&author=Outro'));
+    assert.ok(!miss.body.includes('<entry>'));
+    const range = await app.inject({ url: href(`/books/${bookId}/file`), headers: { range: 'bytes=0-7' } });
+    assert.equal(range.statusCode, 206);
+    assert.deepEqual(range.rawPayload, EPUB.subarray(0, 8));
+    const meta = await app.inject({ url: endpoint, headers: ana });
+    assert.ok(meta.json().token.lastUsedAt);
+    assert.ok(!meta.body.includes(token));
+    assert.equal((await app.inject({ url: endpoint, headers: bia })).json().token, null);
+    assert.equal((await app.inject({ url: `/v1/files/${privateId}?token=${token}` })).statusCode, 401);
+    assert.equal((await app.inject({ url: '/v1/me', headers: { authorization: `Bearer ${token}` } })).statusCode, 401);
+    assert.equal((await app.inject(href(`/books/${privateId}/file`))).statusCode, 404);
+    assert.equal((await app.inject({ method: 'DELETE', url: endpoint, headers: bia })).statusCode, 204);
+    assert.equal((await app.inject(href(''))).statusCode, 200);
+    const rotated = (await app.inject({ method: 'PUT', url: endpoint, headers: ana })).json().token;
+    assert.equal((await app.inject(href(''))).statusCode, 401);
+    assert.equal((await app.inject(`/v1/opds?token=${rotated}`)).statusCode, 200);
+    assert.equal((await app.inject({ method: 'DELETE', url: endpoint, headers: ana })).statusCode, 204);
+    assert.equal((await app.inject(`/v1/opds?token=${rotated}`)).statusCode, 401);
   });
 
   test('depois de 10 tentativas erradas o IP espera (e nem a senha certa passa)', async () => {

@@ -75,20 +75,31 @@ export function createLibraryStore(db: DB, config: Config) {
       db.prepare(`SELECT ${COLS} FROM library_books b LEFT JOIN users u ON u.id = b.added_by WHERE b.source = ? AND b.source_ref = ?`).get(source, ref) as Joined | undefined,
 
     /** Busca por título ou autor (sem diferenciar maiúscula). `%` e `_` do texto digitado valem como letras. */
-    list(q: string, limit: number, offset: number, me?: string) {
+    list(q: string, limit: number, offset: number, me?: string, filters: { author?: string; genre?: string } = {}) {
       const query = q.trim();
       const useTrigram = [...query].length >= 3;
       const search = useTrigram
         ? { match: `"${query.replace(/"/g, '""')}"` }
         : { like: `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%` };
-      const where = !query ? '' : useTrigram
-        ? `WHERE b.rowid IN (SELECT rowid FROM library_search WHERE library_search MATCH @match)`
-        : `WHERE b.title LIKE @like ESCAPE '\\' OR b.author LIKE @like ESCAPE '\\'`;
-      const total = (db.prepare(`SELECT COUNT(*) AS n FROM library_books b ${where}`).get(query ? search : {}) as { n: number }).n;
+      const conditions = [];
+      if (query) conditions.push(useTrigram
+        ? 'b.rowid IN (SELECT rowid FROM library_search WHERE library_search MATCH @match)'
+        : `(b.title LIKE @like ESCAPE '\\' OR b.author LIKE @like ESCAPE '\\')`);
+      if (filters.author) conditions.push('b.author = @author');
+      if (filters.genre) conditions.push('b.genre = @genre');
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const params = { ...(query ? search : {}), ...filters };
+      const total = (db.prepare(`SELECT COUNT(*) AS n FROM library_books b ${where}`).get(params) as { n: number }).n;
       const rows = db
         .prepare(`SELECT ${COLS} FROM library_books b LEFT JOIN users u ON u.id = b.added_by ${where} ORDER BY b.added_at DESC, b.id DESC LIMIT @limit OFFSET @offset`)
-        .all({ ...(query ? search : {}), limit, offset }) as Joined[];
+        .all({ ...params, limit, offset }) as Joined[];
       return { books: rows.map((r) => toPublic(r, me)), total };
+    },
+
+    facets(field: 'author' | 'genre', limit: number, offset: number) {
+      const column = field === 'author' ? 'author' : 'genre';
+      return db.prepare(`SELECT DISTINCT ${column} AS name FROM library_books WHERE ${column} != ''
+        ORDER BY ${column} COLLATE NOCASE, ${column} LIMIT ? OFFSET ?`).all(limit, offset) as { name: string }[];
     },
 
     insert(b: Omit<NewBook, 'has_cover' | 'cover_mime'>, tmp: string, cover: { bytes: Buffer; mime: string } | null): Joined {

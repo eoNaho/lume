@@ -31,6 +31,11 @@ export async function buildApp(overrides: Partial<Config> = {}, opts: { logger?:
 
   const app = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
+    // Fastify registra a URL bruta, inclusive em 404. Suprime o log de URLs com credenciais.
+    disableRequestLogging: (request) => {
+      const query = request.url?.indexOf('?') ?? -1;
+      return query >= 0 && new URLSearchParams(request.url.slice(query + 1)).has('token');
+    },
     // Atrás do Tailscale Serve/Funnel ou de um proxy, o IP real vem no cabeçalho.
     trustProxy: true,
     bodyLimit: 1024 * 1024,

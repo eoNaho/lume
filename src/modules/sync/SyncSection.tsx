@@ -11,6 +11,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { STATUS_LABEL } from './SyncPill';
+import { OpdsAccess } from './OpdsAccess';
 
 const AVATARS = ['#C8372D', '#E0A458', '#9DB3CF', '#D9CFC0', '#7C9A6E', '#A8231C'];
 
@@ -113,6 +114,7 @@ export function SyncSection() {
             <Button label="Sincronizar agora" variant="accent" onPress={() => void syncEngine.sync()} />
             <Button label="Sair" variant="ghost" onPress={() => void run(logout)} />
           </View>
+          <OpdsAccess key={`${savedUrl}:${user.id}`} serverUrl={savedUrl} />
         </View>
         {message ? <Text variant="small" color="accent">{message}</Text> : null}
       </Reveal>

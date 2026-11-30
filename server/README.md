@@ -116,11 +116,12 @@ do projeto [heartleo/zlib](https://github.com/heartleo/zlib), sob licença MIT; 
 
 ### Catálogo OPDS (leitores de terceiros)
 
-Com `LUME_OPDS_SERVER=true`, o catálogo compartilhado também sai em **OPDS 1.2** em `/opds`, para abrir os livros do servidor em KOReader, Moon+ Reader, Librera e semelhantes. No leitor, cadastre o catálogo com a URL `https://<seu-servidor>/opds` e o **mesmo usuário e senha** do Lume.
+Com `LUME_OPDS_SERVER=true`, use **Ajustes → Conta e servidor → Acesso OPDS** no Lume para gerar um link de leitura. Cadastre esse link no KOReader, Moon+ Reader ou outro leitor OPDS. O catálogo aceita busca por título e autor, navegação por autor e gênero e download com retomada.
 
-- Vem **desligado**: leitores de OPDS só sabem usar login e senha (HTTP Basic), então esta é a única parte do servidor que recebe a senha a cada pedido. Exponha só por **HTTPS** (o Tailscale Serve já faz isso); em HTTP puro a senha trafega aberta.
-- Depois de 10 tentativas erradas em um minuto, o IP é bloqueado por um minuto.
-- Lista os livros do catálogo (mais novos primeiro), com busca por título e autor, capa e download. Não expõe os arquivos pessoais de cada conta.
+- Cada conta tem um link ativo. Gerar outro invalida o anterior. Use **Revogar link** para encerrar o acesso.
+- O link só abre o catálogo compartilhado. Arquivos pessoais, notas e progresso continuam protegidos pela sessão do Lume.
+- Use **HTTPS**, por exemplo com Tailscale Serve. Trate o link como uma senha e omita a query string dos logs de qualquer proxy configurado na frente do servidor.
+- Clientes antigos ainda podem acessar `/opds` com usuário e senha via HTTP Basic. Após dez falhas em um minuto, o IP aguarda um minuto.
 
 ## Backup
 
