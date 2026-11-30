@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -20,7 +20,7 @@ const searchQuery = z.object({
 }).refine((value) => !value.fromYear || !value.toYear || value.fromYear <= value.toYear, {
   message: 'O ano inicial deve ser menor ou igual ao ano final.',
 });
-const importBody = z.object({ ref: z.string().min(1).max(6000), format: z.enum(['epub', 'pdf', 'cbz']).optional() });
+const importBody = z.object({ background: z.boolean().optional(), ref: z.string().min(1).max(6000), format: z.enum(['epub', 'pdf', 'cbz']).optional() });
 const PREFERRED: BookFormat[] = ['epub', 'pdf', 'cbz'];
 const MAX_COVER = 400 * 1024;
 
@@ -76,6 +76,30 @@ export default async function providerRoutes(app: FastifyInstance) {
   const { config, library: store, providers, netDeps } = app;
   const importing = new Set<string>(); // uma importação por pessoa de cada vez: cada uma ocupa banda e disco
 
+  type Imported = { book: ReturnType<typeof store.toPublic>; created: boolean };
+  type ImportResult = Imported | { code: number; error: string; message: string };
+  type ImportStatus =
+    | { state: 'working'; stage: 'resolving' | 'downloading' | 'saving' }
+    | ({ state: 'done' } & Imported)
+    | { state: 'failed'; error: string; message: string };
+  type ImportJob = { owner: string; request: string; status: ImportStatus; expiresAt: number };
+  const jobs = new Map<string, ImportJob>();
+  const running = new Set<Promise<void>>();
+  let closing = false;
+  app.addHook('preClose', async () => {
+    closing = true;
+    await Promise.allSettled(running);
+  });
+
+  app.get('/v1/providers/imports/:jobId', { preHandler: app.authenticate, config: { rateLimit: { max: 45, timeWindow: '1 minute' } } }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const job = jobs.get((req.params as { jobId: string }).jobId);
+    if (!job || job.owner !== req.user.id || job.expiresAt <= Date.now()) {
+      return reply.code(404).send({ error: 'not_found', message: 'A importação não está mais disponível. Tente novamente.' });
+    }
+    return job.status;
+  });
+
   const canImport = (u: { isAdmin: boolean }) => config.providers.importPolicy === 'users' || u.isAdmin;
   const find = (id: string) => providers.get(id);
 
@@ -93,14 +117,20 @@ export default async function providerRoutes(app: FastifyInstance) {
     };
   };
 
-  const fail = (reply: FastifyReply, e: unknown) => {
-    if (e instanceof InvalidFile) return reply.code(502).send({ error: 'invalid_file', message: e.message });
+  const importError = (e: unknown) => {
+    if (e instanceof InvalidFile) return { code: 502, error: 'invalid_file', message: e.message };
     if (e instanceof NetError) {
       const code = e.code === 'too_big' ? 413 : e.code === 'no_file' ? 422 : e.code === 'rate' ? 429 : 502;
       const error = ['blocked', 'too_big', 'no_file', 'rate'].includes(e.code) ? e.code : 'provider';
-      return reply.code(code).send({ error, message: e.message });
+      return { code, error, message: e.message };
     }
-    throw e;
+    return null;
+  };
+
+  const fail = (reply: FastifyReply, e: unknown) => {
+    const info = importError(e);
+    if (!info) throw e;
+    return reply.code(info.code).send({ error: info.error, message: info.message });
   };
 
   app.get('/v1/providers', { preHandler: app.authenticate }, async (req) => ({
@@ -193,10 +223,28 @@ export default async function providerRoutes(app: FastifyInstance) {
     }
     const body = importBody.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid', message: 'Pedido inválido.' });
+    const requested = body.data.format;
+    const existing = (book: NonNullable<ReturnType<typeof store.bySource>>): ImportResult =>
+      requested && requested !== book.format
+        ? { code: 409, error: 'format_conflict', message: `O catálogo já tem este livro em ${book.format.toUpperCase()}. Baixe pelo catálogo ou escolha outra edição.` }
+        : { book: store.toPublic(book, req.user.id), created: false };
 
     // o mesmo livro da mesma fonte já está no catálogo: devolve sem baixar de novo
     const known = store.bySource(p.id, body.data.ref);
-    if (known) return reply.send({ book: store.toPublic(known, req.user.id), created: false });
+    const send = (result: ReturnType<typeof existing>) =>
+      'error' in result
+        ? reply.code(result.code).send({ error: result.error, message: result.message })
+        : reply.code(result.created ? 201 : 200).send(result);
+    if (known) return send(existing(known));
+
+    const request = JSON.stringify([p.id, body.data.ref, requested]);
+    if (body.data.background) {
+      for (const [jobId, job] of jobs) {
+        if (job.owner === req.user.id && job.request === request && job.status.state === 'working') {
+          return reply.code(202).send({ jobId });
+        }
+      }
+    }
 
     const limit = config.providers.hourlyLimit;
     if (limit > 0 && store.importsLastHour(req.user.id) >= limit) {
@@ -204,56 +252,93 @@ export default async function providerRoutes(app: FastifyInstance) {
     }
     if (importing.has(req.user.id)) return reply.code(429).send({ error: 'busy', message: 'Você já tem uma importação em andamento. Espere terminar.' });
 
-    importing.add(req.user.id);
-    let tmp = '';
-    try {
-      const book = await p.resolve(body.data.ref);
-      const preferred = PREFERRED.map((format) => book.files.find((f) => f.format === format)).filter((f) => f !== undefined);
-      const file = preferred.find((f) => f.format === body.data.format) ?? preferred[0];
-      if (!file) return reply.code(422).send({ error: 'no_file', message: 'Esta fonte não tem um arquivo EPUB, PDF ou CBZ para este livro.' });
-      const max = config.providers.maxBytes;
-      const alternative = p.fallbackFormats && !body.data.format ? preferred[1] : undefined;
+    const run = async (stage: (stage: 'downloading' | 'saving') => void): Promise<ReturnType<typeof existing>> => {
+      importing.add(req.user.id);
+      let tmp = '';
+      try {
+        const book = await p.resolve(body.data.ref);
+        const preferred = PREFERRED.map((format) => book.files.find((f) => f.format === format)).filter((f) => f !== undefined);
+        const file = requested ? preferred.find((f) => f.format === requested) : preferred[0];
+        if (requested && !file) throw new NetError('no_file', `O formato ${requested.toUpperCase()} não está disponível nesta edição.`);
+        if (!file) throw new NetError('no_file', 'Esta fonte não tem um arquivo EPUB, PDF ou CBZ para este livro.');
+        const max = config.providers.maxBytes;
+        const alternative = p.fallbackFormats && !body.data.format ? preferred[1] : undefined;
 
-      const id = newLibraryId();
-      tmp = `${store.fileOf(id)}.${process.pid}.tmp`;
-      const download = () => p.download
-        ? p.download(body.data.ref, file.format, tmp, max)
-        : saveFile(p, file, tmp, max, netDeps);
-      const { format, size, sha256 } = await download().catch((e) => {
-        if (alternative && canUseAlternateFile(e)) return saveFile(p, alternative, tmp, max, netDeps);
-        throw e;
-      });
-      const same = store.bySha(sha256); // o mesmo arquivo veio por outro caminho
-      if (same) return reply.send({ book: store.toPublic(same, req.user.id), created: false });
+        const id = newLibraryId();
+        tmp = `${store.fileOf(id)}.${process.pid}.tmp`;
+        stage('downloading');
+        const download = () => p.download
+          ? p.download(body.data.ref, file.format, tmp, max)
+          : saveFile(p, file, tmp, max, netDeps);
+        const { format, size, sha256 } = await download().catch((e) => {
+          if (alternative && canUseAlternateFile(e)) return saveFile(p, alternative, tmp, max, netDeps);
+          throw e;
+        });
+        if (requested && requested !== format) throw new InvalidFile('A fonte enviou um formato diferente do escolhido.');
+        const same = store.bySha(sha256); // o mesmo arquivo veio por outro caminho
+        if (same) return existing(same);
 
-      // capa: se falhar, o livro entra sem capa
-      let cover: { bytes: Buffer; mime: string } | null = null;
-      if (book.cover) {
-        try {
-          const { res: c } = await safeFetch(book.cover, { hosts: p.hosts, allowPrivate: p.allowPrivate, timeoutMs: 15_000 }, netDeps);
-          const bytes = await readLimited(c, MAX_COVER);
-          const mime = imageMime(bytes);
-          if (mime) cover = { bytes, mime };
-        } catch {
-          /* sem capa */
+        stage('saving');
+        // capa: se falhar, o livro entra sem capa
+        let cover: { bytes: Buffer; mime: string } | null = null;
+        if (book.cover) {
+          try {
+            const { res: c } = await safeFetch(book.cover, { hosts: p.hosts, allowPrivate: p.allowPrivate, timeoutMs: 15_000 }, netDeps);
+            const bytes = await readLimited(c, MAX_COVER);
+            const mime = imageMime(bytes);
+            if (mime) cover = { bytes, mime };
+          } catch {
+            /* sem capa */
+          }
         }
+
+        // Outra conta pode ter finalizado o mesmo livro enquanto a capa era baixada.
+        const concurrent = store.bySource(p.id, body.data.ref) ?? store.bySha(sha256);
+        if (concurrent) return existing(concurrent);
+
+        const row = store.insert({
+          id, title: book.title, author: book.author, description: book.description ?? '', language: book.language, genre: book.genre ?? '',
+          format, filename: safeFilename(book.title, format), mime: MIME[format], size, sha256,
+          source: p.id, source_ref: body.data.ref, added_by: req.user.id,
+        }, tmp, cover);
+        return { book: store.toPublic(row, req.user.id), created: true };
+      } finally {
+        importing.delete(req.user.id);
+        if (tmp) fs.rmSync(tmp, { force: true });
       }
+    };
 
-      // Outra conta pode ter finalizado o mesmo livro enquanto a capa era baixada.
-      const concurrent = store.bySource(p.id, body.data.ref) ?? store.bySha(sha256);
-      if (concurrent) return reply.send({ book: store.toPublic(concurrent, req.user.id), created: false });
-
-      const row = store.insert({
-        id, title: book.title, author: book.author, description: book.description ?? '', language: book.language, genre: book.genre ?? '',
-        format, filename: safeFilename(book.title, format), mime: MIME[format], size, sha256,
-        source: p.id, source_ref: body.data.ref, added_by: req.user.id,
-      }, tmp, cover);
-      return reply.code(201).send({ book: store.toPublic(row, req.user.id), created: true });
-    } catch (e) {
-      return fail(reply, e);
-    } finally {
-      importing.delete(req.user.id);
-      if (tmp) fs.rmSync(tmp, { force: true });
+    if (!body.data.background) {
+      try { return send(await run(() => {})); } catch (e) { return fail(reply, e); }
     }
+
+    if (closing) return reply.code(503).send({ error: 'busy', message: 'O servidor está reiniciando. Tente novamente.' });
+    const now = Date.now();
+    for (const [id, job] of jobs) if (job.expiresAt <= now) jobs.delete(id);
+    if (jobs.size >= 256) {
+      return reply.code(429).send({ error: 'busy', message: 'Há muitas importações no servidor. Tente novamente em instantes.' });
+    }
+    const jobId = randomUUID();
+    const job: ImportJob = {
+      owner: req.user.id, request, status: { state: 'working', stage: 'resolving' }, expiresAt: Infinity,
+    };
+    jobs.set(jobId, job);
+    const task = run((stage) => { job.status = { state: 'working', stage }; })
+      .then((result) => {
+        job.status = 'error' in result
+          ? { state: 'failed', error: result.error, message: result.message }
+          : { state: 'done', ...result };
+      })
+      .catch((e: unknown) => {
+        const info = importError(e);
+        if (!info) req.log.error({ err: e }, 'Falha na importação de livro');
+        job.status = { state: 'failed', error: info?.error ?? 'provider', message: info?.message ?? 'O servidor não conseguiu importar o livro.' };
+      })
+      .finally(() => {
+        job.expiresAt = Date.now() + 10 * 60_000;
+        running.delete(task);
+      });
+    running.add(task);
+    return reply.code(202).send({ jobId });
   });
 }

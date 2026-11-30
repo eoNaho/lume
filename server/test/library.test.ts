@@ -167,9 +167,10 @@ describe('cliente zlib', () => {
       }
       assert.deepEqual(args.slice(0, 2), ['download', '123:abc-123']);
       assert.equal(maxBytes, 1024 * 1024);
+      assert.ok(args.includes('--no-embed'));
       const target = path.join(cwd, 'Dune.epub');
       fs.writeFileSync(target, EPUB);
-      return JSON.stringify({ id: '123:abc-123', name: 'Dune', path: target, size: EPUB.length });
+      return JSON.stringify({ id: '123:abc-123', name: 'Dune', path: 'Dune.epub', size: EPUB.length });
     });
     try {
       const search = await provider.search('Dune', 1);
@@ -179,7 +180,7 @@ describe('cliente zlib', () => {
       assert.equal(search.items[0].author, 'Frank Herbert');
       assert.equal(search.items[0].files[0].format, 'epub');
       assert.equal(search.items[0].files[0].size, 400);
-      assert.deepEqual(calls[0], ['search', 'Dune', '--json', '--full-title', '--count', '20', '--page', '1']);
+      assert.deepEqual(calls[0], ['search', '--json', '--full-title', '--count', '20', '--page', '1', '--', 'Dune']);
       assert.equal((await provider.resolve('123:abc-123')).title, 'Dune');
       const destination = path.join(home, 'import.tmp');
       const imported = await provider.download?.('123:abc-123', 'epub', destination, 1024 * 1024);
@@ -327,6 +328,44 @@ describe('catálogo e fontes (HTTP)', () => {
     assert.equal((await get('/v1/library?q=zzz', bia)).json().total, 0);
     assert.equal((await get('/v1/library?q=%25', bia)).json().total, 0); // "%" literal, não curinga
     assert.equal((await get('/v1/library?limit=0', bia)).statusCode, 400);
+  });
+
+  test('importação em segundo plano informa o andamento, reaproveita o pedido e protege a consulta', async () => {
+    const pending = Promise.withResolvers<Response>();
+    const edition = Buffer.concat([EPUB, Buffer.from('edição em português')]);
+    const file = () => bytes(edition, 'application/epub+zip');
+    routes.set('https://gutendex.com/books/99', () => json(gutendexBook(99)));
+    routes.set('https://www.gutenberg.org/ebooks/99.epub.images', () => pending.promise);
+    const url = '/v1/providers/gutenberg/import';
+    const request = { ref: '99', background: true };
+    let added: string | undefined;
+    try {
+      const started = await post(url, request, ana);
+      assert.equal(started.statusCode, 202);
+      const id = started.json().jobId;
+      const statusUrl = `/v1/providers/imports/${id}`;
+      assert.equal((await get(statusUrl, ana)).json().state, 'working');
+      assert.equal((await get(statusUrl, bia)).statusCode, 404);
+      assert.equal((await post(url, request, ana)).json().jobId, id);
+      pending.resolve(file());
+      let status = (await get(statusUrl, ana)).json();
+      for (let i = 0; i < 20 && status.state === 'working'; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        status = (await get(statusUrl, ana)).json();
+      }
+      assert.equal(status.state, 'done');
+      added = status.book.id;
+      assert.equal(status.book.format, 'epub');
+      assert.equal(status.created, true);
+      const downloaded = await get(`/v1/library/${added}/file`, ana);
+      assert.equal(downloaded.statusCode, 200);
+      assert.deepEqual(downloaded.rawPayload, edition);
+      assert.equal((await post(url, request, ana)).json().book.id, added);
+    } finally {
+      pending.resolve(file());
+      if (added) await del(`/v1/library/${added}`, ana);
+    }
+    assert.equal((await post(url, { ref: '1', format: 'pdf' }, ana)).statusCode, 409);
   });
 
   test('baixar o arquivo do catálogo, inteiro e por faixa; e a capa', async () => {

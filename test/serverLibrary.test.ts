@@ -25,7 +25,7 @@ test('tamanho legível', () => {
 
 test('próxima página não repete o que já estava', () => {
   const a = [{ id: 'x' }, { id: 'y' }];
-  const b = [{ id: 'y' }, { id: 'z' }];
+  const b = [{ id: 'y' }, { id: 'z' }, { id: 'z' }];
   assert.deepEqual(mergePage(a, b, (t) => t.id).map((t) => t.id), ['x', 'y', 'z']);
   assert.deepEqual(mergePage([], b, (t) => t.id).length, 2);
 });

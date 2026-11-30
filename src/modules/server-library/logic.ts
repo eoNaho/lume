@@ -28,7 +28,14 @@ export const mb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 
 /** Junta a próxima página de resultados à lista, sem repetir o que já está (a fonte pode mudar de ordem entre as páginas). */
 export function mergePage<T>(prev: readonly T[], next: readonly T[], key: (t: T) => string): T[] {
   const seen = new Set(prev.map(key));
-  return [...prev, ...next.filter((t) => !seen.has(key(t)))];
+  const merged = [...prev];
+  for (const item of next) {
+    const id = key(item);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    merged.push(item);
+  }
+  return merged;
 }
 
 /** "EPUB · 1,2 MB · Ana" — o resumo de uma linha do catálogo. */

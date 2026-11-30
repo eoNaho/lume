@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { create } from 'zustand';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
@@ -9,11 +10,12 @@ import {
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import { COLL } from '@/domain/actions';
-import type { Book } from '@/domain/types';
+import type { Book, BookFormat } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
+import { Sheet } from '@/ui/Sheet';
 import { Segmented } from '@/ui/Segmented';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -29,6 +31,21 @@ declare module '@/core/routes' {
 
 const TABS = ['Catálogo', 'Fontes'];
 const ALL_PROVIDERS = '__all_sources__';
+const EMPTY_STEPS: Record<string, string> = {};
+const useDownloadSteps = create<{ bySession: Record<string, Record<string, string>> }>(() => ({ bySession: {} }));
+const queues = new Map<string, Promise<void>>();
+
+function setDownloadStep(session: string, key: string, label: string | null) {
+  useDownloadSteps.setState(({ bySession }) => {
+    const steps = { ...bySession[session] };
+    if (label === null) delete steps[key];
+    else steps[key] = label;
+    const next = { ...bySession };
+    if (Object.keys(steps).length) next[session] = steps;
+    else delete next[session];
+    return { bySession: next };
+  });
+}
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -47,6 +64,8 @@ export function ServerLibraryScreen() {
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
   const token = useServer((s) => s.token);
+  const url = useServer((s) => s.url);
+  const session = JSON.stringify([url, token]);
   const isAdmin = useServer((s) => !!s.user?.isAdmin);
   const busy = useRemoteFiles((s) => s.busy);
   const myBooks = useDocs<Book>(COLL.books);
@@ -55,15 +74,9 @@ export function ServerLibraryScreen() {
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState('');
   const q = useDebounced(query.trim(), 300);
-  const [steps, setSteps] = useState<Record<string, string>>({});
-  const active = useRef(new Set<string>());
-  const setStep = (key: string, v: string | null) =>
-    setSteps((s) => {
-      const next = { ...s };
-      if (v === null) delete next[key];
-      else next[key] = v;
-      return next;
-    });
+  const steps = useDownloadSteps((s) => s.bySession[session] ?? EMPTY_STEPS);
+  const downloadCount = Object.keys(steps).length;
+  const [formatChoice, setFormatChoice] = useState<{ provider: ProviderInfo; item: ProviderItem } | null>(null);
 
   // ---- catálogo ----
   const [books, setBooks] = useState<LibraryBook[]>([]);
@@ -121,11 +134,12 @@ export function ServerLibraryScreen() {
   const appliedSearchFilters = useDebounced(searchFilters, 250);
   const filterCount = [languageFilter, formatFilter, searchFilters.fromYear, searchFilters.toYear].filter(Boolean).length;
   const [items, setItems] = useState<ProviderItem[]>([]);
-  const [page, setPage] = useState(1);
+  const sourcePages = useRef(new Map<string, { next: number | null; error?: string }>());
   const [hasMore, setHasMore] = useState(false);
   const [itemState, setItemState] = useState<'idle' | 'loading' | 'more'>('idle');
   const [itemError, setItemError] = useState<string | null>(null);
   const itemReq = useRef(0);
+  const searchRequest = useRef<AbortController | null>(null);
 
   const [providerRetry, setProviderRetry] = useState(0);
   const chooseProvider = (id: string) => {
@@ -148,106 +162,119 @@ export function ServerLibraryScreen() {
     return () => { active = false; };
   }, [token, tab, providerRetry]);
 
-  const loadItems = useCallback(
-    async (target: number) => {
-      if (!provider) return;
-      if (q.length < 2) {
-        itemReq.current++;
-        setItems([]);
-        setHasMore(false);
-        setItemError(null);
-        setItemState('idle');
-        return;
-      }
-      if (appliedSearchFilters.fromYear && appliedSearchFilters.toYear && appliedSearchFilters.fromYear > appliedSearchFilters.toYear) {
-        setItems([]);
-        setHasMore(false);
-        setItemError(null);
-        return;
-      }
-      const id = ++itemReq.current;
-      setItemState(target > 1 ? 'more' : 'loading');
+  const loadItems = useCallback(async (mode: 'new' | 'more' | 'retry') => {
+    if (mode !== 'new' && searchRequest.current) return;
+    const id = ++itemReq.current;
+    if (mode === 'new') {
+      sourcePages.current = new Map();
+      setItems([]);
+      setHasMore(false);
       setItemError(null);
-      if (target === 1) {
-        setItems([]);
-        setPage(1);
-        setHasMore(false);
-      }
+    }
+    const { fromYear, toYear } = appliedSearchFilters;
+    if (!provider || q.length < 2 || (fromYear && toYear && fromYear > toYear)) {
+      setItemState('idle');
+      return;
+    }
+    const sources = (providers ?? []).filter((source) => provider === ALL_PROVIDERS || source.id === provider);
+    const pages = sourcePages.current;
+    const selected = sources.filter((source) => {
+      const state = pages.get(source.id);
+      if (mode === 'retry') return !!state?.error;
+      return !state?.error && state?.next !== null;
+    });
+
+    const controller = new AbortController();
+    searchRequest.current = controller;
+    setItemState(mode === 'new' ? 'loading' : 'more');
+    await Promise.all(selected.map(async (source) => {
+      const next = pages.get(source.id)?.next ?? 1;
       try {
-        if (provider === ALL_PROVIDERS) {
-          const sources = providers ?? [];
-          const results = await Promise.all(sources.map(async (source) => {
-            try {
-              const result = await searchProvider(source.id, q, target, appliedSearchFilters);
-              if (id === itemReq.current) {
-                setItems((prev) => mergePage(prev, result.items, (item) => `${item.providerId ?? source.id}:${item.ref}`));
-              }
-              return { source, result };
-            } catch (error) {
-              return { source, error };
-            }
-          }));
-          if (id !== itemReq.current) return;
-          setPage(target);
-          setHasMore(results.some((item) => 'result' in item && item.result?.hasMore === true));
-          const errors = results.filter((item): item is typeof item & { error: unknown } => 'error' in item);
-          setItemError(errors.length
-            ? `Falha em ${errors.map((item) => item.source.name).join(', ')}: ${errors[0].error instanceof Error ? errors[0].error.message : 'Não foi possível consultar esta fonte.'}`
-            : null);
-          return;
-        }
-        const r = await searchProvider(provider, q, target, appliedSearchFilters);
+        const result = await searchProvider(source.id, q, next, appliedSearchFilters, controller.signal);
         if (id !== itemReq.current) return;
-        setItems((prev) => (target > 1 ? mergePage(prev, r.items, (i) => `${i.providerId ?? provider}:${i.ref}`) : r.items));
-        setPage(target);
-        setHasMore(r.hasMore);
-        if (r.errors?.length) setItemError(`Falha em ${r.errors.map((e) => e.providerName).join(', ')}: ${r.errors[0].message}`);
-      } catch (e) {
-        if (id === itemReq.current) setItemError(errorText(e));
-      } finally {
-        if (id === itemReq.current) setItemState('idle');
+        pages.set(source.id, { next: result.hasMore ? next + 1 : null });
+        const found = result.items.map((item) => ({ ...item, providerId: source.id }));
+        setItems((prev) => mergePage(prev, found, (item) => `${item.providerId}:${item.ref}`));
+      } catch (error) {
+        if (id !== itemReq.current) return;
+        pages.set(source.id, { next, error: errorText(error) });
       }
-    },
-    [provider, providers, q, appliedSearchFilters],
-  );
+    }));
+    if (id !== itemReq.current) return;
+    searchRequest.current = null;
+    const issues = sources.flatMap((source) => {
+      const error = pages.get(source.id)?.error;
+      return error ? [`${source.name}: ${error}`] : [];
+    });
+    setItemError(issues.length ? issues.join('\n') : null);
+    setHasMore([...pages.values()].some((source) => source.next !== null && !source.error));
+    setItemState('idle');
+  }, [provider, providers, q, appliedSearchFilters]);
+
   useEffect(() => {
-    if (token && tab === 1 && provider) void loadItems(1);
-    return () => { itemReq.current++; };
-  }, [token, tab, provider, loadItems]);
+    if (token && tab === 1) void loadItems('new');
+    return () => {
+      itemReq.current++;
+      searchRequest.current?.abort();
+      searchRequest.current = null;
+    };
+  }, [token, tab, loadItems]);
 
   // ---- ações ----
   const openBook = (book: Book) => nav.navigate('BookDetail', { bookId: book.id });
   const announce = (book: Book) => toast.show(`"${book.title}" está na sua estante`, { label: 'Abrir', onPress: () => openBook(book) });
 
-  const work = async (key: string, step: string, fn: () => Promise<void>) => {
-    if (active.current.has(key)) return;
-    active.current.add(key);
-    setStep(key, step);
-    try {
-      await fn();
-    } catch (e) {
-      Alert.alert('Não deu para baixar', errorText(e));
-    } finally {
-      active.current.delete(key);
-      setStep(key, null);
-    }
+  const work = (key: string, title: string, resolve: (onStage: (label: string) => void) => Promise<LibraryBook>, fromSource = false) => {
+    const sameSession = () => {
+      const current = useServer.getState();
+      return current.token === token && current.url === url;
+    };
+    if (!token || !sameSession() || useDownloadSteps.getState().bySession[session]?.[key]) return;
+    const setStep = (label: string | null) => setDownloadStep(session, key, label);
+    setStep('Na fila');
+    let entry: LibraryBook | undefined;
+
+    const run = async () => {
+      let importing = fromSource && !entry;
+      try {
+        if (!sameSession()) return;
+        setStep(importing ? 'Consultando a fonte' : 'Preparando download');
+        entry ??= await resolve(setStep);
+        if (!sameSession()) return;
+        importing = false;
+        setStep('Baixando para o aparelho');
+        const book = await downloadFromLibrary(entry, () => setStep('Salvando na estante'));
+        if (sameSession()) announce(book);
+      } catch (e) {
+        if (!sameSession()) return;
+        const retry = entry;
+        Alert.alert(importing ? 'Falha ao importar no servidor' : 'Falha ao baixar para o aparelho', `${title}\n\n${errorText(e)}`, [
+          { text: 'Fechar', style: 'cancel' },
+          { text: 'Tentar novamente', onPress: () => work(key, title, retry ? async () => retry : resolve, importing) },
+        ]);
+      } finally {
+        setStep(null);
+      }
+    };
+    const tail = (queues.get(session) ?? Promise.resolve()).then(run).finally(() => {
+      if (queues.get(session) === tail) queues.delete(session);
+    });
+    queues.set(session, tail);
   };
 
   const downloadEntry = (entry: LibraryBook) =>
-    work(libraryKey(entry.id), 'Preparando', async () => {
-      announce(await downloadFromLibrary(entry));
-    });
+    work(libraryKey(entry.id), entry.title, async () => entry);
 
-  const downloadItem = (p: ProviderInfo, item: ProviderItem) =>
-    work(`${p.id}:${item.ref}`, item.libraryId ? 'Preparando' : 'Importando no servidor', async () => {
-      const request = itemReq.current;
-      const entry = item.libraryId ? await fetchLibraryBook(item.libraryId) : (await importFromProvider(p.id, item.ref)).book;
-      // a partir daqui a linha acompanha o andamento do download pelo id do catálogo
-      if (request === itemReq.current) {
-        setItems((prev) => prev.map((i) => (i.ref === item.ref && i.providerId === p.id ? { ...i, libraryId: entry.id } : i)));
+  const downloadItem = (p: ProviderInfo, item: ProviderItem, format?: BookFormat) =>
+    work(`${p.id}:${item.ref}`, item.title, async (onStage) => {
+      const entry = item.libraryId
+        ? await fetchLibraryBook(item.libraryId)
+        : (await importFromProvider(p.id, item.ref, format, onStage)).book;
+      if (useServer.getState().token === token) {
+        setItems((prev) => prev.map((i) => i.ref === item.ref && i.providerId === p.id ? { ...i, libraryId: entry.id } : i));
       }
-      announce(await downloadFromLibrary(entry));
-    });
+      return entry;
+    }, !item.libraryId);
 
   const confirmRemove = (entry: LibraryBook) => {
     const request = bookReq.current;
@@ -293,6 +320,11 @@ export function ServerLibraryScreen() {
       <View style={{ alignItems: 'center' }}>
         <Segmented options={TABS} index={tab} onChange={setTab} width={260} />
       </View>
+      {downloadCount > 0 ? (
+        <Text variant="caption" color="dim" accessibilityLiveRegion="polite">
+          {downloadCount === 1 ? '1 download em andamento ou na fila' : `${downloadCount} downloads em andamento ou na fila`}
+        </Text>
+      ) : null}
 
       <View style={{ height: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
         <Icon name="search" size={19} color={c.dim} />
@@ -387,11 +419,12 @@ export function ServerLibraryScreen() {
     </View>
   );
 
-  const footer = (loading: boolean, more: boolean, load: () => void, error: string | null) => (
+  const footer = (loading: boolean, more: boolean, load: () => void, error: string | null, loadMore?: () => void) => (
     <View style={{ paddingTop: 8, gap: 10, alignItems: 'center' }}>
       {loading ? <ActivityIndicator color={accent} /> : null}
       {error ? <Text variant="small" color="accent" align="center">{error}</Text> : null}
       {(error || more) && !loading ? <Button label={error ? 'Tentar novamente' : 'Carregar mais'} size="sm" onPress={load} /> : null}
+      {error && more && !loading && loadMore ? <Button label="Carregar mais" size="sm" onPress={loadMore} /> : null}
     </View>
   );
 
@@ -476,8 +509,9 @@ export function ServerLibraryScreen() {
           ListFooterComponent={footer(
             itemState !== 'idle' || (!providers && !providerError),
             hasMore,
-            () => providerError ? setProviderRetry((n) => n + 1) : void loadItems(itemError ? page : hasMore ? page + 1 : 1),
+            () => providerError ? setProviderRetry((n) => n + 1) : void loadItems(itemError ? 'retry' : 'more'),
             providerError ?? itemError,
+            () => void loadItems('more'),
           )}
           renderItem={({ item }) => {
             const sourceId = item.providerId ?? provider;
@@ -496,13 +530,28 @@ export function ServerLibraryScreen() {
                 state={rowState(local, !!local && hasLocalFile(local), item.libraryId ? busy[libraryKey(item.libraryId)] : undefined, step)}
                 locked={!canImport && !item.libraryId}
                 unavailable={item.canDownload === false && !item.libraryId}
-                onDownload={() => void downloadItem(p, item)}
+                onDownload={() => {
+                  if (!item.libraryId && item.formats.length > 1) setFormatChoice({ provider: p, item });
+                  else downloadItem(p, item);
+                }}
                 onOpen={() => (local ? openBook(local) : undefined)}
               />
             );
           }}
         />
       )}
+      <Sheet open={!!formatChoice} onClose={() => setFormatChoice(null)} title="Escolher formato">
+        {formatChoice?.item.formats.map(({ format, size }) => (
+          <Button
+            key={format}
+            label={metaLine({ format, size })}
+            onPress={() => {
+              downloadItem(formatChoice.provider, formatChoice.item, format);
+              setFormatChoice(null);
+            }}
+          />
+        ))}
+      </Sheet>
     </Screen>
   );
 }

@@ -24,6 +24,7 @@ interface Options {
   headers?: Record<string, string>;
   rawBody?: BodyInit;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export function buildUrl(path: string, query?: Options['query'], baseUrl?: string) {
@@ -44,13 +45,17 @@ export const authHeader = (): Record<string, string> => {
 
 /** Chamada à API do servidor. Erros viram `ApiError` com mensagem pronta para mostrar. */
 export async function api<T>(path: string, opts: Options = {}): Promise<T> {
-  const { body, query, baseUrl, auth = true, headers = {}, rawBody, timeoutMs = 20_000 } = opts;
+  const { body, query, baseUrl, auth = true, headers = {}, rawBody, timeoutMs = 20_000, signal } = opts;
   // com corpo e sem método explícito, o padrão é POST (GET com corpo é erro do fetch)
   const method = opts.method ?? (body !== undefined || rawBody !== undefined ? 'POST' : 'GET');
   if (!(baseUrl ?? useServer.getState().url)) throw new ApiError('Informe o endereço do servidor.', 0, 'no_server');
 
   const ctrl = new AbortController();
+  const cancel = () => ctrl.abort();
+  if (signal?.aborted) throw new ApiError('Pedido cancelado.', 0, 'cancelled');
+  signal?.addEventListener('abort', cancel, { once: true });
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const token = useServer.getState().token;
   let res: Response;
   try {
     res = await fetch(buildUrl(path, query, baseUrl), {
@@ -64,14 +69,17 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
       signal: ctrl.signal,
     });
   } catch {
+    if (signal?.aborted) throw new ApiError('Pedido cancelado.', 0, 'cancelled');
+    if (ctrl.signal.aborted) throw new ApiError('O servidor demorou para responder. Tente novamente.', 0, 'timeout');
     throw new ApiError('Não consegui falar com o servidor. Confira o Tailscale e o endereço.', 0, 'network');
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
 
   if (res.status === 401 && auth) {
     // o servidor não reconhece mais este token (expirou, foi revogado ou a conta foi desativada)
-    await clearServerSession();
+    if (useServer.getState().token === token) await clearServerSession();
     throw new ApiError('Sua sessão acabou. Entre de novo.', 401, 'unauthorized');
   }
 

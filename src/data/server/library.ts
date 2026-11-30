@@ -87,15 +87,55 @@ export const fetchProviders = () => api<{ providers: ProviderInfo[]; canImport: 
 
 const searchQuery = (q: string, page: number, filters: ProviderSearchFilters = {}) => ({ q, page, ...filters });
 
-export const searchProvider = (id: string, q: string, page: number, filters: ProviderSearchFilters = {}) =>
-  api<ProviderSearchResponse>(`/v1/providers/${encodeURIComponent(id)}/search`, { query: searchQuery(q, page, filters), timeoutMs: 75_000 });
+export const searchProvider = (id: string, q: string, page: number, filters: ProviderSearchFilters = {}, signal?: AbortSignal) =>
+  api<ProviderSearchResponse>(`/v1/providers/${encodeURIComponent(id)}/search`, { query: searchQuery(q, page, filters), timeoutMs: 75_000, signal });
 
 export const searchAllProviders = (q: string, page: number, filters: ProviderSearchFilters = {}) =>
   api<ProviderSearchResponse>('/v1/providers/search', { query: searchQuery(q, page, filters), timeoutMs: 75_000 });
 
-/** O servidor baixa o livro da fonte para o catálogo. Pode demorar: o arquivo passa pelo servidor. */
-export const importFromProvider = (id: string, ref: string) =>
-  api<{ book: LibraryBook; created: boolean }>(`/v1/providers/${encodeURIComponent(id)}/import`, { method: 'POST', body: { ref }, timeoutMs: 240_000 });
+type ImportedBook = { book: LibraryBook; created: boolean };
+const importStages = {
+  resolving: 'Consultando a fonte',
+  downloading: 'Baixando da fonte para o servidor',
+  saving: 'Salvando no catálogo',
+};
+type ImportStatus =
+  | { state: 'working'; stage: keyof typeof importStages }
+  | ({ state: 'done' } & ImportedBook)
+  | { state: 'failed'; error: string; message: string };
+
+export async function importFromProvider(id: string, ref: string, format?: BookFormat, onStage?: (label: string) => void): Promise<ImportedBook> {
+  const { token, url } = useServer.getState();
+  const result = await api<ImportedBook | { jobId: string }>(`/v1/providers/${encodeURIComponent(id)}/import`, {
+    method: 'POST', body: { ref, format, background: true }, timeoutMs: 240_000,
+  });
+  // Servidores antigos respondem com o livro na própria requisição.
+  if (result && 'book' in result) return result;
+  if (!result?.jobId) throw new Error('O servidor não enviou o identificador da importação.');
+  const deadline = Date.now() + 8 * 60_000;
+  let failures = 0;
+  do {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    const current = useServer.getState();
+    if (current.token !== token || current.url !== url) throw new Error('A sessão mudou. Tente baixar de novo.');
+    let status: ImportStatus;
+    try {
+      status = await api<ImportStatus>(`/v1/providers/imports/${encodeURIComponent(result.jobId)}`, { timeoutMs: 8000 });
+      failures = 0;
+    } catch (error) {
+      if (error instanceof ApiError && error.offline && ++failures < 3) {
+        onStage?.('Reconectando ao servidor');
+        continue;
+      }
+      throw error;
+    }
+    if (status?.state === 'done') return status;
+    if (status?.state === 'failed') throw new ApiError(status.message, 502, status.error);
+    if (status?.state !== 'working') throw new Error('O servidor enviou um estado de importação inválido.');
+    onStage?.(importStages[status.stage]);
+  } while (Date.now() < deadline);
+  throw new Error('A importação passou do tempo de espera. Tente novamente.');
+}
 
 export const removeFromLibrary = (id: string) => api<{ ok: boolean }>(`/v1/library/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
@@ -134,13 +174,13 @@ const downloads = new Map<string, Promise<Book>>();
  * Baixa um livro do catálogo para este aparelho e o põe na estante. Se o livro já existe aqui (por exemplo, chegou
  * de outro aparelho pela sincronização, sem o arquivo), só baixa o arquivo que faltava.
  */
-export function downloadFromLibrary(entry: LibraryBook): Promise<Book> {
+export function downloadFromLibrary(entry: LibraryBook, onSaving?: () => void): Promise<Book> {
   const key = libraryKey(entry.id);
   const token = useServer.getState().token;
   const pending = downloads.get(key);
   if (pending) return pending;
 
-  const operation = saveLibraryBook(entry, token).finally(() => {
+  const operation = saveLibraryBook(entry, token, onSaving).finally(() => {
     setBusy(key, null);
     downloads.delete(key);
   });
@@ -148,7 +188,7 @@ export function downloadFromLibrary(entry: LibraryBook): Promise<Book> {
   return operation;
 }
 
-async function saveLibraryBook(entry: LibraryBook, token: string | null): Promise<Book> {
+async function saveLibraryBook(entry: LibraryBook, token: string | null, onSaving?: () => void): Promise<Book> {
   if (!token) throw new Error('Entre no servidor para baixar livros.');
   const existing = localBookOf(entry.id);
   if (existing && hasLocalFile(existing)) return existing;
@@ -159,12 +199,34 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null): Promis
   setBusy(key, 0);
   try {
     if (temp.exists) temp.delete();
-    const task = File.createDownloadTask(buildUrl(`/v1/library/${encodeURIComponent(entry.id)}/file`), temp, {
-      headers: authHeader(),
-      onProgress: ({ bytesWritten, totalBytes }) => setBusy(key, totalBytes > 0 ? bytesWritten / totalBytes : 0),
-    });
-    const file = await task.downloadAsync();
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const watch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), 60_000);
+    };
+    watch();
+    let file: File | null;
+    try {
+      const task = File.createDownloadTask(buildUrl(`/v1/library/${encodeURIComponent(entry.id)}/file`), temp, {
+        headers: authHeader(),
+        signal: controller.signal,
+        onProgress: ({ bytesWritten }) => {
+          if (controller.signal.aborted) return;
+          watch();
+          if (entry.size > 0) setBusy(key, Math.min(1, bytesWritten / entry.size));
+        },
+      });
+      file = await task.downloadAsync();
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('A transferência ficou sem resposta. Tente baixar novamente.');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
     if (!file) throw new Error('Download interrompido.');
+    onSaving?.();
+    setBusy(key, null);
     if (file.size !== entry.size || (await file.digest('SHA-256')) !== entry.sha256) {
       throw new Error('O arquivo não veio completo. Atualize o catálogo e tente de novo.');
     }

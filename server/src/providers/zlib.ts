@@ -50,7 +50,7 @@ function numericSize(raw: string | undefined): number | undefined {
   return Number.isSafeInteger(n) && n > 0 ? n : undefined;
 }
 
-function zlibError(message: string, code: 'network' | 'no_file' | 'too_big' = 'network') {
+function zlibError(message: string, code: 'network' | 'no_file' | 'too_big' | 'timeout' = 'network') {
   return new NetError(code, message);
 }
 
@@ -87,9 +87,11 @@ function run(
     let outputBytes = 0;
     let interrupted: 'timeout' | 'too_big' | null = null;
     let checkingSize = false;
+    let largestTotal = 0;
+    let lastWrite = Date.now();
     const kill = () => { if (!child.killed) child.kill('SIGKILL'); };
     const timeout = setTimeout(() => { interrupted = 'timeout'; kill(); }, timeoutMs);
-    const monitor = setInterval(() => {
+    const monitor = args[0] === 'download' ? setInterval(() => {
       if (checkingSize) return;
       checkingSize = true;
       void fsp.readdir(cwd, { withFileTypes: true }).then(async (entries) => {
@@ -104,9 +106,17 @@ function run(
             break;
           }
         }
+        if (total > largestTotal) {
+          largestTotal = total;
+          lastWrite = Date.now();
+        }
+        if (!interrupted && Date.now() - lastWrite >= 60_000) {
+          interrupted = 'timeout';
+          kill();
+        }
       }).catch(() => {}).finally(() => { checkingSize = false; });
-    }, 50);
-    monitor.unref();
+    }, 50) : undefined;
+    monitor?.unref();
     child.stdout.on('data', (chunk: Buffer) => {
       outputBytes += chunk.length;
       if (outputBytes > 1024 * 1024) {
@@ -131,7 +141,12 @@ function run(
       clearTimeout(timeout);
       clearInterval(monitor);
       if (interrupted === 'too_big') return reject(zlibError('O arquivo excede o limite de importação deste servidor.', 'too_big'));
-      if (interrupted === 'timeout') return reject(zlibError('O cliente zlib demorou demais para responder. Tente de novo.'));
+      if (interrupted === 'timeout') return reject(zlibError(
+        args[0] === 'download'
+          ? 'A transferência da Z-Library ficou sem resposta ou passou do tempo máximo. Tente novamente.'
+          : 'A busca na Z-Library demorou demais para responder. Tente novamente.',
+        'timeout',
+      ));
       if (code !== 0) {
         const details = Buffer.concat(stderr).toString('utf8').replace(/\x1b\[[0-9;]*m/g, '').trim();
         const message = /not logged in|session expired/i.test(details)
@@ -193,12 +208,13 @@ export function zlibProvider(binary: string, home: string, runner: ZlibRunner = 
     async search(query, page, filters: SearchFilters = {}): Promise<SearchResult> {
       const term = query.trim();
       if (!term) return { items: [], hasMore: false };
-      const args = ['search', term, '--json', '--full-title', '--count', String(PAGE_SIZE), '--page', String(page)];
+      const args = ['search', '--json', '--full-title', '--count', String(PAGE_SIZE), '--page', String(page)];
       if (filters.format) args.push('--format', filters.format);
       const language = zlibLanguageName(filters.language);
       if (language) args.push('--language', language);
       if (filters.fromYear) args.push('--from-year', String(filters.fromYear));
       if (filters.toYear) args.push('--to-year', String(filters.toYear));
+      args.push('--', term);
       const raw = await runner(binary, args, home, home, 45_000, 1024 * 1024);
       const response = parseSearch(raw);
       const items = (response.books ?? []).map(mapBook).filter((b): b is ProviderBook => !!b);
@@ -219,21 +235,22 @@ export function zlibProvider(binary: string, home: string, runner: ZlibRunner = 
     async download(ref, format, destination, maxBytes) {
       if (!REF.test(ref)) throw zlibError('Referência de livro inválida.', 'no_file');
       const item = refs.get(ref);
-      if (!item || item.expiresAt <= Date.now() || !item.book.files.some((f) => f.format === format)) {
+      const advertised = item?.book.files.find((f) => f.format === format);
+      if (!item || item.expiresAt <= Date.now() || !advertised) {
         throw zlibError('A busca expirou ou o formato não está disponível. Pesquise o livro novamente.', 'no_file');
       }
+      if (advertised.size && advertised.size > maxBytes) throw zlibError('O arquivo excede o limite de importação deste servidor.', 'too_big');
       const dir = `${destination}.zlib`;
       await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
       try {
-        const raw = await runner(binary, ['download', ref, '--dir', dir, '--json'], home, dir, 180_000, maxBytes);
+        const raw = await runner(binary, ['download', ref, '--dir', path.resolve(dir), '--json', '--no-embed'], home, dir, 180_000, maxBytes);
         let result: ZlibDownload;
         try { result = JSON.parse(raw) as ZlibDownload; } catch { throw zlibError('O cliente zlib retornou um resultado de download inválido.'); }
-        if (!result.path) throw zlibError('O cliente zlib não informou onde salvou o arquivo.');
-        const file = path.resolve(result.path);
-        const relative = path.relative(path.resolve(dir), file);
-        if (relative.startsWith('..') || path.isAbsolute(relative)) throw zlibError('O cliente zlib salvou fora da pasta temporária.');
-        const stat = await fsp.stat(file);
-        if (!stat.isFile() || stat.size <= 0) throw zlibError('O cliente zlib não salvou um arquivo.');
+        if (typeof result?.path !== 'string' || !result.path) throw zlibError('O cliente zlib não informou onde salvou o arquivo.');
+        const file = path.resolve(dir, result.path);
+        if (path.dirname(file) !== path.resolve(dir)) throw zlibError('O cliente zlib salvou fora da pasta temporária.');
+        const stat = await fsp.lstat(file).catch(() => null);
+        if (!stat?.isFile() || stat.size <= 0) throw zlibError('O cliente zlib não salvou um arquivo.');
         if (stat.size > maxBytes) throw zlibError('O arquivo excede o limite de importação deste servidor.', 'too_big');
         const head = Buffer.alloc(1024);
         const fd = await fsp.open(file, 'r');

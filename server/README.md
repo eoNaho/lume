@@ -164,6 +164,10 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 `GET /v1/providers/:id/search?q=&page=&language=&format=&fromYear=&toYear=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
 `GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `/v1/admin/*` (convites, usuários, backups).
 
+Ao enviar `background: true` na importação, o app recebe o livro se ele já estiver no catálogo ou recebe
+`202` com um `jobId`. A conta que iniciou a importação acompanha as etapas em `GET /v1/providers/imports/:jobId`.
+O resultado fica disponível por dez minutos após a conclusão, enquanto o servidor estiver em execução.
+
 ## Desenvolvimento
 
 ```bash
