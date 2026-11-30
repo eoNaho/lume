@@ -1,7 +1,10 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS zlib-build
 ARG TARGETARCH
-ENV CGO_ENABLED=0 GOARCH=${TARGETARCH}
-RUN go install github.com/heartleo/zlib/cmd/zlib@v0.0.16
+ARG TARGETOS
+ENV CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}
+RUN go install github.com/heartleo/zlib/cmd/zlib@v0.0.16 \
+  && mkdir -p /out \
+  && if [ -f "/go/bin/${GOOS}_${GOARCH}/zlib" ]; then cp "/go/bin/${GOOS}_${GOARCH}/zlib" /out/zlib; else cp /go/bin/zlib /out/zlib; fi
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
@@ -18,7 +21,7 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
-COPY --from=zlib-build /go/bin/zlib /usr/local/bin/zlib
+COPY --from=zlib-build /out/zlib /usr/local/bin/zlib
 COPY --from=zlib-build /go/pkg/mod/github.com/heartleo/zlib@v0.0.16/LICENSE /licenses/zlib-LICENSE
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
