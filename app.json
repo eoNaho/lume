@@ -188,6 +188,14 @@
       "expo-sqlite",
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Permita que o Lume leia o ISBN pelo código de barras do livro.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#000000",

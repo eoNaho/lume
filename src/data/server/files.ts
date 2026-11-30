@@ -172,6 +172,47 @@ export async function importBooks(): Promise<ImportResult> {
   return result;
 }
 
+/** Anexa um arquivo a um registro da estante sem criar outro livro nem trocar seus metadados. */
+export async function attachBookFile(bookId: string): Promise<boolean> {
+  const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+  const asset = picked.assets?.[0];
+  if (picked.canceled || !asset) return false;
+  const cache = new File(asset.uri);
+  let destination: File | undefined;
+  let copied = false;
+  try {
+    const handle = cache.open();
+    let head: Uint8Array;
+    try { head = await handle.readBytes(100); } finally { handle.close(); }
+    const signature = sniffFormat('', head);
+    const kind = signature?.ext === 'cbr' ? signature : sniffFormat(asset.name, head);
+    if (!kind || cache.size <= 0) throw new Error('Escolha um arquivo EPUB, PDF, CBZ ou TXT válido.');
+    if (kind.ext === 'cbr') throw new Error('Para ler este quadrinho, converta o arquivo CBR em CBZ.');
+    const book = docStore.get<Book>(COLL.books, bookId);
+    if (!book) throw new Error('Este livro não está mais na estante.');
+    if (hasLocalFile(book)) throw new Error('Este livro já tem um arquivo neste aparelho.');
+    const original = extOf(asset.name) === kind.ext ? asset.name : `${asset.name}.${kind.ext}`;
+    destination = new File(booksDir(), `${book.id}.${kind.ext}`);
+    if (destination.exists) throw new Error('Este livro já tem um arquivo neste aparelho.');
+    await cache.copy(destination);
+    copied = true;
+    const metadata = await readMetadata(destination, kind.format);
+    const current = docStore.get<Book>(COLL.books, bookId);
+    if (!current) throw new Error('Este livro foi removido da estante.');
+    await docStore.put(COLL.books, {
+      ...current, format: kind.format, uri: original, size: destination.size,
+      thumb: current.thumb ?? metadata.thumb, pages: current.pages || metadata.pages || 0,
+    });
+    events.emit('book:file-changed', { bookId });
+    return true;
+  } catch (error) {
+    if (copied && destination) dropTemp(destination.uri);
+    throw error;
+  } finally {
+    dropTemp(cache.uri);
+  }
+}
+
 /**
  * Importa o que outro app mandou ("Abrir com Lume", `content://` ou `file://`). Copia para o cache, descobre o
  * formato (pelo nome ou pelo conteúdo) e segue o mesmo caminho do botão de importar.

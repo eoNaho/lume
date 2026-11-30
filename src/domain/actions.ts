@@ -5,6 +5,8 @@ import { dayKey, uid } from '@/core/date';
 import { canMoveCollection, collectionPath } from './collections';
 import { mergeBookMeta, type MetaPatch } from './meta';
 import { planSamplePurge } from './sampleData';
+import { findIsbnDuplicate } from '@/data/books/duplicates';
+import { normalizeIsbn } from '@/data/books/isbn';
 import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
 import type { Book, Bookmark, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession } from './types';
 
@@ -18,6 +20,21 @@ export const COLL = {
   readingReminders: READING_REMINDERS,
   vocabulary: 'vocabulary',
 } as const;
+
+export async function addIsbnBook(input: { isbn: string; title: string; author: string; pages: number; genre?: string; thumb?: string }) {
+  const isbn = normalizeIsbn(input.isbn);
+  if (!isbn || !input.title.trim()) throw new Error('Os dados desta edição não são válidos.');
+  const duplicate = findIsbnDuplicate(docStore.snapshot<Book>(COLL.books), { ...input, isbn });
+  if (duplicate) return { book: duplicate, created: false };
+  const book: Book = {
+    id: uid('bk'), isbn, title: input.title, author: input.author, pages: input.pages, thumb: input.thumb,
+    genre: input.genre ?? 'Importados', read: 0, rating: 0, description: '', format: 'epub',
+    cover: { bg: '#1E2633', fg: '#C8372D', shape: 'arch' },
+    addedAt: Date.now(),
+  };
+  await docStore.put(COLL.books, book);
+  return { book, created: true };
+}
 
 /**
  * Operações de escrita sobre o domínio. Ficam aqui (e não dentro de uma tela) para qualquer

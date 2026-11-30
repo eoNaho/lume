@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { deleteFromServer, downloadBook, hasLocalFile, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
+import { attachBookFile, deleteFromServer, downloadBook, hasLocalFile, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
 import { checkLibraryFile, downloadCatalogBook, libraryKey } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import type { Book } from '@/domain/types';
@@ -19,6 +19,7 @@ export function BookFileActions({ book }: { book: Book }) {
   const progress = useRemoteFiles((s) => s.busy[book.id] ?? (book.libraryId ? s.busy[libraryKey(book.libraryId)] : undefined));
   const [error, setError] = useState<string | null>(null);
   const [checkingCopy, setCheckingCopy] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const [tick, setTick] = useState(0); // força reler o disco depois de baixar/remover
 
   const local = hasLocalFile(book);
@@ -64,6 +65,13 @@ export function BookFileActions({ book }: { book: Book }) {
         {working ? <Text variant="small" color="dim">{Math.round((progress ?? 0) * 100)}%</Text> : null}
       </View>
 
+      {!local && !remote && !inCatalog ? (
+        <Button label={attaching ? 'Anexando…' : 'Anexar arquivo'} variant="accent"
+          onPress={attaching ? undefined : () => {
+            setAttaching(true);
+            void run(async () => { await attachBookFile(book.id); }).finally(() => setAttaching(false));
+          }} />
+      ) : null}
       {token ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {local && !remote && !inCatalog ? <Button label="Enviar ao servidor" icon="upload" variant="accent" size="sm" onPress={() => void run(() => uploadBook(book))} /> : null}

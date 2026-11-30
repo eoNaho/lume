@@ -13,6 +13,7 @@ const ICONS = {
   home: { d: ['M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'] },
   shelf: { d: ['M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 3 15.5-3.5 1z'] },
   search: { d: ['M20 20l-4-4'], circles: [[11, 11, 7]] },
+  barcode: { d: ['M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 8v8m3-8v8m2-8v8m3-8v8'] },
   chart: { d: ['M12 3a9 9 0 1 0 9 9h-9z', 'M15 3.5A9 9 0 0 1 20.5 9H15z'] },
   note: { d: ['M5 4h10l4 4v12H5z', 'M9 12h6M9 16h4'] },
   back: { d: ['M15 5l-7 7 7 7'] },

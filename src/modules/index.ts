@@ -24,6 +24,7 @@ import serverLibrary from './server-library';
 import updates from './updates';
 import queroLer from './quero-ler';
 import search from './search';
+import isbnScan from './isbn-scan';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -56,4 +57,5 @@ export const modules: LumeModule[] = [
   review,
   readAloud,
   search,
+  isbnScan,
 ];

@@ -15,6 +15,8 @@ export interface CoverSpec {
 export interface Book {
   id: string;
   title: string;
+  /** ISBN-13 canônico da edição, quando conhecido. */
+  isbn?: string;
   author: string;
   genre: string;
   pages: number;
