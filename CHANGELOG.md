@@ -2,6 +2,37 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.4 · 2026-11-30
+
+### Novidades
+
+- **backup:** Agenda a exportação também em segundo plano
+- **leitor:** Estima o ritmo e o tempo restante de leitura
+- **lembretes:** Avisa sobre livros parados e a meta semanal
+- **leitor:** Adiciona fontes e opções de composição de texto
+- **inicio:** Guia a primeira importação, tema e meta de leitura
+- **backup:** Salva cópias periódicas em uma pasta no Android
+- **biblioteca:** Adiciona diagnóstico de arquivos e do índice
+- **busca:** Encontra grifos, anotações e palavras salvas
+- **catalogo:** Melhora a busca e organiza os downloads em fila
+
+### Correções
+
+- **acessibilidade:** Mantém o contraste do botão voltar no leitor
+- **android:** Preserva as classes usadas pelo agendamento de backups
+- **acessibilidade:** Mantém o foco dentro dos ajustes de leitura
+- **acessibilidade:** Melhora os controles e os primeiros passos
+- **lembretes:** Inclui leituras que já estavam paradas ao ativar o aviso
+- **biblioteca:** Sinaliza quando o índice aguarda atualização
+- Ajusta espaçamentos da área segura
+
+### Outras mudanças
+
+- **fontes:** Normaliza os espaços nos arquivos de licença
+- Descreve as melhorias de produto
+- **leitor:** Cobre o cálculo do ritmo de leitura
+- Adiciona guia e modelos de contribuição
+
 ## 0.1.3 · 2026-11-30
 
 ### Novidades
