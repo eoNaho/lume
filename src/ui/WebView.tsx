@@ -18,6 +18,8 @@ export interface AppWebViewProps {
   javaScriptEnabled?: boolean;
   domStorageEnabled?: boolean;
   allowFileAccess?: boolean;
+  allowFileAccessFromFileURLs?: boolean;
+  allowingReadAccessToURL?: string;
   scalesPageToFit?: boolean;
   setSupportMultipleWindows?: boolean;
   onShouldStartLoadWithRequest?: (req: { url: string }) => boolean;

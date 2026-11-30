@@ -68,6 +68,7 @@ test('o HTML do EPUB monta uma ponte válida para abrir a passagem', () => {
   assert.doesNotThrow(() => new Function(scripts[1][1]));
   assert.match(scripts[1][1], /window\.__focusMatch/);
   assert.match(scripts[1][1], /t:'select'/);
+  assert.match(scripts[1][1], /t:'chrome'/);
 });
 
 test('TXT reaproveita a decodificação do leitor e indexa frases entre linhas', () => {

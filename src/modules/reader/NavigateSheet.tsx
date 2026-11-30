@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import type { ReaderTools } from '@/core/module';
 import type { Bookmark } from '@/domain/types';
@@ -20,30 +20,50 @@ interface Props {
   onAddBookmark: () => void;
   onRemoveBookmark: (id: string) => void;
   onJumpPage: (page: number) => void;
+  initialQuery?: string | null;
+  onInitialQueryConsumed?: () => void;
 }
 
 type Hit = { target: number; snippet: string; where?: string };
 const TABS = ['Sumário', 'Busca', 'Marcadores'];
 
 /** Folha do leitor: pular de capítulo, procurar um trecho e voltar a páginas marcadas. */
-export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, totalPages, onAddBookmark, onRemoveBookmark, onJumpPage }: Props) {
+export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, totalPages, onAddBookmark, onRemoveBookmark, onJumpPage, initialQuery, onInitialQueryConsumed }: Props) {
   const { c } = useTheme();
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [searching, setSearching] = useState(false);
 
-  const runSearch = async () => {
+  const runSearch = async (text = query) => {
     if (!tools?.search || searching) return;
     setSearching(true);
     try {
-      setHits(await tools.search(query));
+      setHits(await tools.search(text));
     } catch {
       setHits([]);
     } finally {
       setSearching(false);
     }
   };
+
+  useEffect(() => {
+    const search = tools?.search;
+    if (!open || !initialQuery || !search) return;
+    setTab(1);
+    setQuery(initialQuery);
+    onInitialQueryConsumed?.();
+    void (async () => {
+      setSearching(true);
+      try {
+        setHits(await search(initialQuery));
+      } catch {
+        setHits([]);
+      } finally {
+        setSearching(false);
+      }
+    })();
+  }, [open, initialQuery, tools, onInitialQueryConsumed]);
 
   const row = { minHeight: 44, justifyContent: 'center' as const, paddingVertical: 8 };
   const empty = (msg: string) => <Text variant="small" color="dim">{msg}</Text>;

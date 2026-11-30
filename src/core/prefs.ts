@@ -20,6 +20,15 @@ export interface Prefs extends Doc {
   readerMargin: number;
   /** Zoom do PDF, 0,8 a 2,5. */
   readerPdfZoom: number;
+  readerPaged: boolean;
+  readerColumns: 1 | 2;
+  readerIndent: number;
+  readerParagraphGap: number;
+  readerWeight: 400 | 700;
+  readerPdfScroll: boolean;
+  readerPdfCrop: boolean;
+  readerOrientation: 'default' | 'portrait' | 'landscape';
+  readerVolumeKeys: boolean;
   readerTheme: number;
   /** Quanto escurecer a leitura por cima do tema, 0 a 0,6. */
   readerDim: number;
@@ -58,6 +67,15 @@ export const defaultPrefs: Prefs = {
   readerHyphenate: false,
   readerMargin: 24,
   readerPdfZoom: 1,
+  readerPaged: false,
+  readerColumns: 1,
+  readerIndent: 0,
+  readerParagraphGap: 0.9,
+  readerWeight: 400,
+  readerPdfScroll: false,
+  readerPdfCrop: false,
+  readerOrientation: 'default',
+  readerVolumeKeys: true,
   readerTheme: 3,
   readerDim: 0,
   dailyGoalMin: 30,

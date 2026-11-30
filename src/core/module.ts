@@ -62,6 +62,8 @@ export interface ReaderTools {
   goTo: (target: number, mark?: string, offset?: number) => void;
   /** Procura um texto no livro inteiro. */
   search?: (query: string) => Promise<{ target: number; snippet: string; /** Rótulo do lugar ("Página 12"); sem ele, a folha mostra "Capítulo N". */ where?: string }[]>;
+  /** Vira a página (volume, toque nas bordas). `1` avança, `-1` volta. */
+  turn?: (dir: 1 | -1) => void;
 }
 
 export type ReaderFont = 'serif' | 'sans' | 'mono' | 'literata' | 'atkinson' | 'palatino' | 'news';
@@ -77,8 +79,15 @@ export interface ReaderEngineProps {
   justify?: boolean;
   hyphenate?: boolean;
   theme: ReaderTheme;
+  pageMode?: 'scroll' | 'page';
+  columns?: 1 | 2;
+  indent?: number;
+  paragraphGap?: number;
+  fontWeight?: number;
   /** Ampliação da página no PDF (1 = caber na largura). */
   pdfZoom?: number;
+  pdfScroll?: boolean;
+  pdfCrop?: boolean;
   /** Página (0-based) em que o motor deve abrir. */
   initialPage: number;
   /** O motor avisa a cada virada de página. */
@@ -89,6 +98,10 @@ export interface ReaderEngineProps {
   onWord?: (word: string, context?: string) => void;
   /** Trecho selecionado (palavra ou frase): traduzir, copiar, definir ou grifar. */
   onSelect?: (sel: { quote: string; context?: string; page: number; chapter?: string; pdfRange?: PdfHighlightRange }) => void;
+  /** Toque no centro: esconder ou mostrar a moldura. */
+  onChrome?: () => void;
+  /** Nota de rodapé (texto já extraído), sem sair do parágrafo. */
+  onFootnote?: (note: { label?: string; text: string }) => void;
   /** Enquanto consulta links internos, oferece o retorno à posição de leitura. */
   onReferenceReturn?: (back: (() => void) | null) => void;
   /** Trechos já grifados, para o motor destacar. */

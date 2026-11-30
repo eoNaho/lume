@@ -12,6 +12,8 @@ export interface EventMap {
   'note:created': { noteId: string; bookId: string };
   /** O leitor tocou numa palavra (seleção de uma palavra só). Quem quiser consultá-la escuta aqui. */
   'reader:word': { bookId: string; word: string; context?: string };
+  /** Pedido para ler um trecho em voz alta (seleção). */
+  'reader:speak': { text: string };
 }
 
 type Handler<K extends keyof EventMap> = (payload: EventMap[K]) => void;

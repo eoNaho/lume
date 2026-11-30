@@ -6,6 +6,7 @@ import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data
 import { openPassageScript, renderChapter, syncHighlightsScript } from '@/data/books/epubRender';
 import { EpubReferences, type EpubLocation, type EpubPosition } from '@/data/books/epubNavigation';
 import { openZipFile } from '@/data/books/source';
+import { extractAnchorText } from '@/data/books/footnote';
 import { resolveLink } from '@/data/books/links';
 import { findSnippets, htmlToText } from '@/data/books/search';
 import { readToc } from '@/data/books/toc';
@@ -29,7 +30,7 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
   Math.min(data.pages, Math.max(0, Math.round(((data.cum[index] + ratio * data.weights[index]) / data.total) * data.pages)));
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, highlights, highlightColors, onTools, onReferenceReturn }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, onFootnote, highlights, highlightColors, onTools, onReferenceReturn, pageMode, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -120,7 +121,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
       loaded.zip,
       loaded.pkg,
       chapter.index,
-      { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css },
+      { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css, pageMode, columns, indent, paragraphGap, fontWeight },
       { ...live.current.place.position, documentId: id, highlights: live.current.highlights, highlightColors: colors.current },
     )
       .then((html) => !cancelled && setDocument({ html, id }))
@@ -128,7 +129,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
     return () => {
       cancelled = true;
     };
-  }, [loaded, chapter, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css]);
+  }, [loaded, chapter, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css, pageMode, columns, indent, paragraphGap, fontWeight]);
 
   // sumário: pula para o início do capítulo escolhido
   const goTo = useCallback((index: number, mark?: string, offset?: number) => {
@@ -164,7 +165,10 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
         };
         web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
       });
-    onTools({ toc: tocRef.current, goTo, search, readAloud });
+    onTools({
+      toc: tocRef.current, goTo, search, readAloud,
+      turn: (d) => web.current?.injectJavaScript(`window.__turn&&window.__turn(${d});true;`),
+    });
     return () => onTools(null);
   }, [loaded, goTo, onTools]);
 
@@ -208,11 +212,25 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
         const next = index + m.d;
         if (next < 0 || next >= loaded.pkg.spine.length) return;
         open({ index: next, position: { ratio: m.d < 0 ? 1 : 0 } });
-      } else if (m.t === 'link' && m.h) {
+      } else if (m.t === 'chrome') onChrome?.();
+      else if (m.t === 'link' && m.h) {
         const target = resolveLink(m.h, loaded.pkg.spine[index].path, loaded.pkg.spine.map((s) => s.path));
         if (!target) return;
         if (target.kind === 'external') void Linking.openURL(target.url).catch(() => {});
-        else {
+        else if (target.anchor && onFootnote) {
+          const path = target.kind === 'anchor' ? loaded.pkg.spine[index].path : loaded.pkg.spine[target.index].path;
+          void loaded.zip.readText(path).then((html) => {
+            const text = extractAnchorText(html, target.anchor!);
+            if (text) onFootnote({ label: typeof m.q === 'string' ? m.q : undefined, text });
+            else {
+              const origin = m.p ?? live.current.place.position;
+              references.current.follow({ index, position: origin });
+              onReferenceReturn?.(back);
+              const next = target.kind === 'anchor' ? index : target.index;
+              open({ index: next, position: { ratio: next === index ? origin.ratio : 0, anchor: target.anchor } });
+            }
+          }).catch(() => {});
+        } else {
           const origin = m.p ?? live.current.place.position;
           references.current.follow({ index, position: origin });
           onReferenceReturn?.(back);
@@ -232,7 +250,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
         onHighlight?.(m.q, pageAt(loaded, index, live.current.place.position.ratio), live.current.label);
       }
     },
-    [loaded, onHighlight, onWord, onSelect, onPage, onReferenceReturn, back, open],
+    [loaded, onHighlight, onWord, onSelect, onChrome, onFootnote, onPage, onReferenceReturn, back, open],
   );
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);

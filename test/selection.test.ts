@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canHighlight, isLookupWord, translateUrl } from '../src/data/books/selection';
+import { canHighlight, isLookupWord, locateQuote, translateUrl } from '../src/data/books/selection';
 import { readerCss } from '../src/data/books/epubRender';
 import { readerThemes } from '../src/theme/tokens';
 
@@ -10,6 +10,13 @@ test('uma palavra vai ao dicionário; frase vai ao tradutor e ao grifo', () => {
   assert.equal(isLookupWord('uma casa'), false);
   assert.equal(canHighlight('casa'), false);
   assert.equal(canHighlight('um trecho maior'), true);
+});
+
+test('grifo acha o trecho mesmo com quebra de linha no meio', () => {
+  const hay = 'um trecho\nque atravessa\nparágrafos';
+  const hit = locateQuote(hay, 'trecho que atravessa');
+  assert.ok(hit);
+  assert.equal(hay.slice(hit.start, hit.end).replace(/\s+/g, ' '), 'trecho que atravessa');
 });
 
 test('o link do tradutor leva o trecho inteiro, não só a primeira palavra', () => {

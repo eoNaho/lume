@@ -29,6 +29,20 @@ function lumeSnippets(text,query,max,ctx){var q=lumeFold(query.trim());if(q.leng
  * {s: texto, x, y: linha de base, w: largura, h: altura}. Devolve {w: palavra, c: trecho inteiro} ou null.
  * O caractere é estimado pela posição dentro da largura do trecho (o pdf.js não dá a caixa de cada letra).
  */
+export const CROP_JS = `
+function lumeCropBox(items,pageW,pageH,pad){
+  pad=pad||16; var minX=pageW,minY=pageH,maxX=0,maxY=0,found=false;
+  for(var i=0;i<items.length;i++){
+    var it=items[i]; if(!it.str||!String(it.str).trim()||!it.transform) continue;
+    var t=it.transform,x=t[4],y=t[5],h=Math.abs(t[3])||8,w=it.width||0;
+    minX=Math.min(minX,x); minY=Math.min(minY,y-h); maxX=Math.max(maxX,x+w); maxY=Math.max(maxY,y); found=true;
+  }
+  if(!found) return {x:0,y:0,w:pageW,h:pageH};
+  var x=Math.max(0,minX-pad), y=Math.max(0,minY-pad);
+  return {x:x,y:y,w:Math.min(pageW-x,Math.max(32,maxX+pad-x)),h:Math.min(pageH-y,Math.max(32,maxY+pad-y))};
+}
+`;
+
 export const WORD_AT_JS = `
 function lumeWordAt(boxes,px,py){
   var re=/[\\p{L}\\p{N}'’-]/u;
@@ -49,11 +63,12 @@ function lumeWordAt(boxes,px,py){
 const BRIDGE = `
 ${SEARCH_JS}
 ${WORD_AT_JS}
+${CROP_JS}
 ${PDF_PAGE_TEXT_JS}
 (function(){
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   var layer=document.getElementById('text'), paint=document.getElementById('marks');
-  var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null, zoom=1;
+  var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null, zoom=1, crop=false, flow='page';
   var spans=[], marks=[], searchRange=null, selectionTimer, textReady=false;
   function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   // O worker vai como script comum: o pdf.js o usa no modo principal, sem depender de Web Worker/Blob (varia entre WebViews).
@@ -154,6 +169,22 @@ ${PDF_PAGE_TEXT_JS}
     },700);
   });
 
+  function paintPage(p,targetCanvas,targetLayer,targetPaint){
+    var w=document.documentElement.clientWidth;
+    var base=p.getViewport({scale:1});
+    return (crop?p.getTextContent():Promise.resolve({items:[]})).then(function(tc){
+      var box=crop?lumeCropBox(tc.items,base.width,base.height,16):{x:0,y:0,w:base.width,h:base.height};
+      var vp=p.getViewport({scale:(w/box.w)*zoom}), density=Math.min(2,window.devicePixelRatio||1);
+      var cctx=targetCanvas.getContext('2d');
+      targetCanvas.width=vp.width*density; targetCanvas.height=vp.height*density;
+      targetCanvas.style.width=w*zoom+'px';
+      targetCanvas.style.height=vp.height+'px';
+      if(targetCanvas===canvas){ curPage=p; curVp=p.getViewport({scale:vp.scale*density}); ctx=cctx; }
+      return p.render({canvasContext:cctx,viewport:vp,transform:[density,0,0,density,0,0]}).promise.then(function(){
+        if(targetLayer===layer) return renderText(p,vp);
+      });
+    });
+  }
   function show(n,match){
     if(!pdf) return;
     n=Math.max(1,Math.min(pdf.numPages,n));
@@ -161,24 +192,30 @@ ${PDF_PAGE_TEXT_JS}
     busy=true; cur=n;
     textReady=false;clearTimeout(selectionTimer);window.getSelection().removeAllRanges();
     spans=[];searchRange=null;layer.replaceChildren();paint.replaceChildren();
+    document.body.classList.toggle('scroll',flow==='scroll');
     pdf.getPage(n).then(function(p){
-      var w=document.documentElement.clientWidth;
-      var base=p.getViewport({scale:1});
-      var vp=p.getViewport({scale:(w/base.width)*zoom}), density=Math.min(2,window.devicePixelRatio||1);
-      curPage=p; curVp=p.getViewport({scale:vp.scale*density});
-      canvas.width=curVp.width; canvas.height=curVp.height;
-      canvas.style.width=(w*zoom)+'px';
-      canvas.style.height=vp.height+'px';
-      return p.render({canvasContext:ctx,viewport:vp,transform:[density,0,0,density,0,0]}).promise
-        .then(function(){return renderText(p,vp);});
+      return paintPage(p,canvas,layer,paint);
     }).then(function(){
-      busy=false; window.scrollTo(0,0);
+      busy=false;
+      if(flow!=='scroll') window.scrollTo(0,0);
       if(match&&textReady){
         searchRange=findPassage(match.text,match.offset);
         var target=drawMarks();
         if(target)window.scrollTo(0,Math.max(0,target.offsetTop-window.innerHeight*0.3));
       }
       post({t:'page',p:cur,rebase:!!match});
+      if(flow==='scroll'&&n<pdf.numPages){
+        pdf.getPage(n+1).then(function(p){
+          var extra=document.getElementById('next');
+          if(!extra){
+            extra=document.createElement('canvas'); extra.id='next';
+            extra.style.display='block'; extra.style.width='100%'; extra.style.height='auto';
+            document.getElementById('stack').appendChild(extra);
+          }
+          extra.style.filter=canvas.style.filter;
+          return paintPage(p,extra,null,null);
+        }).catch(function(){});
+      }
       if(pending!==null){var q=pending;pending=null;show(q.page,q.match);}
     }).catch(function(e){busy=false;post({t:'error',m:String(e&&e.message||e)});});
   }
@@ -191,6 +228,11 @@ ${PDF_PAGE_TEXT_JS}
         pdf=d; post({t:'pages',n:d.numPages}); show(page||1); loadOutline();
       }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
     }catch(e){post({t:'error',m:String(e&&e.message||e)});}
+  };
+  window.__loadUrl=function(url,page){
+    pdfjsLib.getDocument({url:url}).promise.then(function(d){
+      pdf=d; post({t:'pages',n:d.numPages}); show(page||1); loadOutline();
+    }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
   };
   window.__goto=function(page,text,offset){show(page,text?{text:text,offset:offset}:null);};
   // texto da página atual, para a leitura em voz alta
@@ -249,6 +291,8 @@ ${PDF_PAGE_TEXT_JS}
     zoom=next;
     if(curPage) show(cur);
   };
+  window.__setCrop=function(v){ crop=!!v; if(curPage) show(cur); };
+  window.__setFlow=function(f){ flow=f==='scroll'?'scroll':'page'; if(pdf) show(cur); };
 
   // Fallback do dicionário caso a camada de seleção não consiga ser desenhada.
   function wordAtPoint(x,y){
@@ -279,7 +323,10 @@ ${PDF_PAGE_TEXT_JS}
     var tap=Date.now()-down.t<280&&Math.abs(p.clientX-down.x)<10&&Math.abs(p.clientY-down.y)<10; down=null;
     var zoomed=window.visualViewport&&window.visualViewport.scale>1.05;
     if(!tap||zoomed||String(window.getSelection())) return;
-    show(cur+(p.clientX/window.innerWidth<0.35?-1:1));
+    var x=p.clientX/window.innerWidth;
+    if(x<0.28) show(cur-1);
+    else if(x>0.72) show(cur+1);
+    else post({t:'chrome'});
   },{passive:true});
   post({t:'ready'});
 })();
@@ -291,6 +338,8 @@ export function buildPdfDocument(pdfJs: string, workerJs: string, theme: PdfThem
 <style>
 html,body{margin:0;background:${theme.bg};overflow:auto}
 #page{position:relative;isolation:isolate}
+body.scroll #stack{display:block}
+#stack{display:none}
 canvas{display:block;width:100%;height:auto;${theme.invert ? 'filter:invert(1) hue-rotate(180deg);' : ''}}
 #text,#marks{position:absolute;inset:0;overflow:hidden}
 #text{line-height:1;text-size-adjust:none;z-index:2;user-select:text;-webkit-user-select:text}
@@ -299,7 +348,7 @@ canvas{display:block;width:100%;height:auto;${theme.invert ? 'filter:invert(1) h
 #marks div{position:absolute;border-radius:2px;background:${highlightPalette.yellow[theme.invert ? 'dark' : 'light']}}
 ${colors}
 </style></head>
-<body><main id="page"><canvas id="c"></canvas><div id="marks" aria-hidden="true"></div><div id="text"></div></main>
+<body><main id="page"><canvas id="c"></canvas><div id="marks" aria-hidden="true"></div><div id="text"></div></main><div id="stack"></div>
 <script>${pdfJs.replace(/<\/script/gi, '<\\/script')}</script>
 <script>${workerJs.replace(/<\/script/gi, '<\\/script')}</script>
 <script>${BRIDGE}</script></body></html>`;

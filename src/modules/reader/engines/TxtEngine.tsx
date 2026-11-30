@@ -14,7 +14,7 @@ import { useReaderFont } from './readerFont';
  * Leitor de .txt. O texto vira parágrafos HTML e usa a mesma página do EPUB (rolagem, seleção de palavra,
  * grifo, voz alta), como se o livro tivesse um capítulo só. A página é estimada pelo tamanho do texto.
  */
-export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, highlights, highlightColors, onTools }: ReaderEngineProps) {
+export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, highlights, highlightColors, onTools, pageMode, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
   const [text, setText] = useState<{ body: string; pages: number } | null>(null);
@@ -60,9 +60,9 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
     live.current.ready = false;
     setDocument({
       id,
-      html: buildDocument(text.body, '', { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
+      html: buildDocument(text.body, '', { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css, pageMode, columns, indent, paragraphGap, fontWeight }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
     });
-  }, [text, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css]);
+  }, [text, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css, pageMode, columns, indent, paragraphGap, fontWeight]);
 
   const pageAt = (ratio: number) => Math.min(live.current.pages, Math.max(0, Math.round(ratio * live.current.pages)));
 
@@ -90,6 +90,7 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
           };
           web.current?.injectJavaScript('window.__speech&&window.__speech();true;');
         }),
+      turn: (d) => web.current?.injectJavaScript(`window.__turn&&window.__turn(${d});true;`),
     });
     return () => onTools(null);
   }, [text, onTools]);
@@ -121,7 +122,8 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
         live.current.ratio = m.p.ratio;
         onPage(pageAt(m.p.ratio), live.current.pages, { rebase: live.current.rebase || m.rebase === true });
         live.current.rebase = false;
-      } else if (m.t === 'select' && m.q) {
+      } else if (m.t === 'chrome') onChrome?.();
+      else if (m.t === 'select' && m.q) {
         onSelect?.({ quote: m.q, context: m.c, page: pageAt(live.current.ratio) });
       } else if (m.t === 'highlight' && m.q) {
         onHighlight?.(m.q, pageAt(live.current.ratio));
@@ -132,7 +134,7 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onPage, onHighlight, onWord, onSelect],
+    [onPage, onHighlight, onWord, onSelect, onChrome],
   );
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);

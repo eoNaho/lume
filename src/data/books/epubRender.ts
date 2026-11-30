@@ -30,6 +30,11 @@ export interface RenderOpts {
   hyphenate?: boolean;
   fontFace?: string;
   language?: string;
+  pageMode?: 'scroll' | 'page';
+  columns?: 1 | 2;
+  indent?: number;
+  paragraphGap?: number;
+  fontWeight?: number;
 }
 
 export interface RenderCfg extends EpubPosition {
@@ -119,17 +124,29 @@ export async function renderChapter(zip: ZipFile, pkg: EpubPackage, index: numbe
   return buildDocument(body, css, { ...opts, language: chapterLanguage || pkg.language || opts.language }, cfg);
 }
 
-export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, pageMargin, justify, hyphenate, fontFace }: RenderOpts): string {
+export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, pageMargin, justify, hyphenate, fontFace, pageMode, columns, indent, paragraphGap, fontWeight }: RenderOpts): string {
   const spacing = Number.isFinite(lineSpacing) ? Math.min(2.4, Math.max(1.2, lineSpacing)) : 1.62;
   const pad = Number.isFinite(pageMargin) ? Math.min(48, Math.max(12, pageMargin!)) : 24;
   const ink = theme.scheme === 'dark' ? 'dark' : 'light';
+  const gap = Number.isFinite(paragraphGap) ? Math.min(1.8, Math.max(0.3, paragraphGap!)) : 0.9;
+  const ind = Number.isFinite(indent) ? Math.min(2.4, Math.max(0, indent!)) : 0;
+  const weight = fontWeight === 700 ? 700 : 400;
+  const cols = columns === 2 ? 2 : 1;
+  const paged = pageMode === 'page';
+  const pageCss = paged
+    ? `html,body{height:100%;overflow:hidden}
+  body{padding:24px ${pad}px 32px;${cols === 2 ? 'column-count:2;column-gap:1.5em;column-fill:auto;height:100%;width:200%;' : ''}}`
+    : cols === 2
+      ? `body{column-count:2;column-gap:1.5em}`
+      : '';
   return `
   ${fontFace ?? ''}
   html{background:${theme.bg};-webkit-text-size-adjust:100%}
-  body{margin:0;padding:28px ${pad}px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;line-height:${spacing}!important;word-wrap:break-word;overflow-wrap:anywhere}
-  body *{color:${theme.fg}!important;background:transparent!important;font-family:${fontFamily}!important;max-width:100%}
+  body{margin:0;padding:28px ${pad}px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;font-weight:${weight};line-height:${spacing}!important;word-wrap:break-word;overflow-wrap:anywhere}
+  ${pageCss}
+  body *{color:${theme.fg}!important;background:transparent!important;font-family:${fontFamily}!important;max-width:${cols === 2 ? 'none' : '100%'}}
   p,li,blockquote{line-height:${spacing}!important;text-align:${justify ? 'justify' : 'start'}!important;-webkit-hyphens:${hyphenate ? 'auto' : 'manual'};hyphens:${hyphenate ? 'auto' : 'manual'}}
-  p{margin:0 0 .9em}
+  p{margin:0 0 ${gap}em;text-indent:${ind}em}
   h1,h2,h3,h4{line-height:1.25;margin:1.2em 0 .6em}
   a{text-decoration:underline;text-decoration-color:${theme.sub}}
   img,svg,video{max-width:100%!important;height:auto!important}
@@ -166,9 +183,16 @@ const BRIDGE = `
     clearTimeout(st);st=setTimeout(function(){post({t:'scroll',p:position()});},120);
   },{passive:true});
 
+  var paged=!!cfg.paged, cols=cfg.cols||1;
   function turn(d){
     if(!ready) return;
-    var step=window.innerHeight*0.88, max=maxScroll();
+    if(paged&&cols>1){
+      var step=window.innerWidth, maxX=Math.max(0,document.documentElement.scrollWidth-window.innerWidth);
+      if(d>0){ if(window.scrollX>=maxX-4){post({t:'edge',d:1});return;} window.scrollTo(Math.min(maxX,window.scrollX+step),0); }
+      else { if(window.scrollX<=4){post({t:'edge',d:-1});return;} window.scrollTo(Math.max(0,window.scrollX-step),0); }
+      return;
+    }
+    var step=paged?window.innerHeight:window.innerHeight*0.88, max=maxScroll();
     if(d>0){ if(window.scrollY>=max-4){post({t:'edge',d:1});return;} window.scrollTo(0,Math.min(max,window.scrollY+step)); }
     else { if(window.scrollY<=4){post({t:'edge',d:-1});return;} window.scrollTo(0,Math.max(0,window.scrollY-step)); }
   }
@@ -182,7 +206,10 @@ const BRIDGE = `
     var zoomed=window.visualViewport&&window.visualViewport.scale>1.05;
     if(!tap||zoomed||String(window.getSelection())) return;
     if(e.target.closest&&e.target.closest('a')) return;
-    turn(p.clientX/window.innerWidth<0.35?-1:1);
+    var x=p.clientX/window.innerWidth;
+    if(x<0.28) turn(-1);
+    else if(x>0.72) turn(1);
+    else post({t:'chrome'});
   },{passive:true});
 
   // links do livro: a página não navega sozinha; o app decide (outro capítulo, nota de rodapé ou navegador)
@@ -190,7 +217,7 @@ const BRIDGE = `
     var a=e.target&&e.target.closest?e.target.closest('a'):null;
     if(!a) return;
     var h=a.getAttribute('href'); if(!h) return;
-    e.preventDefault(); if(ready) post({t:'link',h:h,p:position(a)});
+    e.preventDefault(); if(ready) post({t:'link',h:h,p:position(a),q:String(a.textContent||'').trim().slice(0,80)});
   },true);
 
   function around(){
@@ -208,6 +235,23 @@ const BRIDGE = `
     },700);
   });
 
+  function locateQuote(hay,quote){
+    var q=String(quote).trim().replace(/\\s+/g,' '); if(!q) return null;
+    var orig=[], collapsed='', space=true, i;
+    for(i=0;i<hay.length;i++){
+      if(/\\s/.test(hay[i])){ if(!space&&collapsed.length){collapsed+=' ';orig.push(i);} space=true; }
+      else { collapsed+=hay[i]; orig.push(i); space=false; }
+    }
+    var at=collapsed.indexOf(q); if(at<0) return null;
+    return {start:orig[at], end:orig[at+q.length-1]+1};
+  }
+  function wrapRange(node,a,b,color){
+    if(a>=b||!node.nodeValue) return;
+    var r=document.createRange(); r.setStart(node,a); r.setEnd(node,b);
+    var m=document.createElement('mark'); m.className='lume';
+    if(color) m.dataset.lumeColor=color;
+    try{ r.surroundContents(m); }catch(e){}
+  }
   function mark(q,color){
     if(!q) return false;
     var marks=document.querySelectorAll('mark.lume');
@@ -218,16 +262,27 @@ const BRIDGE = `
       }
     }
     var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null);
-    var n;
+    var nodes=[], text='', n;
     while((n=w.nextNode())){
-      var i=n.nodeValue.indexOf(q);
-      if(i<0||(n.parentNode&&n.parentNode.className==='lume')) continue;
-      var r=document.createRange(); r.setStart(n,i); r.setEnd(n,i+q.length);
-      var m=document.createElement('mark'); m.className='lume';
-      if(color) m.dataset.lumeColor=color;
-      r.surroundContents(m); return true;
+      if(n.parentNode&&n.parentNode.className==='lume') continue;
+      nodes.push({node:n,start:text.length});
+      text+=n.nodeValue;
     }
-    return false;
+    var loc=locateQuote(text,q);
+    if(!loc){
+      while(nodes.length){
+        n=nodes.shift();
+        var i=n.node.nodeValue.indexOf(q);
+        if(i>=0){ wrapRange(n.node,i,i+q.length,color); return true; }
+      }
+      return false;
+    }
+    for(j=nodes.length-1;j>=0;j--){
+      var ns=nodes[j].start, ne=ns+nodes[j].node.nodeValue.length;
+      if(ne<=loc.start||ns>=loc.end) continue;
+      wrapRange(nodes[j].node, Math.max(0,loc.start-ns), Math.min(nodes[j].node.nodeValue.length, loc.end-ns), color);
+    }
+    return true;
   }
   // texto dos parágrafos que ainda não passaram (do que está na tela até o fim do capítulo), para a leitura em voz alta
   window.__speech=function(){
@@ -344,7 +399,12 @@ export function openPassageScript(text: string, offset?: number, ratio?: number)
 
 export function buildDocument(body: string, bookCss: string, opts: RenderOpts, cfg: RenderCfg): string {
   const { documentId, highlights, highlightColors: colors, ...position } = cfg;
-  const json = escapeScript(JSON.stringify({ p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) }, v: documentId, hl: highlights, colors }));
+  const json = escapeScript(JSON.stringify({
+    p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) },
+    v: documentId, hl: highlights, colors,
+    paged: opts.pageMode === 'page',
+    cols: opts.columns === 2 ? 2 : 1,
+  }));
   const tag = opts.language?.trim().replace(/_/g, '-') ?? '';
   const language = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/i.test(tag) ? tag : 'pt-BR';
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=3,user-scalable=yes">

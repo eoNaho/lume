@@ -105,9 +105,32 @@ export function SettingsSheet({ open, onClose, format }: Props) {
           <Text variant="small" style={{ flex: 1 }}>Hifenização</Text>
           <Switch accessibilityLabel="Hifenização" value={prefs.readerHyphenate} onValueChange={(readerHyphenate) => set({ readerHyphenate })} />
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+          <Text variant="small" style={{ flex: 1 }}>Negrito</Text>
+          <Switch accessibilityLabel="Negrito" value={prefs.readerWeight === 700} onValueChange={(on) => set({ readerWeight: on ? 700 : 400 })} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+          <Text variant="small" style={{ flex: 1 }}>Modo página</Text>
+          <Switch accessibilityLabel="Modo página" value={prefs.readerPaged} onValueChange={(readerPaged) => set({ readerPaged })} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+          <Text variant="small" style={{ flex: 1 }}>Duas colunas</Text>
+          <Switch accessibilityLabel="Duas colunas" value={prefs.readerColumns === 2} onValueChange={(on) => set({ readerColumns: on ? 2 : 1 })} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
+          <IconButton icon="close" label="Diminuir recuo" size={44} onPress={() => set({ readerIndent: step(prefs.readerIndent, -0.2, 0, 2) })} />
+          <Text variant="caption" color="dim" align="center" style={{ flex: 1 }}>Recuo {prefs.readerIndent.toLocaleString('pt-BR')}</Text>
+          <IconButton icon="plus" label="Aumentar recuo" size={44} onPress={() => set({ readerIndent: step(prefs.readerIndent, 0.2, 0, 2) })} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
+          <IconButton icon="close" label="Diminuir espaço entre parágrafos" size={44} onPress={() => set({ readerParagraphGap: step(prefs.readerParagraphGap, -0.1, 0.3, 1.8) })} />
+          <Text variant="caption" color="dim" align="center" style={{ flex: 1 }}>Parágrafos {prefs.readerParagraphGap.toLocaleString('pt-BR')}</Text>
+          <IconButton icon="plus" label="Aumentar espaço entre parágrafos" size={44} onPress={() => set({ readerParagraphGap: step(prefs.readerParagraphGap, 0.1, 0.3, 1.8) })} />
+        </View>
         </> : null}
 
         {pdf ? (
+          <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
             <IconButton icon="close" label="Diminuir zoom" size={44} onPress={() => set({ readerPdfZoom: step(prefs.readerPdfZoom, -0.1, READER_MIN_ZOOM, READER_MAX_ZOOM) })} />
             <View style={{ flex: 1, gap: 6 }}>
@@ -116,7 +139,39 @@ export function SettingsSheet({ open, onClose, format }: Props) {
             </View>
             <IconButton icon="plus" label="Aumentar zoom" size={44} onPress={() => set({ readerPdfZoom: step(prefs.readerPdfZoom, 0.1, READER_MIN_ZOOM, READER_MAX_ZOOM) })} />
           </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8, marginTop: 8 }}>
+            <Text variant="small" style={{ flex: 1 }}>Rolo contínuo</Text>
+            <Switch accessibilityLabel="Rolo contínuo" value={prefs.readerPdfScroll} onValueChange={(readerPdfScroll) => set({ readerPdfScroll })} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+            <Text variant="small" style={{ flex: 1 }}>Cortar margens</Text>
+            <Switch accessibilityLabel="Cortar margens" value={prefs.readerPdfCrop} onValueChange={(readerPdfCrop) => set({ readerPdfCrop })} />
+          </View>
+          </>
         ) : null}
+
+        <Text variant="label" color="faint" style={{ marginTop: 18 }}>Tela</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          {([['default', 'Automática'], ['portrait', 'Retrato'], ['landscape', 'Paisagem']] as const).map(([id, label]) => {
+            const on = prefs.readerOrientation === id;
+            return (
+              <PressableScale
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={`Orientação ${label}`}
+                accessibilityState={{ selected: on }}
+                onPress={() => set({ readerOrientation: id })}
+                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 14, justifyContent: 'center', backgroundColor: on ? c.text : c.surface3 }}
+              >
+                <Text variant="small" color={on ? c.bg : c.text}>{label}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+          <Text variant="small" style={{ flex: 1 }}>Volume vira página</Text>
+          <Switch accessibilityLabel="Volume vira página" value={prefs.readerVolumeKeys} onValueChange={(readerVolumeKeys) => set({ readerVolumeKeys })} />
+        </View>
 
         <Text variant="label" color="faint" style={{ marginTop: 18 }}>Tema</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>

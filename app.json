@@ -188,6 +188,9 @@
       ]
     },
     "plugins": [
+      "./plugins/withVolumeKeys.js",
+      "expo-keep-awake",
+      "expo-screen-orientation",
       "expo-sqlite",
       "expo-secure-store",
       [

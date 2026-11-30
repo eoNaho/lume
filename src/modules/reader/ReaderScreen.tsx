@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Slot } from '@/core/Slot';
@@ -25,6 +27,8 @@ import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
 import { HighlightSheet } from './HighlightSheet';
 import { SelectionSheet } from './SelectionSheet';
+import { FootnoteSheet } from './FootnoteSheet';
+import { useVolumeTurns } from './hardware';
 import { readingPace } from './pace';
 
 declare module '@/core/routes' {
@@ -58,6 +62,9 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const [editingReminder, setEditingReminder] = useState<ReadingPosition | null>(null);
   const [pendingHighlight, setPendingHighlight] = useState<Pick<Note, 'quote' | 'page' | 'chapter' | 'pdfRange'> | null>(null);
   const [pendingSelect, setPendingSelect] = useState<{ quote: string; context?: string; page: number; chapter?: string; pdfRange?: Note['pdfRange'] } | null>(null);
+  const [footnote, setFootnote] = useState<{ label?: string; text: string } | null>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [findQuery, setFindQuery] = useState<string | null>(null);
   const [referenceReturn, setReferenceReturn] = useState<(() => void) | null>(null);
   const openedPassage = useRef<typeof passage>(undefined);
   useEffect(() => {
@@ -168,8 +175,30 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const onSelect = useCallback<NonNullable<ReaderEngineProps['onSelect']>>((sel) => {
     const quote = sel.quote.trim();
     if (!quote) return;
+    setImmersive(false);
     setPendingSelect(sel);
   }, []);
+  const onChrome = useCallback(() => setImmersive((v) => !v), []);
+  const onFootnote = useCallback((note: { label?: string; text: string }) => {
+    setImmersive(false);
+    setFootnote(note);
+  }, []);
+  const onTurn = useCallback((dir: 1 | -1) => {
+    tools?.turn?.(dir);
+  }, [tools]);
+  useVolumeTurns(prefs.readerVolumeKeys, onTurn);
+  useKeepAwake('lume-reader');
+
+  useEffect(() => {
+    const lock =
+      prefs.readerOrientation === 'landscape' ? ScreenOrientation.OrientationLock.LANDSCAPE
+        : prefs.readerOrientation === 'portrait' ? ScreenOrientation.OrientationLock.PORTRAIT
+          : ScreenOrientation.OrientationLock.DEFAULT;
+    void ScreenOrientation.lockAsync(lock);
+    return () => {
+      void ScreenOrientation.unlockAsync();
+    };
+  }, [prefs.readerOrientation]);
 
   // Ao sair, registra o tempo ativo e as páginas lidas (ignora aberturas de menos de 20 s).
   useEffect(() => {
@@ -200,7 +229,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View
+      {!immersive ? <View
         style={{
           paddingTop: insets.top + 8,
           paddingLeft: edgePad(insets.left),
@@ -229,7 +258,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         >
           <Text style={{ fontWeight: '700', fontSize: 17, color: theme.fg }}>Aa</Text>
         </PressableScale>
-      </View>
+      </View> : <View style={{ height: insets.top }} />}
 
       {referenceReturn ? (
         <PressableScale
@@ -252,13 +281,22 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
             pageMargin={prefs.readerMargin}
             justify={prefs.readerJustify}
             hyphenate={prefs.readerHyphenate}
+            pageMode={prefs.readerPaged ? 'page' : 'scroll'}
+            columns={prefs.readerColumns}
+            indent={prefs.readerIndent}
+            paragraphGap={prefs.readerParagraphGap}
+            fontWeight={prefs.readerWeight}
             theme={theme}
             pdfZoom={prefs.readerPdfZoom}
+            pdfScroll={prefs.readerPdfScroll}
+            pdfCrop={prefs.readerPdfCrop}
             initialPage={jump ? jump.page : startPage}
             onPage={onPage}
             onHighlight={onHighlight}
             onWord={onWord}
             onSelect={onSelect}
+            onChrome={onChrome}
+            onFootnote={onFootnote}
             onReferenceReturn={onReferenceReturn}
             highlights={highlights}
             highlightColors={highlightColors}
@@ -280,7 +318,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         ) : null}
       </View>
 
-      <View style={{ paddingLeft: edgePad(insets.left), paddingRight: edgePad(insets.right), paddingBottom: insets.bottom + 18 }}>
+      {!immersive ? <View style={{ paddingLeft: edgePad(insets.left), paddingRight: edgePad(insets.right), paddingBottom: insets.bottom + 18 }}>
         <View style={{ height: 3, borderRadius: 3, backgroundColor: theme.chip }}>
           <View style={{ height: 3, borderRadius: 3, width: `${book.pages > 0 ? Math.min(100, Math.round((book.read / book.pages) * 100)) : 0}%`, backgroundColor: theme.fg }} />
         </View>
@@ -300,7 +338,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         >
           <Text variant="small" color={theme.fg}>{reminder ? 'Editar lembrete' : 'Deixar lembrete'}</Text>
         </PressableScale>
-      </View>
+      </View> : <View style={{ height: insets.bottom }} />}
 
       <Slot name="reader.overlay" props={{ book, tools }} />
       <SettingsSheet open={sheet} format={book.format} onClose={() => setSheet(false)} />
@@ -322,8 +360,18 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
             });
             setPendingSelect(null);
           }}
+          onFind={tools?.search ? () => {
+            setFindQuery(pendingSelect.quote);
+            setNavOpen(true);
+            setPendingSelect(null);
+          } : undefined}
+          onSpeak={() => {
+            events.emit('reader:speak', { text: pendingSelect.quote });
+            setPendingSelect(null);
+          }}
         />
       ) : null}
+      {footnote ? <FootnoteSheet label={footnote.label} text={footnote.text} onClose={() => setFootnote(null)} /> : null}
       {pendingHighlight ? (
         <HighlightSheet
           quote={pendingHighlight.quote}
@@ -354,6 +402,8 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         }}
         onRemoveBookmark={(id) => void removeBookmark(id)}
         onJumpPage={jumpToPage}
+        initialQuery={findQuery}
+        onInitialQueryConsumed={() => setFindQuery(null)}
       />
     </View>
   );

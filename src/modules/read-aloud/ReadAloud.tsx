@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { events } from '@/core/events';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { edgePad, FLOAT_MARGIN } from '@/ui/layout';
 import type { ReaderTools } from '@/core/module';
@@ -37,6 +38,17 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
 
   // ao sair do leitor (ou trocar de livro) a voz para
   useEffect(() => () => stopSpeaking(), [book.id]);
+
+  useEffect(() => {
+    const off = events.on('reader:speak', ({ text }) => {
+      const chunks = chunkSpeech(text);
+      if (!chunks.length) return;
+      startSpeaking(chunks, { language, rate });
+    });
+    return () => {
+      off();
+    };
+  }, [language, rate]);
 
   const readAloud = tools?.readAloud;
   if (!readAloud) return null;

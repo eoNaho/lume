@@ -252,8 +252,8 @@ Para outro backend, implemente `SyncAdapter` (`src/data/sync/types.ts`, são 3 m
 
 O leitor cuida da moldura (barra, progresso, ajustes, tempo de leitura) e entrega o conteúdo ao motor do formato do livro. Um motor é um componente que recebe `ReaderEngineProps` e é registrado em `formats` no módulo `reader`. Os motores ficam em `src/modules/reader/engines/`; o que não depende de React Native (zip, EPUB, HTML) fica em `src/data/books/` e tem testes em Node.
 
-- **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Selecionar um trecho abre traduzir, copiar, definir (uma palavra) ou grifar; dá para pinçar e ajustar margem e tamanho.
-- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 40 MB por PDF. Zoom nos ajustes (e pinça na página); a seleção de texto usa as mesmas ações do EPUB.
+- **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Selecionar um trecho abre traduzir, ouvir, copiar, procurar, definir ou grifar. Toque no centro esconde a moldura; nas bordas vira a página. Notas de rodapé sobem numa folha quando o destino tem texto.
+- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 200 MB por PDF. Zoom, rolo contínuo e corte de margens nos ajustes; pinça na página.
 - **CBZ** (`CbzEngine`): lê as imagens do zip sob demanda, com as duas seguintes já preparadas. O botão no canto alterna quadrinho (→) e mangá (←).
 - **TXT** (`TxtEngine`): lê texto simples com as preferências de fonte e tema do leitor, grifos e leitura em voz alta.
 
@@ -261,9 +261,9 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 
 ## O que ainda NÃO está pronto
 
-- **CBR** (RAR de verdade) não abre; o app avisa para converter para CBZ.
-- **PDF grande** (acima de 40 MB) não abre; EPUB e CBZ não têm esse limite.
-- **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto. Ao seguir uma referência dentro do livro, use **Voltar ao texto** para retornar ao parágrafo de origem. Consultas de referências ficam fora do progresso e do tempo de leitura.
+- **CBR** com compressão RAR (a maioria) ainda precisa ser convertido para CBZ. CBR que é zip disfarçado, ou RAR 4 só com arquivos armazenados, abre. RAR5 não.
+- **PDF grande** (acima de 200 MB) não abre. Até 12 MB o arquivo vai embutido; acima disso a WebView lê o `file://` no aparelho.
+- **EPUB**: se a nota de rodapé não tiver um `id` aproveitável, o toque ainda navega até o destino — use **Voltar ao texto**. Consultas de referências ficam fora do progresso e do tempo de leitura.
 - **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. Em PDF, a busca e o sumário vêm do próprio pdf.js: o sumário só existe se o arquivo tiver marcadores, e a busca só acha texto de verdade (PDF escaneado, só imagem, não tem).
 - **Livros do CSV** entram sem arquivo (só título, autor, páginas, nota e status): abrir um deles mostra "arquivo ausente".
 

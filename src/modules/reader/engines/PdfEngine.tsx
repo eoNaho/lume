@@ -8,8 +8,9 @@ import { setPages } from '@/domain/actions';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
-/** O PDF inteiro passa para a página como base64; acima disso a WebView costuma ficar sem memória. */
-const MAX_BYTES = 40 * 1024 * 1024;
+/** Base64 no JS da WebView. Acima disto o arquivo entra por URL (`file://`), até o teto. */
+const MAX_INLINE = 12 * 1024 * 1024;
+const MAX_FILE = 200 * 1024 * 1024;
 
 const isDark = (hex: string) => {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
@@ -17,12 +18,13 @@ const isDark = (hex: string) => {
 };
 
 /** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
-export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, onHighlight, onTools, pdfHighlights, pdfZoom = 1 }: ReaderEngineProps) {
+export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, onHighlight, onChrome, onTools, pdfHighlights, pdfZoom = 1, pdfScroll, pdfCrop }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const web = useRef<WebViewHandle>(null);
   const bytes = useRef<string | null>(null);
+  const fileUrl = useRef<string | null>(null);
   const currentPage = useRef(Math.max(1, initialPage || 1));
   const sendHighlights = useCallback(() => {
     const items = (pdfHighlights ?? [])
@@ -34,6 +36,12 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   useEffect(() => {
     web.current?.injectJavaScript(`window.__setZoom&&window.__setZoom(${pdfZoom});true;`);
   }, [pdfZoom]);
+  useEffect(() => {
+    web.current?.injectJavaScript(`window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});true;`);
+  }, [pdfCrop]);
+  useEffect(() => {
+    web.current?.injectJavaScript(`window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});true;`);
+  }, [pdfScroll]);
   // sumário e busca: o pdf.js mora dentro da WebView, então a busca é um pedido (com id) e uma resposta
   const toc = useRef<{ label: string; depth: number; target: number }[]>([]);
   const searches = useRef(new Map<number, (hits: { target: number; snippet: string; where: string }[]) => void>());
@@ -71,6 +79,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
           });
           web.current?.injectJavaScript(`window.__search(${id},${JSON.stringify(q)});true;`);
         }),
+      turn: (d) => web.current?.injectJavaScript(`window.__turn&&window.__turn(${d});true;`),
     });
   }, [onTools]);
 
@@ -85,8 +94,14 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   useEffect(() => {
     if (fileState.state !== 'ready') return;
     try {
-      if (fileState.file.size > MAX_BYTES) throw new Error('PDF maior que 40 MB. Divida o arquivo ou reduza o tamanho para ler aqui.');
-      bytes.current = bytesToBase64(fileState.file.bytesSync());
+      if (fileState.file.size > MAX_FILE) throw new Error('PDF maior que 200 MB. Divida o arquivo para ler aqui.');
+      if (fileState.file.size <= MAX_INLINE) {
+        bytes.current = bytesToBase64(fileState.file.bytesSync());
+        fileUrl.current = null;
+      } else {
+        bytes.current = null;
+        fileUrl.current = fileState.file.uri;
+      }
       setReady(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -101,9 +116,12 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
       } catch {
         return;
       }
-      if (m.t === 'ready' && bytes.current) {
+      if (m.t === 'ready' && (bytes.current || fileUrl.current)) {
         sendHighlights();
-        web.current?.injectJavaScript(`window.__setZoom&&window.__setZoom(${pdfZoom});window.__load(${JSON.stringify(bytes.current)},${currentPage.current});true;`);
+        const boot = fileUrl.current
+          ? `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});window.__loadUrl(${JSON.stringify(fileUrl.current)},${currentPage.current});true;`
+          : `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});window.__load(${JSON.stringify(bytes.current)},${currentPage.current});true;`;
+        web.current?.injectJavaScript(boot);
       } else if (m.t === 'pages' && m.n) {
         void setPages(book, m.n);
         publishTools();
@@ -117,7 +135,8 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
       } else if (m.t === 'speech') {
         speechWaiter.current?.(m.text ?? '');
         speechWaiter.current = null;
-      } else if (m.t === 'select' && typeof m.q === 'string' && m.q) {
+      } else if (m.t === 'chrome') onChrome?.();
+      else if (m.t === 'select' && typeof m.q === 'string' && m.q) {
         const pdfRange = isPdfHighlightRange(m.r) ? m.r : undefined;
         onSelect?.({ quote: m.q, context: m.c, page: m.p ?? currentPage.current, pdfRange });
       } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
@@ -130,7 +149,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
       }
       else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
     },
-    [book, onHighlight, onPage, onWord, onSelect, pdfZoom, publishTools, sendHighlights],
+    [book, onHighlight, onPage, onWord, onSelect, onChrome, pdfZoom, pdfCrop, pdfScroll, publishTools, sendHighlights],
   );
   const source = useMemo(() => ({ html, baseUrl: 'about:blank' }), [html]);
 
@@ -146,7 +165,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
         originWhitelist={['*']}
         onMessage={onMessage}
         javaScriptEnabled
-        allowFileAccess={false}
+        allowFileAccess
+        allowFileAccessFromFileURLs
+        allowingReadAccessToURL={fileState.state === 'ready' ? fileState.file.uri : undefined}
         scalesPageToFit
         setSupportMultipleWindows={false}
         overScrollMode="never"
