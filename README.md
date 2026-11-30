@@ -263,7 +263,7 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 - Páginas de leitura abertas num Chrome real: o EPUB (tema AMOLED, grifo, virar página, fim de capítulo) e o PDF (pdf.js, página 2, cores invertidas no tema escuro).
 - Servidor: 25 testes de integração (contas, convites, sessões, sincronização, conflito, privacidade entre usuários, horas e sequência com vários aparelhos, placar, arquivos com `Range` e cota, backup e retenção). `cd server && npm test`.
 - Ponta a ponta: o código de dados do app (login, cadastro, sincronização, placar) rodou contra o servidor de verdade, com as bibliotecas nativas simuladas. Isso achou e corrigiu um bug de cadastro.
-- **Não testado**: o app rodando em celular ou emulador (layout e animações), a WebView do Android/iOS (só o HTML dela foi testado no Chrome), importar/enviar/baixar arquivos de verdade (`expo-file-system` e `expo-document-picker` só rodam no aparelho), os lembretes (`expo-notifications`) e a miniatura da capa (`expo-image-manipulator`), a imagem Docker e o Tailscale (sem Docker nem Tailscale no ambiente de desenvolvimento; o `docker-compose.yml` foi só validado).
+- **Não testado**: o app rodando em celular ou emulador (layout e animações), a WebView do Android/iOS (só o HTML dela foi testado no Chrome), importar/enviar/baixar arquivos de verdade (`expo-file-system` e `expo-document-picker` só rodam no aparelho), os lembretes (`expo-notifications`) e a miniatura da capa (`expo-image-manipulator`). O GitHub Actions valida o build da imagem Docker; a configuração de runtime com Tailscale precisa ser conferida no servidor.
 
 ## Contribuir
 

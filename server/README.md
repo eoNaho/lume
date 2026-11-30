@@ -12,6 +12,18 @@ docker compose up -d --build
 docker compose logs -f lume
 ```
 
+O GitHub Actions publica `ghcr.io/eonaho/lume-server:main` quando mudanças em `server/` chegam à `main` e valida
+o build em pull requests. Para usar a imagem publicada, deixe o pacote `lume-server` como público em **GitHub → Packages**
+ou autentique o Docker no GHCR. Depois atualize o servidor com:
+
+```bash
+docker compose pull lume
+docker compose up -d --no-build lume
+```
+
+Para fixar uma versão, defina `LUME_IMAGE=ghcr.io/eonaho/lume-server:sha-<hash-curto>` no `.env`. O build local com
+`docker compose up -d --build` continua disponível para desenvolvimento.
+
 1. Gere a chave em https://login.tailscale.com/admin/settings/keys (*Generate auth key*).
 2. Ative **HTTPS Certificates** em https://login.tailscale.com/admin/dns (necessário para `https://`).
 3. O servidor aparece em `https://lume.<seu-tailnet>.ts.net`. No celular, instale o Tailscale e entre na mesma conta.

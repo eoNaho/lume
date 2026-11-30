@@ -5,6 +5,7 @@
 # Para abrir ao público (Funnel), troque SERVE_CONFIG no .env para serve.funnel.json.
 services:
   lume:
+    image: ${LUME_IMAGE:-ghcr.io/eonaho/lume-server:main}
     build: .
     restart: unless-stopped
     environment:
