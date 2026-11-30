@@ -13,7 +13,7 @@ import { loadReminder } from './store';
 export default defineModule({
   id: 'reminder',
   dependsOn: ['settings'],
-  collections: [COLL.sessions],
+  collections: [COLL.sessions, COLL.books],
   slots: [{ slot: 'settings.sections', order: 30, component: ReminderSection }],
   setup() {
     void loadReminder().then(() => replan().catch(() => {}));

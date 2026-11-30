@@ -4,7 +4,7 @@ import { dayKey } from '@/core/date';
 import { usePrefs } from '@/core/prefs';
 import { docStore } from '@/data/docStore';
 import { COLL } from '@/domain/actions';
-import type { ReadingSession } from '@/domain/types';
+import { statusOf, type Book, type ReadingSession } from '@/domain/types';
 import { planReminders } from './plan';
 import { useReminder } from './store';
 
@@ -31,25 +31,75 @@ export async function ensurePermission(): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: false } })).granted;
 }
 
-const minutesToday = () => {
-  const today = dayKey();
-  return docStore.snapshot<ReadingSession>(COLL.sessions).filter((s) => s.day === today).reduce((a, s) => a + s.minutes, 0);
-};
+const OWNER = 'lume:reading-reminders';
 
-/** Refaz a fila de avisos dos próximos 7 dias. Seguro de chamar quantas vezes quiser. */
-export async function replan() {
+async function replanOnce() {
+  const { loaded, enabled, inactiveBooks, weeklySummary, hour, minute } = useReminder.getState();
+  if (!loaded) return;
+  const existing = await Notifications.getAllScheduledNotificationsAsync();
+  for (const notice of existing) {
+    if (notice.content.data?.owner === OWNER || notice.content.title === 'Hora de ler') {
+      await Notifications.cancelScheduledNotificationAsync(notice.identifier);
+    }
+  }
+  if (!enabled && !inactiveBooks && !weeklySummary) return;
   ensureHandler();
-  const { enabled, hour, minute } = useReminder.getState();
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!enabled) return;
   if (!(await Notifications.getPermissionsAsync()).granted) return;
 
-  const goal = usePrefs.getState().prefs.dailyGoalMin;
-  const when = planReminders({ now: new Date(), hour, minute, doneToday: minutesToday() >= goal });
-  for (const date of when) {
-    await Notifications.scheduleNotificationAsync({
-      content: { title: 'Hora de ler', body: `Sua meta de hoje é de ${goal} min. Que tal abrir o livro?` },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
-    });
+  const now = new Date();
+  const today = dayKey(now);
+  const prefs = usePrefs.getState().prefs;
+  const sessions = docStore.snapshot<ReadingSession>(COLL.sessions);
+  const schedule = (date: Date, title: string, body: string) => Notifications.scheduleNotificationAsync({
+    content: { title, body, data: { owner: OWNER } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
+  });
+
+  if (enabled) {
+    const minutesToday = sessions.filter((s) => s.day === today).reduce((sum, s) => sum + s.minutes, 0);
+    for (const date of planReminders({ now, hour, minute, doneToday: minutesToday >= prefs.dailyGoalMin })) {
+      await schedule(date, 'Hora de ler', `Sua meta de hoje é de ${prefs.dailyGoalMin} min. Que tal abrir o livro?`);
+    }
   }
+
+  if (inactiveBooks) {
+    const recent = new Map<string, string>();
+    for (const { bookId, day, minutes } of sessions) {
+      if (minutes > 0 && day <= today && day > (recent.get(bookId) ?? '')) recent.set(bookId, day);
+    }
+    const books = docStore.snapshot<Book>(COLL.books).filter((book) => statusOf(book) === 'reading' && recent.has(book.id));
+    const selected = books.sort((a, b) => recent.get(b.id)!.localeCompare(recent.get(a.id)!))[0];
+    if (selected) {
+      const day = recent.get(selected.id)!;
+      const alert = new Date(`${day}T12:00:00`);
+      alert.setDate(alert.getDate() + 7);
+      alert.setHours(hour, minute, 0, 0);
+      // Uma única ocorrência por intervalo de inatividade. Reabrir depois da data não repete o aviso.
+      if (alert > now) await schedule(alert, 'Que tal retomar a leitura?', `Faz 7 dias que você não lê “${selected.title}”.`);
+    }
+  }
+
+  if (weeklySummary) {
+    const sunday = new Date(now);
+    sunday.setDate(sunday.getDate() + (7 - sunday.getDay()) % 7);
+    sunday.setHours(hour, minute, 0, 0);
+    if (sunday <= now) sunday.setDate(sunday.getDate() + 7);
+    const monday = new Date(sunday);
+    monday.setDate(monday.getDate() - 6);
+    const start = dayKey(monday);
+    const end = dayKey(sunday);
+    const total = sessions.filter((s) => s.day >= start && s.day <= end).reduce((sum, s) => sum + s.minutes, 0);
+    const body = start <= today
+      ? `Você registrou ${total} de ${prefs.weeklyGoalMin} min nesta semana. Abra o Lume para ver seu progresso.`
+      : `Sua meta semanal é de ${prefs.weeklyGoalMin} min. Abra o Lume para ver seu progresso.`;
+    await schedule(sunday, 'Fechamento da meta semanal', body);
+  }
+}
+
+let queue = Promise.resolve();
+/** Serializa mudanças de configuração e sessões para que um plano não cancele o outro. */
+export function replan() {
+  const next = queue.then(replanOnce);
+  queue = next.catch(() => {});
+  return next;
 }
