@@ -275,6 +275,10 @@ describe('catálogo e fontes (HTTP)', () => {
     assert.equal(full.statusCode, 200);
     assert.deepEqual(full.rawPayload, EPUB);
     assert.match(String(full.headers['content-disposition']), /Dom-Casmurro\.epub/);
+    const head = await app.inject({ method: 'HEAD', url: `/v1/library/${id}/file`, headers: { authorization: `Bearer ${bia}` } });
+    assert.equal(head.statusCode, 200);
+    assert.equal(head.headers['content-length'], String(EPUB.length));
+    assert.equal(head.rawPayload.length, 0);
     const part = await get(`/v1/library/${id}/file`, bia, { range: 'bytes=0-9' });
     assert.equal(part.statusCode, 206);
     assert.equal(part.rawPayload.length, 10);

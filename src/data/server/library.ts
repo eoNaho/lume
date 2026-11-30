@@ -62,6 +62,8 @@ export const fetchLibrary = (q: string, offset = 0) => api<{ books: LibraryBook[
 
 export const fetchLibraryBook = async (id: string) => (await api<{ book: LibraryBook }>(`/v1/library/${encodeURIComponent(id)}`)).book;
 
+export const checkLibraryFile = (id: string) => api<void>(`/v1/library/${encodeURIComponent(id)}/file`, { method: 'HEAD' });
+
 export const fetchProviders = () => api<{ providers: ProviderInfo[]; canImport: boolean; importPolicy: 'users' | 'admin' }>('/v1/providers');
 
 export const searchProvider = (id: string, q: string, page: number) =>
