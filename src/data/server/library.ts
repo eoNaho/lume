@@ -50,6 +50,8 @@ export interface ProviderItem {
   /** Caminho (no servidor) da capa, para `providerCoverSource`. */
   cover: string | null;
   formats: { format: BookFormat; size: number | null }[];
+  /** Falso quando a obra foi encontrada, mas não há edição com download público direto. */
+  canDownload?: boolean;
   /** Já está no catálogo: baixar não precisa ir à fonte. */
   libraryId: string | null;
 }

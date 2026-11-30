@@ -77,6 +77,7 @@ export default async function providerRoutes(app: FastifyInstance) {
       ref: b.ref, title: b.title, author: b.author, language: b.language, year: b.year ?? null, genre: b.genre ?? '',
       description: b.description ?? '', cover: b.cover ? coverPath(p, b.cover) : null,
       formats: b.files.map((f) => ({ format: f.format, size: f.size ?? null })),
+      canDownload: b.canDownload !== false,
       libraryId: inLib?.id ?? null,
     };
   };

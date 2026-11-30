@@ -16,7 +16,7 @@ const SEARCH_TTL = 10 * 60_000;
 const SEARCH_INTERVAL = 1100;
 const MAX_SEARCH_WAIT = 12_000;
 const FIELDS = [
-  'key', 'title', 'author_name', 'subject', 'first_publish_year', 'editions',
+  'key', 'title', 'author_name', 'subject', 'first_publish_year', 'cover_i', 'editions',
   'editions.title', 'editions.ia', 'editions.ebook_access', 'editions.language', 'editions.cover_i',
 ].join(',');
 
@@ -33,6 +33,7 @@ interface OlDoc {
   title?: string;
   author_name?: string[];
   first_publish_year?: number;
+  cover_i?: number;
   subject?: string[];
   editions?: { docs?: OlEdition[] };
 }
@@ -58,18 +59,49 @@ const restricted = (flag: boolean | string | undefined) => !!flag && flag !== 'f
 export function openLibrarySearchQuery(query: string) {
   const value = query.trim();
   const isbn = value.replace(/[\s-]/g, '').toUpperCase();
-  const term = /^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn)
-    ? `isbn:${isbn}`
-    : value.replace(/[+!(){}\[\]^"~*?:\\/&|-]/g, '\\$&').replace(/\b(?:AND|OR|NOT)\b/g, (word) => word.toLowerCase());
-  return `${term || 'subject:fiction'} AND ebook_access:public AND ia:*`;
+  const isIsbn = /^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn);
+  const term = value.replace(/[+!(){}\[\]^"~*?:\\/&|-]/g, '\\$&').replace(/\b(?:AND|OR|NOT)\b/g, (word) => word.toLowerCase());
+  const match = isIsbn ? `isbn:${isbn}` : `(title:(${term}) OR author:(${term}))`;
+  return match;
+}
+
+function normalizeSearchText(value: string): string {
+  return value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+export function matchesOpenLibrarySearch(doc: OlDoc, query: string): boolean {
+  const compact = query.replace(/[\s-]/g, '').toUpperCase();
+  if (/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(compact)) return true;
+  const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return false;
+  const fields = [doc.title ?? '', ...(doc.author_name ?? []), ...(doc.editions?.docs ?? []).map((e) => e.title ?? '')]
+    .map(normalizeSearchText);
+  return terms.every((term) => fields.some((field) => field.includes(term)));
 }
 
 export function mapOpenLibraryDoc(d: OlDoc): ProviderBook | null {
   const edition = d.editions?.docs?.find((e) => e.ebook_access === 'public' && e.ia?.some((id) => IA_ID.test(id)));
   const ia = edition?.ia?.find((id) => IA_ID.test(id));
   const title = edition?.title?.trim() || d.title?.trim();
-  if (!edition || !ia || !title) return null;
-  const coverId = edition.cover_i;
+  if (!title) return null;
+  if (!edition || !ia) {
+    const workId = /^\/works\/(OL\d+W)$/.exec(d.key ?? '')?.[1];
+    if (!workId) return null;
+    const coverId = edition?.cover_i ?? d.cover_i;
+    return {
+      ref: `olwork:${workId}`,
+      title,
+      author: (d.author_name ?? []).join('; '),
+      language: edition?.language?.[0] ?? '',
+      year: d.first_publish_year,
+      genre: d.subject?.find((s) => s.length <= 30),
+      cover: coverId && Number.isInteger(coverId) && coverId > 0
+        ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg?default=false` : undefined,
+      files: [],
+      canDownload: false,
+    };
+  }
+  const coverId = edition.cover_i ?? d.cover_i;
   return {
     ref: ia,
     title,
@@ -146,6 +178,7 @@ export function openLibrary(deps: NetDeps, contact?: string): Provider {
           if (!Array.isArray(data?.docs)) throw new NetError('type', 'A Open Library enviou uma busca incompleta.');
           const items = new Map<string, ProviderBook>();
           for (const doc of data.docs) {
+            if (!matchesOpenLibrarySearch(doc, query)) continue;
             const item = mapOpenLibraryDoc(doc);
             if (item && !items.has(item.ref)) items.set(item.ref, item);
           }
@@ -160,6 +193,9 @@ export function openLibrary(deps: NetDeps, contact?: string): Provider {
     },
 
     async resolve(ref) {
+      if (/^olwork:OL\d+W$/.test(ref)) {
+        throw new NetError('no_file', 'A obra foi encontrada, mas não há edição disponível para download público direto.');
+      }
       if (!IA_ID.test(ref)) throw new NetError('type', 'Identificador inválido.');
       const meta = await fetchJson<IaMetadata>(`https://archive.org/metadata/${ref}`, net, deps, 8 * 1024 * 1024);
       if (!meta?.metadata || restricted(meta.is_dark) || restricted(meta.metadata['access-restricted-item'])) {

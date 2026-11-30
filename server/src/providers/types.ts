@@ -19,6 +19,8 @@ export interface ProviderBook {
   /** Endereço da capa (o servidor repassa, o app nunca fala direto com a fonte). */
   cover?: string;
   files: ProviderFile[];
+  /** A busca encontrou a obra, mas a fonte não oferece um arquivo para download direto. */
+  canDownload?: boolean;
 }
 
 export interface SearchResult {

@@ -13,13 +13,14 @@ interface Props {
   state: RowState;
   /** Sem permissão para trazer da fonte (servidor só para admin). */
   locked?: boolean;
+  unavailable?: boolean;
   onDownload: () => void;
   onOpen: () => void;
   onRemove?: () => void;
 }
 
 /** Uma linha de livro nas listas do servidor: capa, dados e o botão de baixar / abrir. */
-export function BookRow({ cover, title, subtitle, meta, state, locked, onDownload, onOpen, onRemove }: Props) {
+export function BookRow({ cover, title, subtitle, meta, state, locked, unavailable, onDownload, onOpen, onRemove }: Props) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center' }}>
@@ -47,6 +48,8 @@ export function BookRow({ cover, title, subtitle, meta, state, locked, onDownloa
           <Button label="Abrir" accessibilityLabel={`Abrir ${title}`} variant="ghost" size="sm" onPress={onOpen} />
         ) : locked ? (
           <Text variant="caption" color="faint" align="center" style={{ maxWidth: 72 }}>Só admin</Text>
+        ) : unavailable ? (
+          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 88 }}>Sem download público</Text>
         ) : (
           <Button label="Baixar" accessibilityLabel={`Baixar ${title}`} icon="download" variant="accent" size="sm" onPress={onDownload} />
         )}

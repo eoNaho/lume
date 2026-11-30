@@ -11,7 +11,7 @@ import { loadConfig, parseOpdsFeeds, type Config } from '../src/config.js';
 import { detectFormat, safeFilename } from '../src/library/format.js';
 import { NetError, assertSafeUrl, hostAllowed, isPrivateIp, safeFetch } from '../src/providers/net.js';
 import { naturalName } from '../src/providers/gutenberg.js';
-import { openLibrarySearchQuery, pickArchiveFiles } from '../src/providers/openlibrary.js';
+import { matchesOpenLibrarySearch, openLibrarySearchQuery, pickArchiveFiles } from '../src/providers/openlibrary.js';
 import { decodeRef, nextLink, parseOpdsEntries } from '../src/providers/opds.js';
 import { zlibProvider } from '../src/providers/zlib.js';
 
@@ -216,9 +216,12 @@ describe('fontes (parsers)', () => {
     assert.match(out[1].url, /x\.pdf$/);
   });
 
-  test('Open Library: busca ISBN com hífens e mantém filtros de acesso ao buscar texto livre', () => {
-    assert.equal(openLibrarySearchQuery('978-0-14-143951-8'), 'isbn:9780141439518 AND ebook_access:public AND ia:*');
-    assert.equal(openLibrarySearchQuery('Pride & Prejudice'), 'Pride \\& Prejudice AND ebook_access:public AND ia:*');
+  test('Open Library: restringe busca a título/autor e trata ISBN', () => {
+    assert.equal(openLibrarySearchQuery('978-0-14-143951-8'), 'isbn:9780141439518');
+    assert.equal(openLibrarySearchQuery('Pride & Prejudice'), '(title:(Pride \\& Prejudice) OR author:(Pride \\& Prejudice))');
+    assert.equal(matchesOpenLibrarySearch({ title: 'The Hobbit', author_name: ['J.R.R. Tolkien'] }, 'Hobbit'), true);
+    assert.equal(matchesOpenLibrarySearch({ title: 'American Film', author_name: ['American Film Institute'] }, 'Hobbit'), false);
+    assert.equal(matchesOpenLibrarySearch({ title: 'Words of uncommon shape', author_name: ['P.T. Barber'] }, 'Hobbit'), false);
   });
 
   const FEED = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/">
@@ -394,9 +397,9 @@ describe('catálogo e fontes (HTTP)', () => {
     assert.equal(nope.json().error, 'blocked');
   });
 
-  test('Open Library: busca só acesso público e importa o EPUB do Internet Archive', async () => {
+  test('Open Library: mostra obras encontradas sem download público e importa edições públicas', async () => {
     routes.set('https://openlibrary.org/search.json', (u) => {
-      assert.match(u.searchParams.get('q') ?? '', /ebook_access:public AND ia:\*/);
+      assert.match(u.searchParams.get('q') ?? '', /^\(title:\(iracema\) OR author:\(iracema\)\)$/);
       assert.equal(u.searchParams.get('lang'), 'pt');
       return json({ numFound: 2, start: 0, docs: [
         {
@@ -406,17 +409,23 @@ describe('catálogo e fontes (HTTP)', () => {
             { title: 'Iracema (edição pública)', ia: ['iracema00alen'], ebook_access: 'public', cover_i: 55, language: ['por'] },
           ] },
         },
-        { title: 'Sem arquivo livre', ia: ['emprestimo-2'], editions: { docs: [{ ebook_access: 'borrowable', ia: ['emprestimo-2'] }] } },
+        { key: '/works/OL123W', title: 'Iracema sem arquivo livre', ia: ['emprestimo-2'], editions: { docs: [{ ebook_access: 'borrowable', ia: ['emprestimo-2'] }] } },
       ] });
     });
     routes.set('https://archive.org/metadata/iracema00alen', () => json({ metadata: { title: 'Iracema', creator: 'José de Alencar', language: 'por', date: '1865' }, files: [{ name: 'iracema.epub', format: 'EPUB', size: '400' }] }));
     routes.set('https://archive.org/download/iracema00alen/iracema.epub', () => new Response(null, { status: 302, headers: { location: 'https://ia80123.us.archive.org/9/items/iracema00alen/iracema.epub' } }));
     routes.set('https://ia80123.us.archive.org/9/items/iracema00alen/iracema.epub', () => bytes(Buffer.concat([EPUB, Buffer.from('iracema')]), 'application/epub+zip'));
     const s = (await get('/v1/providers/openlibrary/search?q=iracema', ana)).json();
-    assert.equal(s.items.length, 1);
+    assert.equal(s.items.length, 2);
     assert.equal(s.items[0].ref, 'iracema00alen');
     assert.equal(s.items[0].title, 'Iracema (edição pública)');
     assert.equal(s.items[0].language, 'por');
+    assert.equal(s.items[1].ref, 'olwork:OL123W');
+    assert.equal(s.items[1].canDownload, false);
+    assert.deepEqual(s.items[1].formats, []);
+    const unavailable = await post('/v1/providers/openlibrary/import', { ref: 'olwork:OL123W' }, ana);
+    assert.equal(unavailable.statusCode, 422);
+    assert.equal(unavailable.json().error, 'no_file');
     const searchCalls = calls.filter((url) => url.includes('openlibrary.org/search.json')).length;
     const cached = (await get('/v1/providers/openlibrary/search?q=iracema', bia)).json();
     assert.deepEqual(cached, s);

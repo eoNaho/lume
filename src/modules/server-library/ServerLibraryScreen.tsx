@@ -304,9 +304,12 @@ export function ServerLibraryScreen() {
           windowSize={7}
           ListEmptyComponent={
             bookState === 'loading' || bookError ? undefined : (
-              <Text variant="body" color="dim">
-                {q ? 'Nada no catálogo com essa busca.' : 'O catálogo do servidor ainda está vazio. Traga livros pela aba Fontes, ou publique um livro seu pela tela dele.'}
-              </Text>
+              <View>
+                <Text variant="body" color="dim">
+                  {q ? 'Nada no catálogo com essa busca.' : 'O catálogo do servidor ainda está vazio. Traga livros pela aba Fontes, ou publique um livro seu pela tela dele.'}
+                </Text>
+                {q ? <Button label="Buscar nas fontes" variant="accent" size="sm" style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => setTab(1)} /> : null}
+              </View>
             )
           }
           ListFooterComponent={footer(bookState !== 'idle', nextOffset < total, () => void loadBooks(nextOffset), bookError)}
@@ -340,7 +343,11 @@ export function ServerLibraryScreen() {
             itemState === 'loading' || itemError || providerError || !providers ? undefined : providers.length === 0 ? (
               <Text variant="body" color="dim">Nenhuma fonte foi habilitada neste servidor.</Text>
             ) : (
-              <Text variant="body" color="dim">{q || hasMore ? 'Nenhum resultado nesta página.' : 'Busque um título ou autor nesta fonte.'}</Text>
+              <Text variant="body" color="dim">
+                {q && provider === 'openlibrary'
+                  ? 'Nenhuma obra correspondente encontrada nesta página.'
+                  : q || hasMore ? 'Nenhum resultado nesta página.' : 'Busque um título ou autor nesta fonte.'}
+              </Text>
             )
           }
           ListFooterComponent={footer(
@@ -363,6 +370,7 @@ export function ServerLibraryScreen() {
                 meta={metaLine({ format: item.formats[0]?.format, size: item.formats[0]?.size, year: item.year, language: item.language })}
                 state={rowState(local, !!local && hasLocalFile(local), item.libraryId ? busy[libraryKey(item.libraryId)] : undefined, step)}
                 locked={!canImport && !item.libraryId}
+                unavailable={item.canDownload === false && !item.libraryId}
                 onDownload={() => void downloadItem(p, item)}
                 onOpen={() => (local ? openBook(local) : undefined)}
               />
