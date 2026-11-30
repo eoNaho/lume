@@ -4,7 +4,7 @@
   <img src="assets/readme-banner.png" alt="Livros iluminados por uma luz quente sobre um fundo escuro" width="100%">
 </p>
 
-**Sua biblioteca, no seu ritmo.** Lume é um app open source de leitura para Android e iOS, feito com React Native e Expo. Organize livros, leia EPUB, PDF e CBZ, acompanhe seu progresso e mantenha seus dados no aparelho. Se quiser, conecte seu próprio servidor para sincronizar entre dispositivos.
+**Sua biblioteca, no seu ritmo.** Lume é um app open source de leitura feito com React Native e Expo, com APK para Android e suporte a builds de desenvolvimento para iOS. Organize livros, leia EPUB, PDF, CBZ e TXT e acompanhe seu progresso. Se quiser, conecte seu próprio servidor para sincronizar entre dispositivos.
 
 O projeto combina uma interface pensada para leitura — incluindo tema AMOLED — com uma arquitetura modular em que cada função pode ser adicionada sem acoplar os módulos entre si.
 
@@ -121,21 +121,29 @@ Faça o teste pelo navegador em um Android físico certificado da região em que
 | Tela | Módulo | Destaques |
 |---|---|---|
 | Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
-| Estante | `library` | prateleiras por gênero, busca, filtros e ordenação. Segure a capa para editar, organizar em coleções ou apagar o livro com opção de desfazer |
-| Explorar | `explore` | busca sem acento, filtro por gênero, listas |
+| Estante | `library` | agrupe por gênero ou série e abra o próximo volume nos detalhes do livro. Segure uma capa para editar livros em lote com a opção **Desfazer** |
+| Explorar | `explore` | busca sem acento, listas e prateleiras inteligentes com filtros salvos por gênero, tag, status, nota, formato e série |
+| Buscar no texto | `search` | encontre passagens nos EPUBs, TXT de até 8 MiB e PDFs de até 40 MiB com camada de texto baixados no aparelho. Abra o livro com o trecho destacado |
+| Adicionar por ISBN | `isbn-scan` | leia o código de barras ou digite o ISBN. Cadastre a edição da Open Library e anexe o arquivo nos detalhes do livro |
 | Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |
-| Leitura | `reader` | **EPUB** (WebView, grifo ao selecionar o texto), **PDF** (pdf.js embutido, pinça para ampliar), **CBZ** (quadrinho ou mangá da direita para a esquerda, pinça para ampliar), painel de fonte/tamanho/tema e **escurecer**, cronômetro da sessão (pausa sozinho sem atividade), **sumário** e **busca no texto** (EPUB e PDF) e **marcadores de página** (todos os formatos). Reabre onde parou |
+| Leitura | `reader` | **EPUB**, **PDF**, **CBZ** e **TXT**. Reabre onde parou, salva marcadores e registra o tempo de leitura. Tem sumário e busca no texto em EPUB e PDF |
 | Da última vez… | `reader` | lembrete opcional por livro, posição e último grifo na reabertura. O lembrete entra no backup JSON e sincroniza com a conta |
 | Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar subcoleções, mover, renomear e excluir. Os livros continuam na estante ao excluir uma coleção |
 | Estatísticas | `stats` | anel da meta anual, meta semanal, barras da semana, recorde, gêneros, resumo do ano e conquistas |
-| Notas | `notes` | grifos e anotações, filtro, segure para apagar; **exportar em Markdown** pela tela do livro |
+| Notas | `notes` | grifos e anotações, exportação em Markdown pela tela do livro e compartilhamento de citações como imagem |
+| Dicionário e vocabulário | `dictionary` | consulte palavras selecionadas no leitor com dicionários importados de arquivo ou link para uso offline, ou pelo Dicionário Aberto e Wiktionary. Salve palavras no vocabulário |
+| Resenha | `review` | escreva uma resenha pessoal nos detalhes do livro. Ela entra no backup e pode sincronizar com a conta |
+| Leitura em voz alta | `read-aloud` | ouça o texto de EPUB, PDF com texto e TXT com a voz do sistema. Ajuste velocidade, idioma e temporizador |
+| Quero ler | `quero-ler` | marque livros que ainda quer começar e sorteie o próximo no Início |
 | Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas (dia, semana, ano) |
-| Backup | `backup` | exportar e restaurar tudo num arquivo `.json` (sem servidor) e importar a planilha CSV do Goodreads |
+| Temas | `themes` | escolha um tema pronto, crie o seu ou importe um pacote de tema |
+| Atualizações | `updates` | consulte versões do APK oficial no GitHub e veja as notas da versão. Na versão de desenvolvimento atual, o Lume baixa o APK e abre o instalador do Android |
+| Backup | `backup` | exportar e restaurar os dados em JSON e importar livros de CSV do Goodreads, Calibre, StoryGraph e Hardcover |
 | Dados online | `online-metadata` | opcional e **desligado por padrão**: com a opção ligada nos Ajustes, um botão na tela do livro completa páginas, gênero e capa pela Open Library (só preenche o que está vazio; só envia título e autor ao tocar) |
 | Lembrete | `reminder` | aviso diário no horário que você escolher; some quando a meta do dia já foi batida |
 | Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
 | Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |
-| Arquivos | `files` | importar EPUB/PDF/CBZ do aparelho (título, autor, páginas e capa saem de dentro do arquivo); enviar e baixar do servidor na tela do livro |
+| Arquivos | `files` | importe EPUB, PDF, CBZ e TXT do aparelho. No Android, use **Abrir com Lume** para EPUB, PDF e CBZ. Envie ou baixe o arquivo na tela do livro |
 | Baixar livros | `server-library` | catálogo compartilhado e fontes habilitadas pelo servidor, com download para a estante e leitura offline |
 | Placar | `ranking` | horas por pessoa (7 dias, mês, ano, tudo), sequência e livros terminados, top 3 no Início |
 
@@ -231,6 +239,8 @@ O backend fica em `server/` (Fastify + SQLite, um contêiner) e fala com o app p
 
 **Baixar livros:** na **Estante**, toque na nuvem. Em **Catálogo**, baixe os livros que já estão no servidor. Em **Fontes**, escolha uma fonte habilitada — incluindo Z-Library quando configurada — e toque no livro; o servidor o adiciona ao catálogo compartilhado e envia o arquivo para o celular. A configuração da conta Z-Library fica no [guia do servidor](server/README.md#catálogo-e-fontes-de-livros). Para compartilhar um arquivo seu, abra seus detalhes e toque em **Publicar no catálogo do servidor**.
 
+**Leitores OPDS:** habilite `LUME_OPDS_SERVER=true` para acessar o catálogo compartilhado em `/opds` pelo KOReader e outros leitores. Use HTTPS e as credenciais da conta Lume. Veja a [configuração do catálogo OPDS](server/README.md#catálogo-opds-leitores-de-terceiros).
+
 **Sem servidor:** o app funciona 100% local; a sincronização só liga depois do login.
 
 Para outro backend, implemente `SyncAdapter` (`src/data/sync/types.ts`, são 3 métodos) e chame `syncEngine.setAdapter(...)`; o exemplo é `src/data/sync/serverAdapter.ts`.
@@ -242,6 +252,7 @@ O leitor cuida da moldura (barra, progresso, ajustes, tempo de leitura) e entreg
 - **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Grifo: selecione o texto e espere um instante.
 - **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 40 MB por PDF.
 - **CBZ** (`CbzEngine`): lê as imagens do zip sob demanda, com as duas seguintes já preparadas. O botão no canto alterna quadrinho (→) e mangá (←).
+- **TXT** (`TxtEngine`): lê texto simples com as preferências de fonte e tema do leitor, grifos e leitura em voz alta.
 
 Novo formato = novo componente + um item em `formats`; nada mais muda.
 
@@ -252,18 +263,13 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 - **EPUB**: o grifo marca o trecho só se ele estiver dentro de um único parágrafo/trecho de texto. Ao seguir uma referência dentro do livro, use **Voltar ao texto** para retornar ao parágrafo de origem. Consultas de referências ficam fora do progresso e do tempo de leitura.
 - **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. Em PDF, a busca e o sumário vêm do próprio pdf.js: o sumário só existe se o arquivo tiver marcadores, e a busca só acha texto de verdade (PDF escaneado, só imagem, não tem).
 - **Livros do CSV** entram sem arquivo (só título, autor, páginas, nota e status): abrir um deles mostra "arquivo ausente".
-- **Citações** compartilham como texto, não como imagem.
 
 ## Como foi verificado
 
-- `tsc --noEmit` sem erros.
-- Bundle Android (Metro + Hermes) gerado com sucesso, 1460 módulos.
-- Testes automatizados fora do celular: o banco por documentos e o motor de sincronização contra um servidor simulado (envio, cursor, conflito por data, exclusão nos dois sentidos, offline) e o registro de módulos (ordem por dependência, slots, erros de manifesto).
-- App: testes em Node (`npm test`): zip, EPUB e sumário, CBZ, renderização de capítulo, base64, notas e citações, plano do lembrete, estatísticas (conquistas e resumo do ano), busca no texto, relógio da sessão, backup, CSV do Goodreads, duplicados, tags, PDF, zoom, conflitos de sincronização e contraste (AA).
-- Páginas de leitura abertas num Chrome real: o EPUB (tema AMOLED, grifo, virar página, fim de capítulo) e o PDF (pdf.js, página 2, cores invertidas no tema escuro).
-- Servidor: 25 testes de integração (contas, convites, sessões, sincronização, conflito, privacidade entre usuários, horas e sequência com vários aparelhos, placar, arquivos com `Range` e cota, backup e retenção). `cd server && npm test`.
-- Ponta a ponta: o código de dados do app (login, cadastro, sincronização, placar) rodou contra o servidor de verdade, com as bibliotecas nativas simuladas. Isso achou e corrigiu um bug de cadastro.
-- **Não testado**: o app rodando em celular ou emulador (layout e animações), a WebView do Android/iOS (só o HTML dela foi testado no Chrome), importar/enviar/baixar arquivos de verdade (`expo-file-system` e `expo-document-picker` só rodam no aparelho), os lembretes (`expo-notifications`) e a miniatura da capa (`expo-image-manipulator`). O GitHub Actions valida o build da imagem Docker; a configuração de runtime com Tailscale precisa ser conferida no servidor.
+- App: `npx tsc --noEmit` verifica tipos. `npm test` cobre em Node o registro de módulos, formatos de livro, busca dentro do texto, referências internas, Markdown, citações, lembrete de leitura, fila, dicionário, voz, atualizações, backup e conflitos de sincronização, entre outros.
+- Servidor: `cd server && npm test` roda testes de integração de contas, privacidade, sincronização, placar, arquivos com `Range`, backups, catálogo, fontes e OPDS.
+- Em verificações anteriores, o HTML do EPUB e o visualizador PDF foram abertos no Chrome. O código de login, cadastro, sincronização e placar também foi exercitado contra o servidor com as bibliotecas nativas simuladas.
+- O GitHub Actions roda as verificações do app e tem workflows separados para gerar o APK e compilar a imagem Docker. Instalação do APK, captura e compartilhamento da citação, voz, importação por outro app e acesso via Tailscale precisam de verificações no ambiente em que serão usados.
 
 ## Contribuir
 
