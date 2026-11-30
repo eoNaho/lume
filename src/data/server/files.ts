@@ -8,6 +8,7 @@ import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
 import { findDuplicate } from '../books/duplicates';
 import { readMetadata } from '../books/metadata';
+import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
 import type { Book, BookFormat } from '@/domain/types';
 
 /**
@@ -95,7 +96,7 @@ export interface ImportResult {
 }
 
 /** Cria o livro a partir de um arquivo já escolhido: guarda a cópia no aparelho e grava na estante. */
-async function importAsset(asset: { uri: string; name: string; size?: number | null }, format: BookFormat, ext: string): Promise<Book> {
+async function importAsset(asset: Incoming, format: BookFormat, ext: string): Promise<Book> {
   const id = uid('bk');
   const dest = new File(booksDir(), `${id}.${ext}`);
   await new File(asset.uri).copy(dest);
@@ -122,40 +123,78 @@ async function importAsset(asset: { uri: string; name: string; size?: number | n
   return book;
 }
 
+type Incoming = { uri: string; name: string; size?: number | null };
+
+/** Importa um arquivo já no aparelho, anotando o resultado. Repetido é pulado; sem arquivo local, reconecta. */
+async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffed | null) {
+  try {
+    const byName = EXT_FORMAT[extOf(asset.name)];
+    const kind = sniffed ?? (byName ? { format: byName, ext: extOf(asset.name) } : null);
+    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ ou CBR.');
+    const dup = findDuplicate(docStore.snapshot<Book>(COLL.books), asset.name, asset.size ?? undefined);
+    if (dup) {
+      // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
+      // e não sincroniza, então escolher o mesmo arquivo de novo reconecta em vez de recusar como repetido
+      const dest = localFileOf(dup);
+      if (dest && !dest.exists) {
+        await new File(asset.uri).copy(dest);
+        result.restored.push(asset.name);
+      } else {
+        result.duplicates.push(asset.name);
+      }
+      return;
+    }
+    result.added.push(await importAsset(asset, kind.format, kind.ext));
+  } catch (e) {
+    result.failed.push({ name: asset.name, error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+const dropTemp = (uri: string) => {
+  try {
+    new File(uri).delete();
+  } catch {
+    /* a cópia temporária já não existe */
+  }
+};
+
 /** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
 export async function importBooks(): Promise<ImportResult> {
   const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: true });
   if (res.canceled || !res.assets?.length) return result;
-
   for (const asset of res.assets) {
+    await importOne(asset, result);
+    dropTemp(asset.uri);
+  }
+  return result;
+}
+
+/**
+ * Importa o que outro app mandou ("Abrir com Lume", `content://` ou `file://`). Copia para o cache, descobre o
+ * formato (pelo nome ou pelo conteúdo) e segue o mesmo caminho do botão de importar.
+ */
+export async function importFromUri(uri: string): Promise<ImportResult> {
+  const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
+  const fallback = nameFromUri(uri) || 'livro';
+  const tmp = new File(Paths.cache, `incoming-${uid('in')}`);
+  try {
+    await new File(uri).copy(tmp);
+    const handle = tmp.open();
+    let head: Uint8Array;
     try {
-      const ext = extOf(asset.name);
-      const format = EXT_FORMAT[ext];
-      if (!format) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ ou CBR.');
-      const dup = findDuplicate(docStore.snapshot<Book>(COLL.books), asset.name, asset.size ?? undefined);
-      if (dup) {
-        // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
-        // e não sincroniza, então escolher o mesmo arquivo de novo reconecta em vez de recusar como repetido
-        const dest = localFileOf(dup);
-        if (dest && !dest.exists) {
-          await new File(asset.uri).copy(dest);
-          result.restored.push(asset.name);
-        } else {
-          result.duplicates.push(asset.name);
-        }
-        continue;
-      }
-      result.added.push(await importAsset(asset, format, ext));
-    } catch (e) {
-      result.failed.push({ name: asset.name, error: e instanceof Error ? e.message : String(e) });
+      head = await handle.readBytes(100);
     } finally {
-      try {
-        new File(asset.uri).delete();
-      } catch {
-        /* a cópia temporária já não existe */
-      }
+      handle.close();
     }
+    const sniffed = sniffFormat(fallback, head);
+    // sem extensão no nome, dá uma ao livro para não ficar "1234" (e o duplicado também se reconhece por ela)
+    const name = sniffed && !EXT_FORMAT[extOf(fallback)] ? `${fallback}.${sniffed.ext}` : fallback;
+    await importOne({ uri: tmp.uri, name, size: tmp.size }, result, sniffed);
+  } catch (e) {
+    result.failed.push({ name: fallback, error: e instanceof Error ? e.message : String(e) });
+  } finally {
+    dropTemp(tmp.uri);
   }
   return result;
 }

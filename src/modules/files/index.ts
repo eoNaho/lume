@@ -3,6 +3,7 @@ import { refreshRemoteFiles } from '@/data/server/files';
 import { useServer } from '@/data/server/session';
 import { BookFileActions } from './BookFileActions';
 import { ImportButton } from './ImportButton';
+import { listenIncomingFiles } from './incoming';
 
 /**
  * Arquivos dos livros: importar do aparelho e guardar/baixar no servidor.
@@ -16,6 +17,7 @@ export default defineModule({
     { slot: 'detail.actions', order: 20, component: BookFileActions },
   ],
   setup() {
+    listenIncomingFiles();
     // lista do servidor sempre que o login mudar (e uma vez na partida, se já houver login)
     let last: string | null | undefined;
     const check = (token: string | null) => {

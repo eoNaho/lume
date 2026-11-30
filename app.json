@@ -10,7 +10,41 @@
     "backgroundColor": "#000000",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.lume.reader"
+      "bundleIdentifier": "app.lume.reader",
+      "infoPlist": {
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Livro EPUB",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["org.idpf.epub-container"]
+          },
+          {
+            "CFBundleTypeName": "Documento PDF",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.adobe.pdf"]
+          },
+          {
+            "CFBundleTypeName": "Quadrinho CBZ/CBR",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.lume.comic-archive"]
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.lume.comic-archive",
+            "UTTypeDescription": "Quadrinho CBZ/CBR",
+            "UTTypeConformsTo": ["public.data", "public.archive"],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": ["cbz", "cbr"],
+              "public.mime-type": ["application/vnd.comicbook+zip", "application/x-cbz", "application/vnd.comicbook-rar", "application/x-cbr"]
+            }
+          }
+        ]
+      }
     },
     "android": {
       "package": "app.lume.reader",
@@ -21,7 +55,39 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            { "scheme": "content", "mimeType": "application/epub+zip" },
+            { "scheme": "file", "mimeType": "application/epub+zip" },
+            { "scheme": "content", "mimeType": "application/pdf" },
+            { "scheme": "file", "mimeType": "application/pdf" },
+            { "scheme": "content", "mimeType": "application/vnd.comicbook+zip" },
+            { "scheme": "file", "mimeType": "application/vnd.comicbook+zip" },
+            { "scheme": "content", "mimeType": "application/x-cbz" },
+            { "scheme": "file", "mimeType": "application/x-cbz" },
+            { "scheme": "content", "mimeType": "application/vnd.comicbook-rar" },
+            { "scheme": "file", "mimeType": "application/vnd.comicbook-rar" },
+            { "scheme": "content", "mimeType": "application/x-cbr" },
+            { "scheme": "file", "mimeType": "application/x-cbr" }
+          ]
+        },
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            { "scheme": "content", "mimeType": "application/octet-stream", "pathPattern": ".*\\.epub" },
+            { "scheme": "content", "mimeType": "application/octet-stream", "pathPattern": ".*\\.cbz" },
+            { "scheme": "file", "pathPattern": ".*\\.epub" },
+            { "scheme": "file", "pathPattern": ".*\\.pdf" },
+            { "scheme": "file", "pathPattern": ".*\\.cbz" },
+            { "scheme": "file", "pathPattern": ".*\\.cbr" }
+          ]
+        }
+      ]
     },
     "plugins": [
       "expo-sqlite",
