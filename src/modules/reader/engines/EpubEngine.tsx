@@ -194,7 +194,8 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, justify, h
         if (!live.current.ready || !position || !Number.isFinite(position.ratio)) return;
         live.current.place = { index, position };
         references.current.report((rebase) => {
-          onPage(pageAt(loaded, index, position.ratio), loaded.pages, { rebase, chapter: live.current.label });
+          const chapterPagesRemaining = (1 - Math.max(0, Math.min(1, position.ratio))) * loaded.weights[index] / loaded.total * loaded.pages;
+          onPage(pageAt(loaded, index, position.ratio), loaded.pages, { rebase, chapter: live.current.label, chapterPagesRemaining });
         }, live.current.rebase || m.rebase === true);
         live.current.rebase = false;
         if (m.t === 'ready' && pendingMark.current) {

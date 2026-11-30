@@ -78,7 +78,7 @@ export interface ReaderEngineProps {
   /** Página (0-based) em que o motor deve abrir. */
   initialPage: number;
   /** O motor avisa a cada virada de página. */
-  onPage: (page: number, total: number, options?: { rebase?: boolean; chapter?: string }) => void;
+  onPage: (page: number, total: number, options?: { rebase?: boolean; chapter?: string; chapterPagesRemaining?: number }) => void;
   /** Pressão longa num trecho: vira grifo. */
   onHighlight?: (quote: string, page: number, chapter?: string, pdfRange?: PdfHighlightRange) => void;
   /** Uma palavra selecionada (sem espaço). `context` é o parágrafo em volta, para guardar junto. */

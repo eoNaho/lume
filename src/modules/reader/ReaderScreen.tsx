@@ -11,7 +11,7 @@ import { useNav, type RouteMap } from '@/core/routes';
 import { useDoc, useDocs } from '@/data/hooks';
 import { COLL, addBookmark, addNote, logSession, removeBookmark, setProgress } from '@/domain/actions';
 import { lastHighlightFor } from '@/domain/readingReminder';
-import type { Book, Bookmark, Note, ReadingPosition, ReadingReminder } from '@/domain/types';
+import type { Book, Bookmark, Note, ReadingPosition, ReadingReminder, ReadingSession } from '@/domain/types';
 import { readerThemes } from '@/theme/tokens';
 import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
@@ -23,6 +23,7 @@ import { NavigateSheet } from './NavigateSheet';
 import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
 import { HighlightSheet } from './HighlightSheet';
+import { readingPace } from './pace';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -46,6 +47,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const reminder = useDoc<ReadingReminder>(COLL.readingReminders, bookId);
   const latestHighlight = useMemo(() => lastHighlightFor(notes, bookId), [notes, bookId]);
   const allMarks = useDocs<Bookmark>(COLL.bookmarks);
+  const sessions = useDocs<ReadingSession>(COLL.sessions);
   const prefs = usePrefs((s) => s.prefs);
   const [sheet, setSheet] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
@@ -91,6 +93,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const startPage = book ? book.read : 0;
   const lastPage = useRef(startPage);
   const [current, setCurrent] = useState(startPage);
+  const [chapterPagesRemaining, setChapterPagesRemaining] = useState<number>();
   const position = useRef<ReadingPosition>({ page: startPage });
   const session = useRef({ startRead: book?.read ?? 0 });
 
@@ -136,6 +139,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
     if (b && !options?.rebase && page > lastPage.current) void setProgress(b, b.read + (page - lastPage.current));
     lastPage.current = page;
     position.current = { page, chapter: options?.chapter };
+    setChapterPagesRemaining(options?.chapterPagesRemaining);
     setCurrent(page);
   }, []);
 
@@ -170,7 +174,11 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
     };
   }, []);
 
+  const pace = useMemo(() => readingPace(sessions, bookId), [sessions, bookId]);
   if (!book) return null;
+  const speed = pace ?? readingPace([{ bookId, pages: book.read - session.current.startRead, minutes: elapsed / 60_000 }], bookId);
+  const pagesRemaining = chapterPagesRemaining ?? Math.max(0, book.pages - current);
+  const remainingMin = speed && pagesRemaining > 0 ? Math.max(1, Math.ceil(pagesRemaining / speed)) : undefined;
 
   const jumpToPage = (page: number) => {
     // a posição salva acompanha o salto (para trás também); senão as próximas viradas somariam a partir da posição antiga
@@ -270,6 +278,10 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
           </Text>
           <Text variant="small" color={theme.sub}>Pág. {book.read} de {book.pages}</Text>
         </View>
+        {speed && !referenceReturn ? <Text variant="caption" color={theme.sub} style={{ marginTop: 4 }}>
+          {speed.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} pág./min
+          {remainingMin ? ` · cerca de ${remainingMin} min até o fim ${chapterPagesRemaining === undefined ? 'do livro' : 'do capítulo'}` : ''}
+        </Text> : null}
         <PressableScale
           onPress={() => setEditingReminder(position.current)}
           style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}
