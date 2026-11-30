@@ -3,8 +3,8 @@ import { ActivityIndicator, Image, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ReaderEngineProps } from '@/core/module';
 import { cbzPages } from '@/data/books/cbz';
-import { openZipFile } from '@/data/books/source';
-import type { ZipFile } from '@/data/books/zip';
+import { rarImagePages } from '@/data/books/rar';
+import { openRarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
 import { setPages } from '@/domain/actions';
 import { PressableScale } from '@/ui/Pressable';
@@ -16,14 +16,14 @@ import { useBookFile } from './useBookFile';
 const RTL_KEY = 'reader.cbz.rtl';
 
 /** Leitor de quadrinhos e mangá (CBZ). Lê as imagens do zip sob demanda, com as duas seguintes já preparadas. */
-export function CbzEngine({ book, theme, initialPage, onPage }: ReaderEngineProps) {
+export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [names, setNames] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [uri, setUri] = useState<string | null>(null);
   const [rtl, setRtl] = useState(false);
-  const zip = useRef<ZipFile | null>(null);
+  const zip = useRef<{ read: (name: string) => Promise<Uint8Array> } | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
   const dir = useRef<Directory | null>(null);
 
@@ -37,18 +37,30 @@ export function CbzEngine({ book, theme, initialPage, onPage }: ReaderEngineProp
     let cancelled = false;
     (async () => {
       try {
-        const h = await openZipFile(fileState.file);
-        close = h.close;
-        zip.current = h.zip;
-        const list = cbzPages(h.zip);
-        if (list.length === 0) throw new Error('Nenhuma imagem encontrada neste arquivo.');
-        if (cancelled) return;
-        void setPages(book, list.length);
-        setNames(list);
-        setIndex(Math.min(list.length - 1, Math.max(0, (initialPage || 1) - 1)));
+        try {
+          const h = await openZipFile(fileState.file);
+          close = h.close;
+          zip.current = h.zip;
+          const list = cbzPages(h.zip);
+          if (list.length === 0) throw new Error('Nenhuma imagem encontrada neste arquivo.');
+          if (cancelled) return;
+          void setPages(book, list.length);
+          setNames(list);
+          setIndex(Math.min(list.length - 1, Math.max(0, (initialPage || 1) - 1)));
+        } catch (zipErr) {
+          const h = await openRarFile(fileState.file);
+          close = h.close;
+          zip.current = h.rar;
+          const list = rarImagePages(h.rar);
+          if (list.length === 0) throw zipErr instanceof Error ? zipErr : new Error('Nenhuma imagem encontrada neste arquivo.');
+          if (cancelled) return;
+          void setPages(book, list.length);
+          setNames(list);
+          setIndex(Math.min(list.length - 1, Math.max(0, (initialPage || 1) - 1)));
+        }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (!cancelled) setError(/inválido|diretório/i.test(msg) ? 'Este arquivo não é um ZIP. CBR (RAR) ainda não é suportado: converta para CBZ.' : msg);
+        if (!cancelled) setError(/inválido|diretório/i.test(msg) ? 'Não consegui abrir este quadrinho. Se for CBR comprimido, converta para CBZ.' : msg);
       }
     })();
     return () => {
@@ -114,8 +126,26 @@ export function CbzEngine({ book, theme, initialPage, onPage }: ReaderEngineProp
     if (next >= 0 && next < names.length) setIndex(next);
   };
 
-  /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. */
-  const onTap = (x: number) => go(x < 0.4 !== rtl ? -1 : 1);
+  useEffect(() => {
+    onTools?.({
+      toc: [],
+      goTo: (page) => {
+        if (!names) return;
+        setIndex(Math.min(names.length - 1, Math.max(0, page - 1)));
+      },
+      turn: (d) => go(rtl ? -d : d),
+    });
+    return () => onTools?.(null);
+  }, [names, rtl, onTools, index]);
+
+  /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. Centro esconde a moldura. */
+  const onTap = (x: number) => {
+    if (x > 0.32 && x < 0.68) {
+      onChrome?.();
+      return;
+    }
+    go(x < 0.4 !== rtl ? -1 : 1);
+  };
 
   if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
   if (error) return <EngineMessage theme={theme} title="Não consegui abrir este arquivo" body={error} />;

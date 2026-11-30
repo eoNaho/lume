@@ -29,3 +29,14 @@ export async function openZipFile(file: File): Promise<{ zip: ZipFile; close: ()
     throw e;
   }
 }
+
+export async function openRarFile(file: File): Promise<{ rar: import('./rar').RarFile; close: () => void }> {
+  const { RarFile } = await import('./rar');
+  const { src, close } = fileSource(file);
+  try {
+    return { rar: await RarFile.open(src), close };
+  } catch (e) {
+    close();
+    throw e;
+  }
+}
