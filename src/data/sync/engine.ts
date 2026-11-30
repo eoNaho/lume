@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { config } from '@/config';
+import { purgeSampleData } from '@/domain/actions';
 import { docStore } from '../docStore';
 import { detectConflicts, docKey, type SyncConflict } from './conflicts';
 import type { SyncAdapter, SyncStatus } from './types';
@@ -82,7 +83,11 @@ class SyncEngine {
       let cursor = await docStore.getMeta(CURSOR_KEY);
       for (;;) {
         const res = await adapter.pull(cursor);
-        if (res.docs.length) this.addConflicts(detectConflicts(await docStore.applyRemote(res.docs), pushedKeys, Date.now()));
+        if (res.docs.length) {
+          const replaced = await docStore.applyRemote(res.docs);
+          await purgeSampleData();
+          this.addConflicts(detectConflicts(replaced, pushedKeys, Date.now()));
+        }
         cursor = res.cursor ?? cursor;
         if (cursor) await docStore.setMeta(CURSOR_KEY, cursor);
         if (!res.hasMore) break;
