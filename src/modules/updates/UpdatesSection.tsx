@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Switch, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Application from 'expo-application';
@@ -11,12 +11,16 @@ import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { checkForUpdates, dismissUpdate, installedVersion, setAutomatic, updatesEnabled, useUpdates } from './store';
 import { ReleaseNotes } from './ReleaseNotes';
+import { prepareUpdateFile } from '@/data/updates/download';
 
 export function UpdatesSection() {
   const { c } = useTheme();
   const { ready, checking, result, error, lastAttempt, automatic } = useUpdates();
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [downloadPhase, setDownloadPhase] = useState<'download' | 'verify' | 'install'>('download');
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const downloadLock = useRef(false);
   const [showLogs, setShowLogs] = useState(false);
   const [logs, setLogs] = useState<DiagnosticLog[]>([]);
   useEffect(() => { void readDiagnosticLogs().then(setLogs); }, []);
@@ -28,32 +32,50 @@ export function UpdatesSection() {
     : null;
 
   const downloadUpdate = async () => {
-    if (!offer || downloading) return;
+    if (!offer || downloadLock.current) return;
+    downloadLock.current = true;
     setDownloading(true);
+    setDownloadError(null);
     setDownloadProgress(0);
-    await recordDiagnostic('atualização', `Iniciando download do Lume ${offer.version}`);
     try {
       const destination = new File(Paths.cache, offer.apk);
-      if (destination.exists) destination.delete();
-      const apk = await File.downloadFileAsync(offer.url, destination, {
-        idempotent: true,
-        onProgress: ({ bytesWritten, totalBytes }) => setDownloadProgress(totalBytes > 0 ? Math.min(1, bytesWritten / totalBytes) : null),
-      });
-      if (!apk.exists || apk.size < 1024 * 1024) {
-        apk.delete();
-        throw new Error('O APK baixado está incompleto ou vazio.');
+      const apk = await prepareUpdateFile(destination, offer.sha256, async () => {
+        const controller = new AbortController();
+        let timedOut = false;
+        let timer: ReturnType<typeof setTimeout>;
+        const watch = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => { timedOut = true; controller.abort(); }, 60_000);
+        };
+        watch();
+        try {
+          return await File.downloadFileAsync(offer.url, destination, {
+            idempotent: true,
+            signal: controller.signal,
+            onProgress: ({ bytesWritten, totalBytes }) => {
+              watch();
+              setDownloadProgress(totalBytes > 0 ? Math.min(1, bytesWritten / totalBytes) : null);
+            },
+          });
+        } catch (error) {
+          if (timedOut) throw new Error('O download ficou sem resposta. Confira a conexão e tente novamente.');
+          throw error;
+        } finally {
+          clearTimeout(timer!);
+        }
+      }, setDownloadPhase);
+      setDownloadPhase('install');
+      try {
+        await apk.preview({ title: `Lume ${offer.version}`, mimeType: 'application/vnd.android.package-archive' });
+      } catch (error) {
+        await recordDiagnostic('abrir instalador', error);
+        throw new Error('Não consegui abrir o instalador do Android. Confira se o instalador de pacotes está ativado e tente novamente.');
       }
-      const actualHash = await apk.digest('SHA-256');
-      if (actualHash.toLowerCase() !== offer.sha256) {
-        apk.delete();
-        throw new Error('A verificação de integridade falhou. O APK foi removido; tente baixar novamente.');
-      }
-      await recordDiagnostic('atualização', `Download e verificação concluídos para o Lume ${offer.version}`);
-      await apk.preview({ title: `Lume ${offer.version}`, mimeType: 'application/vnd.android.package-archive' });
     } catch (e) {
       await recordDiagnostic('atualização e instalação', e);
-      toast.show(e instanceof Error ? e.message : 'Não foi possível baixar ou abrir o instalador.');
+      setDownloadError(e instanceof Error ? e.message : 'Não foi possível baixar ou abrir o instalador.');
     } finally {
+      downloadLock.current = false;
       setDownloading(false);
       setDownloadProgress(null);
       void readDiagnosticLogs().then(setLogs);
@@ -104,13 +126,14 @@ export function UpdatesSection() {
                 <Text variant="title">Lume {offer.version}</Text>
                 {offer.notes ? <ReleaseNotes markdown={offer.notes} /> : null}
                 <Button
-                  label={downloading ? 'Baixando atualização…' : 'Baixar e instalar'}
+                  label={downloading ? (downloadPhase === 'verify' ? 'Verificando arquivo…' : downloadPhase === 'install' ? 'Abrindo instalador…' : 'Baixando atualização…') : downloadError ? 'Tentar novamente' : 'Baixar e instalar'}
                   icon="download"
                   variant="accent"
                   style={{ alignSelf: 'flex-start' }}
                   onPress={downloading ? undefined : () => void downloadUpdate()}
                 />
-                {downloading && downloadProgress !== null ? <Text variant="caption" color="dim">Download · {Math.round(downloadProgress * 100)}%</Text> : null}
+                {downloading && downloadPhase === 'download' && downloadProgress !== null ? <Text variant="caption" color="dim">Download · {Math.round(downloadProgress * 100)}%</Text> : null}
+                {downloadError ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{downloadError}</Text> : null}
                 <Text variant="caption" color="faint">O Lume verifica a integridade do APK antes de abrir o instalador do Android.</Text>
               </>
             ) : null}

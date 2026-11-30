@@ -189,6 +189,7 @@
     },
     "plugins": [
       "./plugins/withVolumeKeys.js",
+      "./plugins/withApkInstaller.js",
       "expo-screen-orientation",
       "expo-sqlite",
       "expo-secure-store",
