@@ -2,6 +2,23 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.5 · 2026-11-30
+
+### Novidades
+
+- **leitor:** Amplia leitura e consulta de expressões
+- **quadrinhos:** Abre arquivos CBR RAR 4 sem compressão
+- **leitor:** Amplia modos e interações de leitura
+- **leitor:** Adiciona ações para trechos e amplia ajustes
+- **acessibilidade:** Adapta controles e telas a áreas seguras
+- **busca:** Encontra livros por título e ISBN
+- **catalogo:** Filtra fontes e organiza downloads em fila
+- **atualizações:** Valida APK e registra logs de suporte
+
+### Correções
+
+- **android:** Corrige configuração do keep awake
+
 ## 0.1.4 · 2026-11-30
 
 ### Novidades
