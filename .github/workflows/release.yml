@@ -1,0 +1,94 @@
+# Compila o APK e publica o release quando uma tag v* chega ao GitHub (é o que `npm run release -- --push` faz).
+# A descrição do release sai dos commits desde a tag anterior (scripts/release-notes.ts).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag a publicar de novo (ex.: v0.2.0). Ela precisa existir.'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0 # a descrição precisa dos commits e das tags anteriores
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - run: npm ci
+
+      - name: A tag precisa bater com a versão do app
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::A tag $TAG não bate com a versão do app.json (v$VERSION). Use 'npm run release' para criar a tag."
+            exit 1
+          fi
+
+      - name: Typecheck e testes
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Compilar o APK
+        run: npm run release -- build
+
+      - name: Gerar a descrição do release
+        run: |
+          APK=$(ls releases/*.apk | head -n 1)
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          npm run --silent release:notes -- "$TAG" --apk "$APK" --out release-notes.md
+          cat release-notes.md
+
+      - name: Publicar o release
+        run: |
+          TITLE="Lume ${TAG#v}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # já existe (por exemplo, criado pelo CLI): atualiza a descrição e troca os arquivos
+            gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" --title "$TITLE" --notes-file release-notes.md --verify-tag
+          fi
+
+      - name: Guardar o APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: lume-apk
+          path: releases/*.apk
+          retention-days: 30

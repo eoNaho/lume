@@ -55,6 +55,36 @@ npm test
 
 Os testes do servidor são independentes: `cd server && npm test`.
 
+### Gerar um APK
+
+`npm run release` compila o APK **localmente** (precisa de JDK 17 e do Android SDK; sem EAS) e cuida do resto: sobe a versão, escreve o `CHANGELOG.md` a partir dos commits e guarda o arquivo em `releases/`.
+
+```bash
+npm run release -- status              # versão atual, o que entraria no changelog e se o ambiente está pronto
+npm run release -- patch --dry-run     # simula, sem escrever nada
+npm run release                        # 0.1.0 -> 0.1.1: versão, changelog, APK, commit e tag (não envia nada)
+npm run release -- minor --install     # 0.1.x -> 0.2.0 e instala no celular por USB (adb)
+npm run release -- --github            # sobe o commit e a tag e cria o release no GitHub com o APK anexado
+npm run release -- build               # só compila o APK atual, sem mexer em versão nem no Git
+npm run release -- install             # instala o APK mais novo de releases/
+```
+
+- O `versionCode` do Android sobe a cada release; é isso que permite instalar uma versão por cima da outra.
+- O APK sai só com **arm64-v8a** (menor e mais rápido). Use `--all-abis` para emulador x86 ou aparelhos antigos de 32 bits.
+- A assinatura é a chave de debug do template, que é estável: as versões novas atualizam as antigas. Para a Play Store será preciso uma chave própria.
+- **Windows:** o build nativo falha com `ninja: error: mkdir(...)` quando um caminho passa de 260 caracteres, e só habilitar "caminhos longos" no Windows não basta, porque o Ninja do CMake 3.22.1 (padrão do Android Gradle Plugin) não os entende. O CLI usa sozinho o CMake 3.31.x do SDK (instale com `sdkmanager "cmake;3.31.6"`, ou pelo Android Studio em SDK Tools) e avisa se não achar. Habilite também os caminhos longos (`LongPathsEnabled = 1`). No Linux e no GitHub Actions nada disso é necessário.
+- Se o build falhar, o CLI desfaz as mudanças em `app.json`, `package.json` e `CHANGELOG.md` e não faz commit. Se o projeto nativo ficar estragado, rode com `--clean`.
+**GitHub Actions.** Em `.github/workflows/`:
+
+- `release.yml`: ao chegar uma tag `v*` no GitHub (`npm run release -- --push`), compila o APK, gera a descrição do release e publica com o APK e o `.sha256` anexados. Também dá para rodar à mão (Actions → Release → *Run workflow*) para republicar uma tag. Se o release já existir (por exemplo, criado pelo CLI com `--github`), ele só atualiza a descrição e troca os arquivos.
+- `ci.yml`: typecheck e testes em todo push na `main` e em todo pull request.
+
+A **descrição do release** sai sozinha dos commits desde a tag anterior, agrupados por tipo (`feat` → Novidades, `fix` → Correções, `perf` → Desempenho, o resto em Outras mudanças), com instruções de instalação, o hash do APK e o link de comparação entre as versões. Para ver o texto antes de publicar: `npm run release:notes -- v0.2.0`. Quanto mais seguidas as mensagens de commit (`feat: ...`, `fix(leitor): ...`), melhor o resultado; merges e commits de release ficam de fora.
+
+O workflow confere que a tag bate com a versão do `app.json` (o `npm run release` já cria as duas juntas) e usa só o `GITHUB_TOKEN`, sem segredos.
+
+- `android/` e `releases/` não vão para o Git. A lógica de versão e changelog está em `scripts/release-lib.ts`, com testes.
+
 ## Recursos
 
 ### Recursos por tela
