@@ -14,11 +14,7 @@ import { setPages } from '@/domain/actions';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
-const FAMILY = {
-  serif: 'Georgia, "Times New Roman", serif',
-  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  mono: 'ui-monospace, Menlo, Consolas, monospace',
-} as const;
+import { useReaderFont } from './readerFont';
 
 interface Loaded {
   zip: ZipFile;
@@ -33,8 +29,9 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
   Math.min(data.pages, Math.max(0, Math.round(((data.cum[index] + ratio * data.weights[index]) / data.total) * data.pages)));
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools, onReferenceReturn }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools, onReferenceReturn }: ReaderEngineProps) {
   const fileState = useBookFile(book);
+  const { family, css } = useReaderFont(fontFamily);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chapter, setChapter] = useState<EpubLocation | null>(null);
@@ -123,7 +120,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
       loaded.zip,
       loaded.pkg,
       chapter.index,
-      { theme, fontFamily: FAMILY[fontFamily], fontSize },
+      { theme, fontFamily: family, fontSize, lineSpacing, justify, hyphenate, fontFace: css },
       { ...live.current.place.position, documentId: id, highlights: live.current.highlights, highlightColors: colors.current },
     )
       .then((html) => !cancelled && setDocument({ html, id }))
@@ -131,7 +128,7 @@ export function EpubEngine({ book, fontFamily, fontSize, theme, initialPage, onP
     return () => {
       cancelled = true;
     };
-  }, [loaded, chapter, theme, fontFamily, fontSize]);
+  }, [loaded, chapter, theme, family, fontSize, lineSpacing, justify, hyphenate, css]);
 
   // sumário: pula para o início do capítulo escolhido
   const goTo = useCallback((index: number, mark?: string, offset?: number) => {

@@ -8,18 +8,15 @@ import { setPages } from '@/domain/actions';
 import { EngineMessage, MISSING_FILE } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
-const FAMILY = {
-  serif: 'Georgia, "Times New Roman", serif',
-  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  mono: 'ui-monospace, Menlo, Consolas, monospace',
-} as const;
+import { useReaderFont } from './readerFont';
 
 /**
  * Leitor de .txt. O texto vira parágrafos HTML e usa a mesma página do EPUB (rolagem, seleção de palavra,
  * grifo, voz alta), como se o livro tivesse um capítulo só. A página é estimada pelo tamanho do texto.
  */
-export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools }: ReaderEngineProps) {
+export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools }: ReaderEngineProps) {
   const fileState = useBookFile(book);
+  const { family, css } = useReaderFont(fontFamily);
   const [text, setText] = useState<{ body: string; pages: number } | null>(null);
   const [document, setDocument] = useState<{ html: string; id: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,9 +60,9 @@ export function TxtEngine({ book, fontFamily, fontSize, theme, initialPage, onPa
     live.current.ready = false;
     setDocument({
       id,
-      html: buildDocument(text.body, '', { theme, fontFamily: FAMILY[fontFamily], fontSize }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
+      html: buildDocument(text.body, '', { theme, fontFamily: family, fontSize, lineSpacing, justify, hyphenate, fontFace: css }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
     });
-  }, [text, theme, fontFamily, fontSize]);
+  }, [text, theme, family, fontSize, lineSpacing, justify, hyphenate, css]);
 
   const pageAt = (ratio: number) => Math.min(live.current.pages, Math.max(0, Math.round(ratio * live.current.pages)));
 

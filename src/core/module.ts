@@ -64,11 +64,16 @@ export interface ReaderTools {
   search?: (query: string) => Promise<{ target: number; snippet: string; /** Rótulo do lugar ("Página 12"); sem ele, a folha mostra "Capítulo N". */ where?: string }[]>;
 }
 
+export type ReaderFont = 'serif' | 'sans' | 'mono' | 'literata' | 'atkinson';
+
 /** Contrato de um motor de leitura. Um por formato: texto de exemplo, EPUB, PDF, CBZ... */
 export interface ReaderEngineProps {
   book: Book;
-  fontFamily: 'serif' | 'sans' | 'mono';
+  fontFamily: ReaderFont;
   fontSize: number;
+  lineSpacing?: number;
+  justify?: boolean;
+  hyphenate?: boolean;
   theme: ReaderTheme;
   /** Página (0-based) em que o motor deve abrir. */
   initialPage: number;

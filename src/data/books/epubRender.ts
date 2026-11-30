@@ -23,6 +23,11 @@ export interface RenderOpts {
   /** Valor CSS de font-family. */
   fontFamily: string;
   fontSize: number;
+  lineSpacing?: number;
+  justify?: boolean;
+  hyphenate?: boolean;
+  fontFace?: string;
+  language?: string;
 }
 
 export interface RenderCfg extends EpubPosition {
@@ -108,15 +113,19 @@ export async function renderChapter(zip: ZipFile, pkg: EpubPackage, index: numbe
     return uri ? `${m[1]}${m[2]}${uri}${m[2]}` : `${m[1]}${m[2]}${m[2]}`;
   });
 
-  return buildDocument(body, css, opts, cfg);
+  const chapterLanguage = /<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i.exec(raw)?.[1];
+  return buildDocument(body, css, { ...opts, language: chapterLanguage || pkg.language || opts.language }, cfg);
 }
 
-export function readerCss({ theme, fontFamily, fontSize }: RenderOpts): string {
+export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, justify, hyphenate, fontFace }: RenderOpts): string {
+  const spacing = Number.isFinite(lineSpacing) ? Math.min(2.4, Math.max(1.2, lineSpacing)) : 1.62;
   return `
+  ${fontFace ?? ''}
   html{background:${theme.bg};-webkit-text-size-adjust:100%}
-  body{margin:0;padding:28px 24px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;line-height:1.62!important;word-wrap:break-word;overflow-wrap:anywhere}
+  body{margin:0;padding:28px 24px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;line-height:${spacing}!important;word-wrap:break-word;overflow-wrap:anywhere}
   body *{color:${theme.fg}!important;background:transparent!important;font-family:${fontFamily}!important;max-width:100%}
-  p{margin:0 0 .9em;text-align:left}
+  p,li,blockquote{line-height:${spacing}!important;text-align:${justify ? 'justify' : 'start'}!important;-webkit-hyphens:${hyphenate ? 'auto' : 'manual'};hyphens:${hyphenate ? 'auto' : 'manual'}}
+  p{margin:0 0 .9em}
   h1,h2,h3,h4{line-height:1.25;margin:1.2em 0 .6em}
   a{text-decoration:underline;text-decoration-color:${theme.sub}}
   img,svg,video{max-width:100%!important;height:auto!important}
@@ -314,7 +323,8 @@ const BRIDGE = `
       });
     },250);
   }
-  if(document.readyState==='complete') start(); else window.addEventListener('load',start);
+  function startWhenFontsReady(){ if(document.fonts) document.fonts.ready.then(start,start); else start(); }
+  if(document.readyState==='complete') startWhenFontsReady(); else window.addEventListener('load',startWhenFontsReady);
 })();
 `;
 
@@ -330,7 +340,9 @@ export function openPassageScript(text: string, offset?: number, ratio?: number)
 export function buildDocument(body: string, bookCss: string, opts: RenderOpts, cfg: RenderCfg): string {
   const { documentId, highlights, highlightColors: colors, ...position } = cfg;
   const json = escapeScript(JSON.stringify({ p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) }, v: documentId, hl: highlights, colors }));
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  const tag = opts.language?.trim().replace(/_/g, '-') ?? '';
+  const language = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/i.test(tag) ? tag : 'pt-BR';
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${bookCss}</style><style>${readerCss(opts)}</style></head><body>${body}
 <script>window.__cfg=${json};</script><script>${BRIDGE}</script></body></html>`;
 }

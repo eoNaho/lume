@@ -3,6 +3,7 @@ import { docStore, type Doc } from '@/data/docStore';
 import { DEFAULT_ACCENT, type ThemeMode } from '@/theme/tokens';
 import type { CoverEffect } from '@/theme/fx';
 import type { HighlightColor } from '@/domain/types';
+import type { ReaderFont } from './module';
 
 /** Preferências do usuário. Ficam na coleção "settings", então também sincronizam. */
 export interface Prefs extends Doc {
@@ -10,8 +11,11 @@ export interface Prefs extends Doc {
   name: string;
   mode: ThemeMode;
   accent: string;
-  readerFont: 'serif' | 'sans' | 'mono';
+  readerFont: ReaderFont;
   readerSize: number;
+  readerLineSpacing: number;
+  readerJustify: boolean;
+  readerHyphenate: boolean;
   readerTheme: number;
   /** Quanto escurecer a leitura por cima do tema, 0 a 0,6. */
   readerDim: number;
@@ -43,6 +47,9 @@ export const defaultPrefs: Prefs = {
   accent: DEFAULT_ACCENT,
   readerFont: 'sans',
   readerSize: 17,
+  readerLineSpacing: 1.62,
+  readerJustify: false,
+  readerHyphenate: false,
   readerTheme: 3,
   readerDim: 0,
   dailyGoalMin: 30,

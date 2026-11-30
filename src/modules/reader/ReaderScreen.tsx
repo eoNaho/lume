@@ -231,6 +231,9 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
             book={book}
             fontFamily={prefs.readerFont}
             fontSize={prefs.readerSize}
+            lineSpacing={prefs.readerLineSpacing}
+            justify={prefs.readerJustify}
+            hyphenate={prefs.readerHyphenate}
             theme={theme}
             initialPage={jump ? jump.page : startPage}
             onPage={onPage}
@@ -276,7 +279,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
       </View>
 
       <Slot name="reader.overlay" props={{ book, tools }} />
-      <SettingsSheet open={sheet} onClose={() => setSheet(false)} />
+      <SettingsSheet open={sheet} format={book.format} onClose={() => setSheet(false)} />
       {pendingHighlight ? (
         <HighlightSheet
           quote={pendingHighlight.quote}
