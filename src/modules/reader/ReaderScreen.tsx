@@ -24,6 +24,7 @@ import { NavigateSheet } from './NavigateSheet';
 import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
 import { HighlightSheet } from './HighlightSheet';
+import { SelectionSheet } from './SelectionSheet';
 import { readingPace } from './pace';
 
 declare module '@/core/routes' {
@@ -56,6 +57,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const [showContext, setShowContext] = useState(() => !passage && (!!reminder || !!latestHighlight));
   const [editingReminder, setEditingReminder] = useState<ReadingPosition | null>(null);
   const [pendingHighlight, setPendingHighlight] = useState<Pick<Note, 'quote' | 'page' | 'chapter' | 'pdfRange'> | null>(null);
+  const [pendingSelect, setPendingSelect] = useState<{ quote: string; context?: string; page: number; chapter?: string; pdfRange?: Note['pdfRange'] } | null>(null);
   const [referenceReturn, setReferenceReturn] = useState<(() => void) | null>(null);
   const openedPassage = useRef<typeof passage>(undefined);
   useEffect(() => {
@@ -163,6 +165,12 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
     if (b) events.emit('reader:word', { bookId: b.id, word, context });
   }, []);
 
+  const onSelect = useCallback<NonNullable<ReaderEngineProps['onSelect']>>((sel) => {
+    const quote = sel.quote.trim();
+    if (!quote) return;
+    setPendingSelect(sel);
+  }, []);
+
   // Ao sair, registra o tempo ativo e as páginas lidas (ignora aberturas de menos de 20 s).
   useEffect(() => {
     const s = session.current;
@@ -241,13 +249,16 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
             fontFamily={prefs.readerFont}
             fontSize={prefs.readerSize}
             lineSpacing={prefs.readerLineSpacing}
+            pageMargin={prefs.readerMargin}
             justify={prefs.readerJustify}
             hyphenate={prefs.readerHyphenate}
             theme={theme}
+            pdfZoom={prefs.readerPdfZoom}
             initialPage={jump ? jump.page : startPage}
             onPage={onPage}
             onHighlight={onHighlight}
             onWord={onWord}
+            onSelect={onSelect}
             onReferenceReturn={onReferenceReturn}
             highlights={highlights}
             highlightColors={highlightColors}
@@ -293,6 +304,26 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
 
       <Slot name="reader.overlay" props={{ book, tools }} />
       <SettingsSheet open={sheet} format={book.format} onClose={() => setSheet(false)} />
+      {pendingSelect && !pendingHighlight ? (
+        <SelectionSheet
+          quote={pendingSelect.quote}
+          targetLang={prefs.dictionaryEdition}
+          onClose={() => setPendingSelect(null)}
+          onDefine={() => {
+            events.emit('reader:word', { bookId, word: pendingSelect.quote, context: pendingSelect.context });
+            setPendingSelect(null);
+          }}
+          onHighlight={() => {
+            setPendingHighlight({
+              quote: pendingSelect.quote,
+              page: pendingSelect.page,
+              chapter: pendingSelect.chapter,
+              pdfRange: pendingSelect.pdfRange,
+            });
+            setPendingSelect(null);
+          }}
+        />
+      ) : null}
       {pendingHighlight ? (
         <HighlightSheet
           quote={pendingHighlight.quote}

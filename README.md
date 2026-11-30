@@ -252,8 +252,8 @@ Para outro backend, implemente `SyncAdapter` (`src/data/sync/types.ts`, são 3 m
 
 O leitor cuida da moldura (barra, progresso, ajustes, tempo de leitura) e entrega o conteúdo ao motor do formato do livro. Um motor é um componente que recebe `ReaderEngineProps` e é registrado em `formats` no módulo `reader`. Os motores ficam em `src/modules/reader/engines/`; o que não depende de React Native (zip, EPUB, HTML) fica em `src/data/books/` e tem testes em Node.
 
-- **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Grifo: selecione o texto e espere um instante.
-- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 40 MB por PDF.
+- **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Selecionar um trecho abre traduzir, copiar, definir (uma palavra) ou grifar; dá para pinçar e ajustar margem e tamanho.
+- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 40 MB por PDF. Zoom nos ajustes (e pinça na página); a seleção de texto usa as mesmas ações do EPUB.
 - **CBZ** (`CbzEngine`): lê as imagens do zip sob demanda, com as duas seguintes já preparadas. O botão no canto alterna quadrinho (→) e mangá (←).
 - **TXT** (`TxtEngine`): lê texto simples com as preferências de fonte e tema do leitor, grifos e leitura em voz alta.
 

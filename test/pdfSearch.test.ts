@@ -32,6 +32,8 @@ test('a página do PDF monta JavaScript válido (ponte com busca e sumário)', (
   assert.equal(scripts.length, 3);
   assert.doesNotThrow(() => new Function(scripts[2])); // só compila; não executa (não há DOM aqui)
   assert.match(scripts[2], /window\.__search=/);
+  assert.match(scripts[2], /window\.__setZoom=/);
+  assert.match(scripts[2], /t:'select'/);
   assert.match(scripts[2], /function loadOutline/);
   assert.match(scripts[2], /renderTextLayer/);
   assert.match(scripts[2], /replace\(\/\\s\+/);

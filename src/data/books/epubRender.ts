@@ -16,6 +16,7 @@ export interface RenderTheme {
   fg: string;
   sub: string;
   highlight: string;
+  scheme?: 'light' | 'dark';
 }
 
 export interface RenderOpts {
@@ -24,6 +25,7 @@ export interface RenderOpts {
   fontFamily: string;
   fontSize: number;
   lineSpacing?: number;
+  pageMargin?: number;
   justify?: boolean;
   hyphenate?: boolean;
   fontFace?: string;
@@ -117,12 +119,14 @@ export async function renderChapter(zip: ZipFile, pkg: EpubPackage, index: numbe
   return buildDocument(body, css, { ...opts, language: chapterLanguage || pkg.language || opts.language }, cfg);
 }
 
-export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, justify, hyphenate, fontFace }: RenderOpts): string {
+export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, pageMargin, justify, hyphenate, fontFace }: RenderOpts): string {
   const spacing = Number.isFinite(lineSpacing) ? Math.min(2.4, Math.max(1.2, lineSpacing)) : 1.62;
+  const pad = Number.isFinite(pageMargin) ? Math.min(48, Math.max(12, pageMargin!)) : 24;
+  const ink = theme.scheme === 'dark' ? 'dark' : 'light';
   return `
   ${fontFace ?? ''}
   html{background:${theme.bg};-webkit-text-size-adjust:100%}
-  body{margin:0;padding:28px 24px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;line-height:${spacing}!important;word-wrap:break-word;overflow-wrap:anywhere}
+  body{margin:0;padding:28px ${pad}px 64px;background:${theme.bg}!important;color:${theme.fg}!important;font-family:${fontFamily}!important;font-size:${fontSize}px!important;line-height:${spacing}!important;word-wrap:break-word;overflow-wrap:anywhere}
   body *{color:${theme.fg}!important;background:transparent!important;font-family:${fontFamily}!important;max-width:100%}
   p,li,blockquote{line-height:${spacing}!important;text-align:${justify ? 'justify' : 'start'}!important;-webkit-hyphens:${hyphenate ? 'auto' : 'manual'};hyphens:${hyphenate ? 'auto' : 'manual'}}
   p{margin:0 0 .9em}
@@ -132,7 +136,7 @@ export function readerCss({ theme, fontFamily, fontSize, lineSpacing = 1.62, jus
   img{display:block;margin:1em auto}
   pre,code{white-space:pre-wrap}
   mark.lume{background:${theme.highlight}!important;color:inherit!important;border-radius:3px}
-  ${highlightColors.map((color) => `mark.lume[data-lume-color="${color}"]{background:${highlightPalette[color][theme.bg === '#000000' ? 'dark' : 'light']}!important;color:${theme.fg}!important}`).join('\n')}
+  ${highlightColors.map((color) => `mark.lume[data-lume-color="${color}"]{background:${highlightPalette[color][ink]}!important;color:${theme.fg}!important}`).join('\n')}
   ::selection{background:${theme.highlight}}
   ::highlight(lume-search){background:${theme.highlight};text-decoration:underline}
   .lume-search-box{position:absolute;pointer-events:none;box-sizing:border-box;border-bottom:2px solid ${theme.fg}}
@@ -175,7 +179,8 @@ const BRIDGE = `
   window.addEventListener('touchend',function(e){
     if(!down) return; var p=e.changedTouches[0];
     var tap=Date.now()-down.t<280&&Math.abs(p.clientX-down.x)<10&&Math.abs(p.clientY-down.y)<10; down=null;
-    if(!tap||String(window.getSelection())) return;
+    var zoomed=window.visualViewport&&window.visualViewport.scale>1.05;
+    if(!tap||zoomed||String(window.getSelection())) return;
     if(e.target.closest&&e.target.closest('a')) return;
     turn(p.clientX/window.innerWidth<0.35?-1:1);
   },{passive:true});
@@ -195,12 +200,12 @@ const BRIDGE = `
   var sel;
   document.addEventListener('selectionchange',function(){
     clearTimeout(sel);
-    var single=/^\\S{1,40}$/.test(String(window.getSelection()).trim());
     sel=setTimeout(function(){
       var s=String(window.getSelection()).replace(/\\s+/g,' ').trim();
-      if(/^\\S{1,40}$/.test(s)){ post({t:'word',q:s,c:around()}); window.getSelection().removeAllRanges(); }
-      else if(s.length>=8){ post({t:'highlight',q:s.slice(0,600)}); window.getSelection().removeAllRanges(); }
-    },single?600:900);
+      if(!s||s.length>2000) return;
+      post({t:'select',q:s,c:around()});
+      window.getSelection().removeAllRanges();
+    },700);
   });
 
   function mark(q,color){
@@ -342,7 +347,7 @@ export function buildDocument(body: string, bookCss: string, opts: RenderOpts, c
   const json = escapeScript(JSON.stringify({ p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) }, v: documentId, hl: highlights, colors }));
   const tag = opts.language?.trim().replace(/_/g, '-') ?? '';
   const language = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/i.test(tag) ? tag : 'pt-BR';
-  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=3,user-scalable=yes">
 <style>${bookCss}</style><style>${readerCss(opts)}</style></head><body>${body}
 <script>window.__cfg=${json};</script><script>${BRIDGE}</script></body></html>`;
 }

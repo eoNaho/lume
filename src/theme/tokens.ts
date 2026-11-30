@@ -68,12 +68,20 @@ export interface ReaderTheme {
   sub: string;
   chip: string;
   highlight: string;
+  scheme: 'light' | 'dark';
 }
 
 export const readerThemes: ReaderTheme[] = [
-  { id: 'cream', name: 'Creme', bg: '#EDE7DE', fg: '#1E1C18', sub: '#6B675F', chip: '#E0D9C8', highlight: '#F3CFC8' },
-  { id: 'white', name: 'Branco', bg: '#FFFFFF', fg: '#0E0E0F', sub: '#6B675F', chip: '#EEEEEE', highlight: '#F3CFC8' },
-  { id: 'sepia', name: 'Sépia', bg: '#E9D7B4', fg: '#3A2A18', sub: '#6E5A40', chip: '#DCC79E', highlight: '#EBBBA6' },
-  { id: 'night', name: 'Noite', bg: '#000000', fg: '#E8E2D8', sub: '#9A968F', chip: '#1C1C1F', highlight: '#4A1A1A' },
+  { id: 'cream', name: 'Creme', bg: '#EDE7DE', fg: '#1E1C18', sub: '#6B675F', chip: '#E0D9C8', highlight: '#F3CFC8', scheme: 'light' },
+  { id: 'white', name: 'Branco', bg: '#FFFFFF', fg: '#0E0E0F', sub: '#6B675F', chip: '#EEEEEE', highlight: '#F3CFC8', scheme: 'light' },
+  { id: 'sepia', name: 'Sépia', bg: '#E9D7B4', fg: '#3A2A18', sub: '#6E5A40', chip: '#DCC79E', highlight: '#EBBBA6', scheme: 'light' },
+  { id: 'night', name: 'Noite', bg: '#000000', fg: '#E8E2D8', sub: '#9A968F', chip: '#1C1C1F', highlight: '#4A1A1A', scheme: 'dark' },
+  { id: 'paper', name: 'Papel', bg: '#F2EDE4', fg: '#1C1916', sub: '#6A6560', chip: '#E6E0D6', highlight: '#F3CFC8', scheme: 'light' },
+  { id: 'sage', name: 'Sálvia', bg: '#D5DBC8', fg: '#1A2218', sub: '#4F584A', chip: '#C5CCB6', highlight: '#D4E8C8', scheme: 'light' },
+  { id: 'gray', name: 'Cinza', bg: '#D8D6D1', fg: '#1A1918', sub: '#56544F', chip: '#C8C6C1', highlight: '#E8D4C8', scheme: 'light' },
+  { id: 'dusk', name: 'Anoitecer', bg: '#161C28', fg: '#E6EAF2', sub: '#9AA3B5', chip: '#222A38', highlight: '#4A3A2A', scheme: 'dark' },
+  { id: 'slate', name: 'Ardósia', bg: '#1C1C1F', fg: '#E8E2D8', sub: '#9A968F', chip: '#2A2A2E', highlight: '#4A1A1A', scheme: 'dark' },
+  { id: 'ink', name: 'Tinta', bg: '#0A0C10', fg: '#F2F2F0', sub: '#A8A8A4', chip: '#16181C', highlight: '#4A1A1A', scheme: 'dark' },
+  { id: 'contrast', name: 'Contraste', bg: '#000000', fg: '#FFFFFF', sub: '#C8C8C8', chip: '#1A1A1A', highlight: '#5A3A00', scheme: 'dark' },
 ];
 

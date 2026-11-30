@@ -10,7 +10,7 @@ import { readerThemes } from '../src/theme/tokens';
 test('grifos coloridos preservam contraste AA em todos os temas do leitor', () => {
   for (const theme of readerThemes) {
     for (const color of highlightColors) {
-      const swatch = highlightPalette[color][theme.id === 'night' ? 'dark' : 'light'];
+      const swatch = highlightPalette[color][theme.scheme === 'dark' ? 'dark' : 'light'];
       assert.ok(contrast(theme.fg, swatch) >= 4.5, `${theme.name}: ${color}`);
     }
   }

@@ -17,7 +17,7 @@ const isDark = (hex: string) => {
 };
 
 /** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
-export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighlight, onTools, pdfHighlights }: ReaderEngineProps) {
+export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, onHighlight, onTools, pdfHighlights, pdfZoom = 1 }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -31,6 +31,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighligh
     web.current?.injectJavaScript(`window.__pdfHighlights?.(${JSON.stringify(items)});true;`);
   }, [pdfHighlights]);
   useEffect(sendHighlights, [sendHighlights]);
+  useEffect(() => {
+    web.current?.injectJavaScript(`window.__setZoom&&window.__setZoom(${pdfZoom});true;`);
+  }, [pdfZoom]);
   // sumário e busca: o pdf.js mora dentro da WebView, então a busca é um pedido (com id) e uma resposta
   const toc = useRef<{ label: string; depth: number; target: number }[]>([]);
   const searches = useRef(new Map<number, (hits: { target: number; snippet: string; where: string }[]) => void>());
@@ -76,8 +79,8 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighligh
   const html = useMemo(() => {
     // lazy: só carrega 1,4 MB de pdf.js quando alguém abre um PDF
     const { PDF_JS, PDF_WORKER_JS } = require('@/data/books/pdfjs.generated') as typeof import('@/data/books/pdfjs.generated');
-    return buildPdfDocument(PDF_JS, PDF_WORKER_JS, { bg: theme.bg, invert: isDark(theme.bg) });
-  }, [theme.bg]);
+    return buildPdfDocument(PDF_JS, PDF_WORKER_JS, { bg: theme.bg, invert: theme.scheme === 'dark' || isDark(theme.bg) });
+  }, [theme.bg, theme.scheme]);
 
   useEffect(() => {
     if (fileState.state !== 'ready') return;
@@ -100,7 +103,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighligh
       }
       if (m.t === 'ready' && bytes.current) {
         sendHighlights();
-        web.current?.injectJavaScript(`window.__load(${JSON.stringify(bytes.current)},${currentPage.current});true;`);
+        web.current?.injectJavaScript(`window.__setZoom&&window.__setZoom(${pdfZoom});window.__load(${JSON.stringify(bytes.current)},${currentPage.current});true;`);
       } else if (m.t === 'pages' && m.n) {
         void setPages(book, m.n);
         publishTools();
@@ -114,6 +117,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighligh
       } else if (m.t === 'speech') {
         speechWaiter.current?.(m.text ?? '');
         speechWaiter.current = null;
+      } else if (m.t === 'select' && typeof m.q === 'string' && m.q) {
+        const pdfRange = isPdfHighlightRange(m.r) ? m.r : undefined;
+        onSelect?.({ quote: m.q, context: m.c, page: m.p ?? currentPage.current, pdfRange });
       } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
       else if (m.t === 'highlight' && typeof m.q === 'string' && m.q.length >= 8 && m.q.length <= 600
         && m.p === currentPage.current && isPdfHighlightRange(m.r)) {
@@ -124,7 +130,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onHighligh
       }
       else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
     },
-    [book, onHighlight, onPage, onWord, publishTools, sendHighlights],
+    [book, onHighlight, onPage, onWord, onSelect, pdfZoom, publishTools, sendHighlights],
   );
   const source = useMemo(() => ({ html, baseUrl: 'about:blank' }), [html]);
 

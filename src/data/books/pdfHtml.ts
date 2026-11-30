@@ -53,7 +53,7 @@ ${PDF_PAGE_TEXT_JS}
 (function(){
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   var layer=document.getElementById('text'), paint=document.getElementById('marks');
-  var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null;
+  var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null, zoom=1;
   var spans=[], marks=[], searchRange=null, selectionTimer, textReady=false;
   function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   // O worker vai como script comum: o pdf.js o usa no modo principal, sem depender de Web Worker/Blob (varia entre WebViews).
@@ -148,13 +148,10 @@ ${PDF_PAGE_TEXT_JS}
       var start=endpoint(range.startContainer,range.startOffset),end=endpoint(range.endContainer,range.endOffset);
       if(!start||!end) return;
       var quote=String(s).replace(/\\s+/g,' ').trim();
-      if(/^\\S{1,40}$/.test(quote)){
-        post({t:'word',q:quote,c:spans[start.index].textContent});
-      }else if(quote.length>=8){
-        post({t:'highlight',q:quote.slice(0,600),p:cur,r:{startSpan:start.index,startOffset:start.offset,endSpan:end.index,endOffset:end.offset}});
-      }else{return;}
+      if(!quote||quote.length>2000) return;
+      post({t:'select',q:quote,c:spans[start.index].textContent,p:cur,r:{startSpan:start.index,startOffset:start.offset,endSpan:end.index,endOffset:end.offset}});
       s.removeAllRanges();
-    },/^\\S{1,40}$/.test(String(s).trim())?700:1000);
+    },700);
   });
 
   function show(n,match){
@@ -167,9 +164,10 @@ ${PDF_PAGE_TEXT_JS}
     pdf.getPage(n).then(function(p){
       var w=document.documentElement.clientWidth;
       var base=p.getViewport({scale:1});
-      var vp=p.getViewport({scale:w/base.width}), density=Math.min(2,window.devicePixelRatio||1);
+      var vp=p.getViewport({scale:(w/base.width)*zoom}), density=Math.min(2,window.devicePixelRatio||1);
       curPage=p; curVp=p.getViewport({scale:vp.scale*density});
       canvas.width=curVp.width; canvas.height=curVp.height;
+      canvas.style.width=(w*zoom)+'px';
       canvas.style.height=vp.height+'px';
       return p.render({canvasContext:ctx,viewport:vp,transform:[density,0,0,density,0,0]}).promise
         .then(function(){return renderText(p,vp);});
@@ -243,6 +241,14 @@ ${PDF_PAGE_TEXT_JS}
     }).catch(function(){post({t:'toc',items:[]});});
   }
   window.__turn=function(d){show(cur+d);};
+  window.__setZoom=function(z){
+    var n=Number(z);
+    if(!isFinite(n)) return;
+    var next=Math.min(2.5,Math.max(0.8,n));
+    if(Math.abs(next-zoom)<0.01) return;
+    zoom=next;
+    if(curPage) show(cur);
+  };
 
   // Fallback do dicionário caso a camada de seleção não consiga ser desenhada.
   function wordAtPoint(x,y){
@@ -283,7 +289,7 @@ export function buildPdfDocument(pdfJs: string, workerJs: string, theme: PdfThem
   const colors = highlightColors.map((color) => `#marks [data-color="${color}"]{background:${highlightPalette[color][theme.invert ? 'dark' : 'light']}}`).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes">
 <style>
-html,body{margin:0;background:${theme.bg}}
+html,body{margin:0;background:${theme.bg};overflow:auto}
 #page{position:relative;isolation:isolate}
 canvas{display:block;width:100%;height:auto;${theme.invert ? 'filter:invert(1) hue-rotate(180deg);' : ''}}
 #text,#marks{position:absolute;inset:0;overflow:hidden}

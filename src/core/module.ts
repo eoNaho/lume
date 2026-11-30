@@ -64,7 +64,7 @@ export interface ReaderTools {
   search?: (query: string) => Promise<{ target: number; snippet: string; /** Rótulo do lugar ("Página 12"); sem ele, a folha mostra "Capítulo N". */ where?: string }[]>;
 }
 
-export type ReaderFont = 'serif' | 'sans' | 'mono' | 'literata' | 'atkinson';
+export type ReaderFont = 'serif' | 'sans' | 'mono' | 'literata' | 'atkinson' | 'palatino' | 'news';
 
 /** Contrato de um motor de leitura. Um por formato: texto de exemplo, EPUB, PDF, CBZ... */
 export interface ReaderEngineProps {
@@ -72,9 +72,13 @@ export interface ReaderEngineProps {
   fontFamily: ReaderFont;
   fontSize: number;
   lineSpacing?: number;
+  /** Margem horizontal do texto (EPUB/TXT), em pixels. */
+  pageMargin?: number;
   justify?: boolean;
   hyphenate?: boolean;
   theme: ReaderTheme;
+  /** Ampliação da página no PDF (1 = caber na largura). */
+  pdfZoom?: number;
   /** Página (0-based) em que o motor deve abrir. */
   initialPage: number;
   /** O motor avisa a cada virada de página. */
@@ -83,6 +87,8 @@ export interface ReaderEngineProps {
   onHighlight?: (quote: string, page: number, chapter?: string, pdfRange?: PdfHighlightRange) => void;
   /** Uma palavra selecionada (sem espaço). `context` é o parágrafo em volta, para guardar junto. */
   onWord?: (word: string, context?: string) => void;
+  /** Trecho selecionado (palavra ou frase): traduzir, copiar, definir ou grifar. */
+  onSelect?: (sel: { quote: string; context?: string; page: number; chapter?: string; pdfRange?: PdfHighlightRange }) => void;
   /** Enquanto consulta links internos, oferece o retorno à posição de leitura. */
   onReferenceReturn?: (back: (() => void) | null) => void;
   /** Trechos já grifados, para o motor destacar. */

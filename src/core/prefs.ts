@@ -16,6 +16,10 @@ export interface Prefs extends Doc {
   readerLineSpacing: number;
   readerJustify: boolean;
   readerHyphenate: boolean;
+  /** Margem horizontal do EPUB/TXT, 12 a 48. */
+  readerMargin: number;
+  /** Zoom do PDF, 0,8 a 2,5. */
+  readerPdfZoom: number;
   readerTheme: number;
   /** Quanto escurecer a leitura por cima do tema, 0 a 0,6. */
   readerDim: number;
@@ -52,6 +56,8 @@ export const defaultPrefs: Prefs = {
   readerLineSpacing: 1.62,
   readerJustify: false,
   readerHyphenate: false,
+  readerMargin: 24,
+  readerPdfZoom: 1,
   readerTheme: 3,
   readerDim: 0,
   dailyGoalMin: 30,

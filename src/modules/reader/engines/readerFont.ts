@@ -9,6 +9,8 @@ const styles = {
   mono: 'ui-monospace, Menlo, Consolas, monospace',
   literata: '"Lume Literata", Georgia, serif',
   atkinson: '"Lume Atkinson", system-ui, sans-serif',
+  palatino: 'Palatino, "Palatino Linotype", "Book Antiqua", serif',
+  news: '"Iowan Old Style", "New York", Charter, Georgia, serif',
 };
 
 const bundled = {

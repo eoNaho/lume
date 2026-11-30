@@ -29,7 +29,7 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
   Math.min(data.pages, Math.max(0, Math.round(((data.cum[index] + ratio * data.weights[index]) / data.total) * data.pages)));
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, highlights, highlightColors, onTools, onReferenceReturn }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, highlights, highlightColors, onTools, onReferenceReturn }: ReaderEngineProps) {
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -120,7 +120,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, justify, h
       loaded.zip,
       loaded.pkg,
       chapter.index,
-      { theme, fontFamily: family, fontSize, lineSpacing, justify, hyphenate, fontFace: css },
+      { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css },
       { ...live.current.place.position, documentId: id, highlights: live.current.highlights, highlightColors: colors.current },
     )
       .then((html) => !cancelled && setDocument({ html, id }))
@@ -128,7 +128,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, justify, h
     return () => {
       cancelled = true;
     };
-  }, [loaded, chapter, theme, family, fontSize, lineSpacing, justify, hyphenate, css]);
+  }, [loaded, chapter, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css]);
 
   // sumário: pula para o início do capítulo escolhido
   const goTo = useCallback((index: number, mark?: string, offset?: number) => {
@@ -222,13 +222,17 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, justify, h
       } else if (m.t === 'speech') {
         speechWaiter.current?.(typeof m.text === 'string' ? m.text : '');
         speechWaiter.current = null;
+      } else if (m.t === 'select' && typeof m.q === 'string' && m.q) {
+        const page = pageAt(loaded, index, live.current.place.position.ratio);
+        const context = typeof m.c === 'string' ? m.c : undefined;
+        onSelect?.({ quote: m.q, context, page, chapter: live.current.label });
       } else if (m.t === 'word' && typeof m.q === 'string' && m.q) {
         onWord?.(m.q, typeof m.c === 'string' ? m.c : undefined);
       } else if (m.t === 'highlight' && m.q) {
         onHighlight?.(m.q, pageAt(loaded, index, live.current.place.position.ratio), live.current.label);
       }
     },
-    [loaded, onHighlight, onWord, onPage, onReferenceReturn, back, open],
+    [loaded, onHighlight, onWord, onSelect, onPage, onReferenceReturn, back, open],
   );
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
