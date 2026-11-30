@@ -1,7 +1,4 @@
-import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, Switch, View } from 'react-native';
 import { usePrefs } from '@/core/prefs';
 import { readerThemes } from '@/theme/tokens';
 import { MONO, SERIF } from '@/ui/fontFamilies';
@@ -10,9 +7,9 @@ import { IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
 import { ProgressBar } from '@/ui/Progress';
 import { Text } from '@/ui/Text';
+import { Sheet } from '@/ui/Sheet';
 import type { BookFormat } from '@/domain/types';
 
-const HIDDEN = 1500;
 /** Só aqui, no leitor, a pessoa escolhe a família do texto. O resto do app usa a fonte padrão do sistema. */
 const FAMILIES = [
   { id: 'sans', label: 'Padrão', sample: { fontWeight: '700' } },
@@ -34,55 +31,14 @@ interface Props {
 /** Painel que sobe de baixo com fonte, tamanho e tema de leitura. Tudo grava nas preferências. */
 export function SettingsSheet({ open, onClose, format }: Props) {
   const { c, accent } = useTheme();
-  const insets = useSafeAreaInsets();
   const prefs = usePrefs((s) => s.prefs);
   const set = usePrefs((s) => s.set);
-  const y = useSharedValue(HIDDEN);
-
-  useEffect(() => {
-    y.value = withTiming(open ? 0 : HIDDEN, {
-      duration: open ? 300 : 220,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      reduceMotion: ReduceMotion.System,
-    });
-  }, [open, y]);
-
-  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const sizePct = (prefs.readerSize - READER_MIN_SIZE) / (READER_MAX_SIZE - READER_MIN_SIZE);
   const reflows = format === 'epub' || format === 'txt';
 
   return (
-    <>
-      {open ? <Pressable accessibilityLabel="Fechar ajustes" onPress={onClose} style={StyleSheet.absoluteFill} /> : null}
-      <Animated.View
-        pointerEvents={open ? 'auto' : 'none'}
-        accessibilityElementsHidden={!open}
-        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={[
-          {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            maxHeight: '85%',
-            backgroundColor: c.surface2,
-            borderTopLeftRadius: 30,
-            borderTopRightRadius: 30,
-            borderWidth: 1,
-            borderBottomWidth: 0,
-            borderColor: c.border,
-            paddingHorizontal: 22,
-            paddingTop: 14,
-            paddingBottom: insets.bottom + 24,
-          },
-          sheet,
-        ]}
-      >
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar ajustes" style={{ minWidth: 44, minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 20 }}>
-          <View style={{ width: 40, height: 4, borderRadius: 4, backgroundColor: c.surface3 }} />
-        </Pressable>
-
-        <ScrollView keyboardShouldPersistTaps="handled">
+    <Sheet open={open} title="Ajustes de leitura" onClose={onClose}>
+      <ScrollView keyboardShouldPersistTaps="handled">
         {reflows ? <>
         <Text variant="label" color="faint" style={{ marginTop: 6 }}>Fonte</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
@@ -160,8 +116,7 @@ export function SettingsSheet({ open, onClose, format }: Props) {
           </View>
           <IconButton icon="plus" label="Escurecer mais" size={44} onPress={() => set({ readerDim: Math.min(0.6, Math.round((prefs.readerDim + 0.1) * 10) / 10) })} />
         </View>
-        </ScrollView>
-      </Animated.View>
-    </>
+      </ScrollView>
+    </Sheet>
   );
 }
