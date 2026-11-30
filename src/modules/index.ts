@@ -26,6 +26,7 @@ import queroLer from './quero-ler';
 import search from './search';
 import isbnScan from './isbn-scan';
 import libraryDiagnostics from './library-diagnostics';
+import firstSteps from './first-steps';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -60,4 +61,5 @@ export const modules: LumeModule[] = [
   search,
   isbnScan,
   libraryDiagnostics,
+  firstSteps,
 ];
