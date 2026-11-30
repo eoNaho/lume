@@ -41,6 +41,8 @@ export interface PublicLibraryBook {
   source: string;
   addedAt: number;
   addedByName: string | null;
+  /** Quem pediu a lista foi quem publicou (pode remover). */
+  mine: boolean;
 }
 
 export type NewBook = Omit<LibraryRow, 'added_at'>;
@@ -55,10 +57,10 @@ export function createLibraryStore(db: DB, config: Config) {
   const coverOf = (id: string) => path.join(root, `${id}.cover`);
 
   type Joined = LibraryRow & { added_by_name: string | null };
-  const toPublic = (r: Joined): PublicLibraryBook => ({
+  const toPublic = (r: Joined, me?: string): PublicLibraryBook => ({
     id: r.id, title: r.title, author: r.author, description: r.description, language: r.language, genre: r.genre,
     format: r.format, filename: r.filename, size: r.size, sha256: r.sha256, hasCover: r.has_cover === 1,
-    source: r.source, addedAt: r.added_at, addedByName: r.added_by_name,
+    source: r.source, addedAt: r.added_at, addedByName: r.added_by_name, mine: !!me && r.added_by === me,
   });
 
   return {
@@ -73,21 +75,31 @@ export function createLibraryStore(db: DB, config: Config) {
       db.prepare(`SELECT ${COLS} FROM library_books b LEFT JOIN users u ON u.id = b.added_by WHERE b.source = ? AND b.source_ref = ?`).get(source, ref) as Joined | undefined,
 
     /** Busca por título ou autor (sem diferenciar maiúscula). `%` e `_` do texto digitado valem como letras. */
-    list(q: string, limit: number, offset: number) {
+    list(q: string, limit: number, offset: number, me?: string) {
       const like = `%${q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
       const where = q.trim() ? `WHERE b.title LIKE @like ESCAPE '\\' OR b.author LIKE @like ESCAPE '\\'` : '';
       const total = (db.prepare(`SELECT COUNT(*) AS n FROM library_books b ${where}`).get(q.trim() ? { like } : {}) as { n: number }).n;
       const rows = db
-        .prepare(`SELECT ${COLS} FROM library_books b LEFT JOIN users u ON u.id = b.added_by ${where} ORDER BY b.added_at DESC LIMIT @limit OFFSET @offset`)
+        .prepare(`SELECT ${COLS} FROM library_books b LEFT JOIN users u ON u.id = b.added_by ${where} ORDER BY b.added_at DESC, b.id DESC LIMIT @limit OFFSET @offset`)
         .all({ ...(q.trim() ? { like } : {}), limit, offset }) as Joined[];
-      return { books: rows.map(toPublic), total };
+      return { books: rows.map((r) => toPublic(r, me)), total };
     },
 
-    insert(b: NewBook): Joined {
-      db.prepare(
-        `INSERT INTO library_books (id, title, author, description, language, genre, format, filename, mime, size, sha256, has_cover, cover_mime, source, source_ref, added_by, added_at)
-         VALUES (@id, @title, @author, @description, @language, @genre, @format, @filename, @mime, @size, @sha256, @has_cover, @cover_mime, @source, @source_ref, @added_by, @added_at)`,
-      ).run({ ...b, added_at: Date.now() });
+    insert(b: Omit<NewBook, 'has_cover' | 'cover_mime'>, tmp: string, cover: { bytes: Buffer; mime: string } | null): Joined {
+      const file = fileOf(b.id);
+      const coverPath = coverOf(b.id);
+      fs.renameSync(tmp, file);
+      try {
+        if (cover) fs.writeFileSync(coverPath, cover.bytes);
+        db.prepare(
+          `INSERT INTO library_books (id, title, author, description, language, genre, format, filename, mime, size, sha256, has_cover, cover_mime, source, source_ref, added_by, added_at)
+           VALUES (@id, @title, @author, @description, @language, @genre, @format, @filename, @mime, @size, @sha256, @has_cover, @cover_mime, @source, @source_ref, @added_by, @added_at)`,
+        ).run({ ...b, has_cover: cover ? 1 : 0, cover_mime: cover?.mime ?? '', added_at: Date.now() });
+      } catch (e) {
+        fs.rmSync(file, { force: true });
+        fs.rmSync(coverPath, { force: true });
+        throw e;
+      }
       return this.get(b.id)!;
     },
 

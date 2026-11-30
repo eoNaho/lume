@@ -245,12 +245,14 @@ describe('catálogo e fontes (HTTP)', () => {
     assert.equal(book.size, EPUB.length);
     assert.equal(book.source, 'gutenberg');
     assert.equal(book.addedByName, 'Ana');
+    assert.equal(book.mine, true);
 
     const before = calls.length;
     const again = await post('/v1/providers/gutenberg/import', { ref: '1' }, bia);
     assert.equal(again.statusCode, 200);
     assert.equal(again.json().created, false);
     assert.equal(again.json().book.id, book.id);
+    assert.equal(again.json().book.mine, false); // a Bia não foi quem trouxe
     assert.equal(calls.length, before, 'não deve ir à internet de novo');
 
     const s = (await get('/v1/providers/gutenberg/search?q=casmurro', bia)).json();
@@ -364,6 +366,30 @@ describe('catálogo e fontes (HTTP)', () => {
     const bad = await post('/v1/providers/casa/import', { ref: forged }, ana);
     assert.equal(bad.statusCode, 502);
     assert.equal(bad.json().error, 'blocked');
+  });
+
+  test('duas contas importando o mesmo livro ao mesmo tempo recebem o mesmo item', { timeout: 5000 }, async () => {
+    const ref = '12';
+    const route = '/v1/providers/gutenberg/import';
+    const root = path.join(dir, 'library');
+    const before = new Set(fs.readdirSync(root));
+    routes.set('https://gutendex.com/books/12', () => json(gutendexBook(12, 'Livro em paralelo')));
+    routes.set('https://www.gutenberg.org/ebooks/12.epub.images', () => bytes(Buffer.concat([EPUB, Buffer.from('12')])));
+
+    let first = true;
+    const both = Promise.withResolvers<void>();
+    routes.set('https://www.gutenberg.org/cache/epub/12/cover.jpg', async () => {
+      if (first) first = false;
+      else both.resolve();
+      await both.promise;
+      return bytes(JPEG, 'image/jpeg');
+    });
+
+    const results = await Promise.all([post(route, { ref }, ana), post(route, { ref }, bia)]);
+    assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 201]);
+    const id = results[0].json().book.id;
+    assert.equal(results[1].json().book.id, id);
+    assert.deepEqual(fs.readdirSync(root).filter((f) => !before.has(f)).sort(), [id, `${id}.cover`]);
   });
 
   test('fonte que falha vira erro claro, não queda', async () => {

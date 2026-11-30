@@ -58,7 +58,7 @@ export default async function providerRoutes(app: FastifyInstance) {
     if (!q.success) return reply.code(400).send({ error: 'invalid', message: 'Busca inválida.' });
     try {
       const r = await p.search(q.data.q, q.data.page);
-      return { items: r.items.map((b) => publicItem(p, b)), hasMore: r.hasMore, page: q.data.page };
+      return { items: r.items.map((b) => publicItem(p, b)), hasMore: q.data.page < 50 && r.hasMore, page: q.data.page };
     } catch (e) {
       return fail(reply, e);
     }
@@ -93,7 +93,7 @@ export default async function providerRoutes(app: FastifyInstance) {
 
     // o mesmo livro da mesma fonte já está no catálogo: devolve sem baixar de novo
     const known = store.bySource(p.id, body.data.ref);
-    if (known) return reply.send({ book: store.toPublic(known), created: false });
+    if (known) return reply.send({ book: store.toPublic(known, req.user.id), created: false });
 
     const limit = config.providers.hourlyLimit;
     if (limit > 0 && store.importsLastHour(req.user.id) >= limit) {
@@ -143,35 +143,31 @@ export default async function providerRoutes(app: FastifyInstance) {
 
       const sha256 = hash.digest('hex');
       const same = store.bySha(sha256); // o mesmo arquivo veio por outro caminho
-      if (same) return reply.send({ book: store.toPublic(same), created: false });
-
-      fs.renameSync(tmp, store.fileOf(id));
-      tmp = '';
+      if (same) return reply.send({ book: store.toPublic(same, req.user.id), created: false });
 
       // capa: se falhar, o livro entra sem capa
-      let hasCover = 0;
-      let coverMime = '';
+      let cover: { bytes: Buffer; mime: string } | null = null;
       if (book.cover) {
         try {
           const { res: c } = await safeFetch(book.cover, { hosts: p.hosts, allowPrivate: p.allowPrivate, timeoutMs: 15_000 }, netDeps);
           const bytes = await readLimited(c, MAX_COVER);
           const mime = imageMime(bytes);
-          if (mime) {
-            fs.writeFileSync(store.coverOf(id), bytes);
-            hasCover = 1;
-            coverMime = mime;
-          }
+          if (mime) cover = { bytes, mime };
         } catch {
           /* sem capa */
         }
       }
 
+      // Outra conta pode ter finalizado o mesmo livro enquanto a capa era baixada.
+      const concurrent = store.bySource(p.id, body.data.ref) ?? store.bySha(sha256);
+      if (concurrent) return reply.send({ book: store.toPublic(concurrent, req.user.id), created: false });
+
       const row = store.insert({
         id, title: book.title, author: book.author, description: book.description ?? '', language: book.language, genre: book.genre ?? '',
-        format, filename: safeFilename(book.title, format), mime: MIME[format], size, sha256, has_cover: hasCover, cover_mime: coverMime,
+        format, filename: safeFilename(book.title, format), mime: MIME[format], size, sha256,
         source: p.id, source_ref: body.data.ref, added_by: req.user.id,
-      });
-      return reply.code(201).send({ book: store.toPublic(row), created: true });
+      }, tmp, cover);
+      return reply.code(201).send({ book: store.toPublic(row, req.user.id), created: true });
     } catch (e: any) {
       if (e?.code === 'too_big') return reply.code(413).send({ error: 'too_big', message: 'O arquivo é maior que o limite de importação deste servidor.' });
       return fail(reply, e);

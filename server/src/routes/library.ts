@@ -43,14 +43,14 @@ export default async function libraryRoutes(app: FastifyInstance) {
   app.get('/v1/library', { preHandler: app.authenticate }, async (req, reply) => {
     const q = listQuery.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: 'invalid', message: 'Busca inválida.' });
-    return store.list(q.data.q, q.data.limit, q.data.offset);
+    return store.list(q.data.q, q.data.limit, q.data.offset, req.user.id);
   });
 
   app.get('/v1/library/:id', { preHandler: app.authenticate }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const row = safeLibId(id) ? store.get(id) : undefined;
     if (!row) return reply.code(404).send({ error: 'not_found', message: 'Livro não encontrado no catálogo.' });
-    return { book: store.toPublic(row) };
+    return { book: store.toPublic(row, req.user.id) };
   });
 
   app.get('/v1/library/:id/file', { preHandler: app.authenticate }, async (req, reply) => {
@@ -85,7 +85,7 @@ export default async function libraryRoutes(app: FastifyInstance) {
     }
 
     const dup = store.bySha(mine.sha256);
-    if (dup) return reply.send({ book: store.toPublic(dup), created: false });
+    if (dup) return reply.send({ book: store.toPublic(dup, req.user.id), created: false });
 
     const fd = fs.openSync(src, 'r');
     const head = Buffer.alloc(1024);
@@ -97,18 +97,17 @@ export default async function libraryRoutes(app: FastifyInstance) {
 
     const id = newLibraryId();
     const tmp = `${store.fileOf(id)}.${process.pid}.tmp`;
-    fs.copyFileSync(src, tmp);
-    fs.renameSync(tmp, store.fileOf(id));
-
-    const cover = decodeThumb(b.thumb);
-    if (cover) fs.writeFileSync(store.coverOf(id), cover.bytes);
-
-    const row = store.insert({
-      id, title: b.title, author: b.author, description: b.description, language: b.language, genre: b.genre,
-      format, filename: mine.filename, mime: MIME[format], size: mine.size, sha256: mine.sha256,
-      has_cover: cover ? 1 : 0, cover_mime: cover?.mime ?? '', source: 'upload', source_ref: null, added_by: req.user.id,
-    });
-    return reply.code(201).send({ book: store.toPublic(row), created: true });
+    try {
+      fs.copyFileSync(src, tmp);
+      const row = store.insert({
+        id, title: b.title, author: b.author, description: b.description, language: b.language, genre: b.genre,
+        format, filename: mine.filename, mime: MIME[format], size: mine.size, sha256: mine.sha256,
+        source: 'upload', source_ref: null, added_by: req.user.id,
+      }, tmp, decodeThumb(b.thumb));
+      return reply.code(201).send({ book: store.toPublic(row, req.user.id), created: true });
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
   });
 
   // ---------- remover (admin, ou quem publicou) ----------
