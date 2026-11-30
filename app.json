@@ -205,7 +205,16 @@
       ],
       "expo-notifications",
       "expo-asset",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "# Room e WorkManager instanciam estas classes por reflexão.\n-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n-keep class expo.modules.backgroundtask.BackgroundTaskWork { <init>(android.content.Context, androidx.work.WorkerParameters); }"
+          }
+        }
+      ]
     ],
     "extra": {
       "eas": {
