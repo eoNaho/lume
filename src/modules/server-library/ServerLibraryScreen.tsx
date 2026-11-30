@@ -5,7 +5,7 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import {
-  downloadFromLibrary, fetchLibrary, fetchLibraryBook, fetchProviders, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, searchAllProviders, searchProvider, type LibraryBook, type ProviderInfo, type ProviderItem, type ProviderSearchFilters,
+  downloadFromLibrary, fetchLibrary, fetchLibraryBook, fetchProviders, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, searchProvider, type LibraryBook, type ProviderInfo, type ProviderItem, type ProviderSearchFilters,
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import { COLL } from '@/domain/actions';
@@ -54,7 +54,7 @@ export function ServerLibraryScreen() {
 
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState('');
-  const q = useDebounced(query.trim(), 400);
+  const q = useDebounced(query.trim(), 300);
   const [steps, setSteps] = useState<Record<string, string>>({});
   const active = useRef(new Set<string>());
   const setStep = (key: string, v: string | null) =>
@@ -151,7 +151,7 @@ export function ServerLibraryScreen() {
   const loadItems = useCallback(
     async (target: number) => {
       if (!provider) return;
-      if (!q) {
+      if (q.length < 2) {
         itemReq.current++;
         setItems([]);
         setHasMore(false);
@@ -174,9 +174,29 @@ export function ServerLibraryScreen() {
         setHasMore(false);
       }
       try {
-        const r = provider === ALL_PROVIDERS
-          ? await searchAllProviders(q, target, appliedSearchFilters)
-          : await searchProvider(provider, q, target, appliedSearchFilters);
+        if (provider === ALL_PROVIDERS) {
+          const sources = providers ?? [];
+          const results = await Promise.all(sources.map(async (source) => {
+            try {
+              const result = await searchProvider(source.id, q, target, appliedSearchFilters);
+              if (id === itemReq.current) {
+                setItems((prev) => mergePage(prev, result.items, (item) => `${item.providerId ?? source.id}:${item.ref}`));
+              }
+              return { source, result };
+            } catch (error) {
+              return { source, error };
+            }
+          }));
+          if (id !== itemReq.current) return;
+          setPage(target);
+          setHasMore(results.some((item) => 'result' in item && item.result?.hasMore === true));
+          const errors = results.filter((item): item is typeof item & { error: unknown } => 'error' in item);
+          setItemError(errors.length
+            ? `Falha em ${errors.map((item) => item.source.name).join(', ')}: ${errors[0].error instanceof Error ? errors[0].error.message : 'Não foi possível consultar esta fonte.'}`
+            : null);
+          return;
+        }
+        const r = await searchProvider(provider, q, target, appliedSearchFilters);
         if (id !== itemReq.current) return;
         setItems((prev) => (target > 1 ? mergePage(prev, r.items, (i) => `${i.providerId ?? provider}:${i.ref}`) : r.items));
         setPage(target);
@@ -188,7 +208,7 @@ export function ServerLibraryScreen() {
         if (id === itemReq.current) setItemState('idle');
       }
     },
-    [provider, q, appliedSearchFilters],
+    [provider, providers, q, appliedSearchFilters],
   );
   useEffect(() => {
     if (token && tab === 1 && provider) void loadItems(1);
@@ -443,7 +463,11 @@ export function ServerLibraryScreen() {
               <Text variant="body" color="dim">Nenhuma fonte foi habilitada neste servidor.</Text>
             ) : (
               <Text variant="body" color="dim">
-                {q && provider === 'openlibrary'
+                {!q
+                  ? 'Busque um título ou autor nesta fonte.'
+                  : q.length < 2
+                  ? 'Digite pelo menos 2 caracteres para buscar.'
+                  : provider === 'openlibrary'
                   ? 'Nenhuma obra correspondente encontrada nesta página.'
                   : q || hasMore ? 'Nenhum resultado nesta página.' : 'Busque um título ou autor nesta fonte.'}
               </Text>

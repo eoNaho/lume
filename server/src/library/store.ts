@@ -76,12 +76,18 @@ export function createLibraryStore(db: DB, config: Config) {
 
     /** Busca por título ou autor (sem diferenciar maiúscula). `%` e `_` do texto digitado valem como letras. */
     list(q: string, limit: number, offset: number, me?: string) {
-      const like = `%${q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      const where = q.trim() ? `WHERE b.title LIKE @like ESCAPE '\\' OR b.author LIKE @like ESCAPE '\\'` : '';
-      const total = (db.prepare(`SELECT COUNT(*) AS n FROM library_books b ${where}`).get(q.trim() ? { like } : {}) as { n: number }).n;
+      const query = q.trim();
+      const useTrigram = [...query].length >= 3;
+      const search = useTrigram
+        ? { match: `"${query.replace(/"/g, '""')}"` }
+        : { like: `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%` };
+      const where = !query ? '' : useTrigram
+        ? `WHERE b.rowid IN (SELECT rowid FROM library_search WHERE library_search MATCH @match)`
+        : `WHERE b.title LIKE @like ESCAPE '\\' OR b.author LIKE @like ESCAPE '\\'`;
+      const total = (db.prepare(`SELECT COUNT(*) AS n FROM library_books b ${where}`).get(query ? search : {}) as { n: number }).n;
       const rows = db
         .prepare(`SELECT ${COLS} FROM library_books b LEFT JOIN users u ON u.id = b.added_by ${where} ORDER BY b.added_at DESC, b.id DESC LIMIT @limit OFFSET @offset`)
-        .all({ ...(q.trim() ? { like } : {}), limit, offset }) as Joined[];
+        .all({ ...(query ? search : {}), limit, offset }) as Joined[];
       return { books: rows.map((r) => toPublic(r, me)), total };
     },
 

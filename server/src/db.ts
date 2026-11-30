@@ -117,6 +117,30 @@ const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX library_source ON library_books(source, source_ref) WHERE source_ref IS NOT NULL;
   CREATE INDEX library_added ON library_books(added_at);
   `,
+
+  /* 3 — busca rápida por trechos do título e do autor */ `
+  CREATE VIRTUAL TABLE library_search USING fts5(
+    title,
+    author,
+    content='library_books',
+    content_rowid='rowid',
+    tokenize='trigram'
+  );
+  INSERT INTO library_search(library_search) VALUES ('rebuild');
+
+  CREATE TRIGGER library_search_insert AFTER INSERT ON library_books BEGIN
+    INSERT INTO library_search(rowid, title, author) VALUES (new.rowid, new.title, new.author);
+  END;
+  CREATE TRIGGER library_search_delete AFTER DELETE ON library_books BEGIN
+    INSERT INTO library_search(library_search, rowid, title, author)
+    VALUES ('delete', old.rowid, old.title, old.author);
+  END;
+  CREATE TRIGGER library_search_update AFTER UPDATE OF title, author ON library_books BEGIN
+    INSERT INTO library_search(library_search, rowid, title, author)
+    VALUES ('delete', old.rowid, old.title, old.author);
+    INSERT INTO library_search(rowid, title, author) VALUES (new.rowid, new.title, new.author);
+  END;
+  `,
 ];
 
 export function openDb(file: string): DB {
