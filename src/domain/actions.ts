@@ -7,6 +7,7 @@ import { mergeBookMeta, type MetaPatch } from './meta';
 import { planSamplePurge } from './sampleData';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
 import { normalizeIsbn } from '@/data/books/isbn';
+import { planBookBatch, planBookBatchUndo, type BatchSnapshot, type BookBatchAction } from './bookBatch';
 import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
 import type { Book, Bookmark, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession } from './types';
 
@@ -20,6 +21,29 @@ export const COLL = {
   readingReminders: READING_REMINDERS,
   vocabulary: 'vocabulary',
 } as const;
+
+const batchSnapshot = (): BatchSnapshot => ({
+  books: docStore.snapshot<Book>(COLL.books),
+  collections: docStore.snapshot<Collection>(COLL.collections),
+  notes: docStore.snapshot<Note>(COLL.notes),
+  bookmarks: docStore.snapshot<Bookmark>(COLL.bookmarks),
+  readingReminders: docStore.snapshot<ReadingReminder>(COLL.readingReminders),
+});
+
+export async function applyToMany(ids: readonly string[], action: BookBatchAction) {
+  const plan = planBookBatch(batchSnapshot(), ids, action, Date.now());
+  await docStore.writeBatch(plan.changes.map(({ collection, before, after }) => after
+    ? { collection: COLL[collection], doc: after } : { collection: COLL[collection], id: before.id }));
+  return {
+    count: plan.count,
+    deletedBooks: plan.deletedBooks,
+    undo: async () => {
+      const writes = planBookBatchUndo(batchSnapshot(), plan);
+      await docStore.writeBatch(writes.map(({ collection, doc }) => ({ collection: COLL[collection], doc })));
+      return { restored: writes.length, total: plan.changes.length };
+    },
+  };
+}
 
 export async function addIsbnBook(input: { isbn: string; title: string; author: string; pages: number; genre?: string; thumb?: string }) {
   const isbn = normalizeIsbn(input.isbn);

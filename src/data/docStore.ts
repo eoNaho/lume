@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import type { Replaced } from './sync/conflicts';
+import { WRITE_LOCAL_BATCH } from './docWrites';
 
 /**
  * Armazenamento por documentos em cima do SQLite.
@@ -16,6 +17,8 @@ import type { Replaced } from './sync/conflicts';
 export interface Doc {
   id: string;
 }
+
+export type LocalWrite = { collection: string; doc: Doc } | { collection: string; id: string };
 
 export interface RemoteDoc {
   collection: string;
@@ -132,6 +135,46 @@ class DocStore {
     );
   }
 
+  /** Persiste o lote em um único comando SQLite e publica uma mudança por coleção. */
+  async writeBatch(writes: readonly LocalWrite[]) {
+    if (!writes.length) return;
+    const byKey = new Map(writes.map((write) => {
+      const id = 'doc' in write ? write.doc.id : write.id;
+      return [`${write.collection}/${id}`, { write, id }] as const;
+    }));
+    const rows = [...byKey].map(([key, { write, id }]) => ({
+      key, id, write, collection: write.collection, previous: this.stamps.get(key),
+      updatedAt: this.nextStamp(write.collection, id), deleted: 'doc' in write ? 0 : 1,
+      json: 'doc' in write ? JSON.stringify(write.doc) : '{}',
+    }));
+    // Reserva as versões antes do await para uma gravação concorrente sempre ganhar uma data maior.
+    for (const row of rows) this.stamps.set(row.key, row.updatedAt);
+    try {
+      await this.db.runAsync(
+        WRITE_LOCAL_BATCH,
+        JSON.stringify(rows.map(({ id, collection, json, updatedAt, deleted }) => ({ id, collection, json, updatedAt, deleted }))),
+      );
+    } catch (error) {
+      for (const row of rows) {
+        if (this.stamps.get(row.key) !== row.updatedAt) continue;
+        if (row.previous === undefined) this.stamps.delete(row.key);
+        else this.stamps.set(row.key, row.previous);
+      }
+      throw error;
+    }
+    const touched = new Set<string>();
+    for (const { key, id, write, collection, updatedAt } of rows) {
+      if (this.stamps.get(key) !== updatedAt) continue;
+      if ('doc' in write) this.cacheSet(collection, write.doc);
+      else {
+        this.cache.get(collection)?.delete(id);
+        this.snaps.delete(collection);
+      }
+      touched.add(collection);
+    }
+    for (const collection of touched) this.notify(collection);
+  }
+
   // ---------- observação ----------
 
   subscribe(collection: string, fn: Listener) {
@@ -178,11 +221,19 @@ class DocStore {
     const touched = new Set<string>();
     const replaced: Replaced[] = [];
     for (const d of docs) {
+      const key = `${d.collection}/${d.id}`;
       const local = await this.db.getFirstAsync<Row>(
         'SELECT updated_at, json, dirty, deleted FROM docs WHERE collection = ? AND id = ?',
         [d.collection, d.id],
       );
-      if (local && local.updated_at > d.updatedAt) continue;
+      if ((local && local.updated_at > d.updatedAt) || (this.stamps.get(key) ?? 0) > d.updatedAt) continue;
+      const result = await this.db.runAsync(
+        `INSERT INTO docs (collection, id, json, updated_at, deleted, dirty) VALUES (?, ?, ?, ?, ?, 0)
+         ON CONFLICT(collection, id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, deleted = excluded.deleted, dirty = 0
+         WHERE docs.updated_at <= excluded.updated_at`,
+        [d.collection, d.id, d.json, d.updatedAt, d.deleted ? 1 : 0],
+      );
+      if (!result.changes || (this.stamps.get(key) ?? 0) > d.updatedAt) continue;
       if (local && local.deleted === 0 && (local.json !== d.json || d.deleted)) {
         replaced.push({
           collection: d.collection,
@@ -193,15 +244,12 @@ class DocStore {
           localDirty: local.dirty === 1,
         });
       }
-      this.stamps.set(`${d.collection}/${d.id}`, d.updatedAt);
-      await this.db.runAsync(
-        `INSERT INTO docs (collection, id, json, updated_at, deleted, dirty) VALUES (?, ?, ?, ?, ?, 0)
-         ON CONFLICT(collection, id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, deleted = excluded.deleted, dirty = 0`,
-        [d.collection, d.id, d.json, d.updatedAt, d.deleted ? 1 : 0],
-      );
+      this.stamps.set(key, d.updatedAt);
       if (this.cache.has(d.collection)) {
-        if (d.deleted) this.cache.get(d.collection)!.delete(d.id);
-        else this.cacheSet(d.collection, JSON.parse(d.json) as Doc);
+        if (d.deleted) {
+          this.cache.get(d.collection)!.delete(d.id);
+          this.snaps.delete(d.collection);
+        } else this.cacheSet(d.collection, JSON.parse(d.json) as Doc);
         touched.add(d.collection);
       }
     }
