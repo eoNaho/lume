@@ -37,8 +37,10 @@ export async function runBackup(db: DB, config: Config): Promise<BackupInfo> {
     await db.backup(path.join(tmp, 'lume.db'));
 
     let files = 0;
-    const src = path.join(config.dataDir, 'files');
-    if (fs.existsSync(src)) {
+    // os arquivos de cada pessoa e o catálogo compartilhado
+    for (const sub of ['files', 'library']) {
+      const src = path.join(config.dataDir, sub);
+      if (!fs.existsSync(src)) continue;
       const walk = (from: string, to: string) => {
         fs.mkdirSync(to, { recursive: true });
         for (const e of fs.readdirSync(from, { withFileTypes: true })) {
@@ -56,7 +58,7 @@ export async function runBackup(db: DB, config: Config): Promise<BackupInfo> {
           }
         }
       };
-      walk(src, path.join(tmp, 'files'));
+      walk(src, path.join(tmp, sub));
     }
     fs.renameSync(tmp, dir);
     prune(root, config.backup.keep);

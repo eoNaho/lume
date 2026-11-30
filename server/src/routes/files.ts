@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
+import { sendFile } from './stream.js';
 
 const ALLOWED: Record<string, string> = {
   '.epub': 'application/epub+zip',
@@ -108,29 +109,7 @@ export default async function fileRoutes(app: FastifyInstance) {
     const file = fileOf(req.user.id, bookId);
     if (!row || !fs.existsSync(file)) return reply.code(404).send({ error: 'not_found', message: 'Arquivo não encontrado no servidor.' });
 
-    reply.header('Accept-Ranges', 'bytes');
-    reply.header('Content-Type', row.mime);
-    reply.header('ETag', `"${row.sha256}"`);
-    reply.header('X-Lume-Sha256', row.sha256);
-    reply.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.filename)}`);
-
-    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-    if (range && (range[1] || range[2])) {
-      let start = range[1] ? Number(range[1]) : row.size - Number(range[2]);
-      let end = range[1] && range[2] ? Number(range[2]) : row.size - 1;
-      start = Math.max(0, start);
-      end = Math.min(end, row.size - 1);
-      if (start > end || start >= row.size) {
-        return reply.code(416).header('Content-Range', `bytes */${row.size}`).send();
-      }
-      reply.code(206);
-      reply.header('Content-Range', `bytes ${start}-${end}/${row.size}`);
-      reply.header('Content-Length', end - start + 1);
-      return reply.send(fs.createReadStream(file, { start, end }));
-    }
-
-    reply.header('Content-Length', row.size);
-    return reply.send(fs.createReadStream(file));
+    return sendFile(req, reply, { file, size: row.size, mime: row.mime, sha256: row.sha256, filename: row.filename });
   });
 
   // ---------- remover ----------

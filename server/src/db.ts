@@ -92,6 +92,31 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX activity_at ON activity(at);
   `,
+
+  /* 2 — catálogo compartilhado do servidor (todas as contas veem os mesmos livros) */ `
+  CREATE TABLE library_books (
+    id          TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    author      TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    language    TEXT NOT NULL DEFAULT '',
+    genre       TEXT NOT NULL DEFAULT '',
+    format      TEXT NOT NULL,
+    filename    TEXT NOT NULL,
+    mime        TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    sha256      TEXT NOT NULL UNIQUE,
+    has_cover   INTEGER NOT NULL DEFAULT 0,
+    cover_mime  TEXT NOT NULL DEFAULT '',
+    source      TEXT NOT NULL,
+    source_ref  TEXT,
+    added_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+    added_at    INTEGER NOT NULL
+  );
+  -- o mesmo livro da mesma fonte entra uma vez só
+  CREATE UNIQUE INDEX library_source ON library_books(source, source_ref) WHERE source_ref IS NOT NULL;
+  CREATE INDEX library_added ON library_books(added_at);
+  `,
 ];
 
 export function openDb(file: string): DB {

@@ -2,6 +2,27 @@ import path from 'node:path';
 
 export type RegistrationMode = 'invite' | 'open' | 'closed';
 
+export type ImportPolicy = 'users' | 'admin';
+
+export interface OpdsFeed {
+  id: string;
+  url: string;
+}
+
+/** Fontes de onde o servidor pode baixar livros para o catálogo compartilhado. */
+export interface ProvidersConfig {
+  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`. */
+  enabled: string[];
+  /** Catálogos OPDS cadastrados pelo admin (`id=url`). Só o host de cada um é acessado. */
+  opds: OpdsFeed[];
+  /** Quem pode mandar o servidor baixar de uma fonte. */
+  importPolicy: ImportPolicy;
+  /** Tamanho máximo de um arquivo baixado de uma fonte. */
+  maxBytes: number;
+  /** Importações por pessoa por hora. 0 = sem limite. */
+  hourlyLimit: number;
+}
+
 export interface Config {
   port: number;
   host: string;
@@ -13,6 +34,7 @@ export interface Config {
   quotaBytes: number;
   sessionDays: number;
   backup: { enabled: boolean; hour: number; keep: number; dir: string };
+  providers: ProvidersConfig;
   logLevel: string;
 }
 
@@ -21,6 +43,28 @@ const MB = 1024 * 1024;
 function num(v: string | undefined, fallback: number): number {
   const n = Number(v);
   return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback;
+}
+
+const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary'];
+
+/** `LUME_OPDS_FEEDS="standardebooks=https://standardebooks.org/feeds/opds,casa=http://100.64.0.2:8080/opds"` */
+export function parseOpdsFeeds(raw: string | undefined): OpdsFeed[] {
+  const out: OpdsFeed[] = [];
+  for (const part of (raw ?? '').split(',')) {
+    const i = part.indexOf('=');
+    if (i < 1) continue;
+    const id = part.slice(0, i).trim().toLowerCase();
+    const url = part.slice(i + 1).trim();
+    if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(id) || KNOWN_PROVIDERS.includes(id) || out.some((f) => f.id === id)) continue;
+    try {
+      const u = new URL(url);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') continue;
+    } catch {
+      continue;
+    }
+    out.push({ id, url });
+  }
+  return out;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
@@ -39,7 +83,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
       keep: Math.max(1, num(env.LUME_BACKUP_KEEP, 14)),
       dir: path.resolve(env.LUME_BACKUP_DIR ?? path.join(env.LUME_DATA_DIR ?? './data', 'backups')),
     },
+    providers: {
+      enabled: (env.LUME_PROVIDERS ?? 'gutenberg,openlibrary')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => KNOWN_PROVIDERS.includes(s)),
+      opds: parseOpdsFeeds(env.LUME_OPDS_FEEDS),
+      importPolicy: env.LUME_PROVIDER_IMPORT === 'admin' ? 'admin' : 'users',
+      maxBytes: num(env.LUME_PROVIDER_MAX_MB, 100) * MB,
+      hourlyLimit: Math.max(0, num(env.LUME_PROVIDER_HOURLY_LIMIT, 20)),
+    },
     logLevel: env.LUME_LOG_LEVEL ?? 'info',
   };
-  return { ...cfg, ...overrides, backup: { ...cfg.backup, ...(overrides.backup ?? {}) } };
+  return { ...cfg, ...overrides, backup: { ...cfg.backup, ...(overrides.backup ?? {}) }, providers: { ...cfg.providers, ...(overrides.providers ?? {}) } };
 }
