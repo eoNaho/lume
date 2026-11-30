@@ -7,7 +7,7 @@ import { PdfIndexWorker } from './PdfIndexWorker';
 export default defineModule({
   id: 'search',
   dependsOn: ['library'],
-  collections: [COLL.books],
+  collections: [COLL.books, COLL.notes, COLL.vocabulary],
   screens: [{ name: 'Search', component: SearchScreen }],
   slots: [
     { slot: 'library.actions', order: 15, component: SearchButton },

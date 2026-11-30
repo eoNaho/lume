@@ -3,13 +3,14 @@ import { Alert, FlatList, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
-import type { RouteMap } from '@/core/routes';
+import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL, removeNote } from '@/domain/actions';
 import type { Book, HighlightColor, Note } from '@/domain/types';
 import { highlightColors, highlightPalette } from '@/theme/highlights';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from '@/ui/Pressable';
+import { IconButton } from '@/ui/Button';
 import { Reveal, Screen } from '@/ui/Screen';
 import { TAB_BAR_SPACE } from '@/ui/layout';
 import { Text } from '@/ui/Text';
@@ -19,7 +20,8 @@ import { useQuoteImage } from './QuoteImage';
 
 declare module '@/core/routes' {
   interface RouteMap {
-    Notes: { bookId?: string } | undefined;
+    Notes: { bookId?: string; noteId?: string } | undefined;
+    SearchNote: { bookId: string; noteId: string };
   }
 }
 
@@ -28,7 +30,9 @@ const FILTERS = ['Todas', 'Grifos', 'Notas'] as const;
 export function NotesScreen() {
   const { c, accent } = useTheme();
   const route = useRoute<RouteProp<RouteMap, 'Notes'>>();
+  const nav = useNav();
   const bookId = route.params?.bookId;
+  const noteId = route.params?.noteId;
   const notes = useDocs<Note>(COLL.notes);
   const books = useDocs<Book>(COLL.books);
   const [filter, setFilter] = useState(0);
@@ -38,10 +42,10 @@ export function NotesScreen() {
   const rows = useMemo(
     () =>
       notes
-        .filter((n) => (!bookId || n.bookId === bookId) && (filter === 0 || (filter === 1 ? n.kind === 'highlight' : n.kind === 'note')))
+        .filter((n) => (!noteId || n.id === noteId) && (!bookId || n.bookId === bookId) && (filter === 0 || (filter === 1 ? n.kind === 'highlight' : n.kind === 'note')))
         .filter((n) => !color || (n.kind === 'highlight' && n.color === color))
         .sort((a, b) => b.createdAt - a.createdAt),
-    [notes, bookId, filter, color],
+    [notes, bookId, noteId, filter, color],
   );
   const bookTitle = (id: string) => books.find((b) => b.id === id)?.title ?? 'Livro removido';
 
@@ -60,8 +64,9 @@ export function NotesScreen() {
 
   const header = (
     <>
-      <Reveal style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <Text variant="display" size={40}>Minhas notas</Text>
+      <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {noteId ? <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} /> : null}
+        <Text variant="display" size={40} style={{ flex: 1 }}>{noteId ? 'Anotação' : 'Minhas notas'}</Text>
         <Text variant="small" color="dim">{rows.length} {rows.length === 1 ? 'item' : 'itens'}</Text>
       </Reveal>
       {bookId ? (
