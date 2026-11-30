@@ -17,6 +17,7 @@ import sync from './sync';
 import bookManage from './book-manage';
 import backup from './backup';
 import onlineMetadata from './online-metadata';
+import serverLibrary from './server-library';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -42,4 +43,5 @@ export const modules: LumeModule[] = [
   bookManage,
   backup,
   onlineMetadata,
+  serverLibrary,
 ];

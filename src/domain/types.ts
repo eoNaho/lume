@@ -34,6 +34,8 @@ export interface Book {
   series?: string;
   seriesIndex?: number;
   tags?: string[];
+  /** Id deste livro no catálogo compartilhado do servidor (veio de lá ou foi publicado lá). Outro aparelho baixa o arquivo por esse id. */
+  libraryId?: string;
   favorite?: boolean;
   addedAt: number;
   lastReadAt?: number;

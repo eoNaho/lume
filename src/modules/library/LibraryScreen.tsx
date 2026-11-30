@@ -59,11 +59,10 @@ export function LibraryScreen() {
   return (
     <Screen tabBar glow="right">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }} />
-        <Text variant="small" color="dim" weight={600}>
+        <Text variant="small" color="dim" weight={600} style={{ flex: 1, marginRight: 8 }}>
           Minha estante · {books.length} livros
         </Text>
-        <View style={{ flex: 1, flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <Slot name="library.actions" />
           <IconButton icon="shelf" label="Abrir coleções" onPress={() => nav.navigate('Collections', {})} />
         </View>

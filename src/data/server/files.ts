@@ -32,7 +32,7 @@ interface RemoteState {
 
 export const useRemoteFiles = create<RemoteState>(() => ({ files: {}, loaded: false, busy: {} }));
 
-const setBusy = (id: string, v: number | null) =>
+export const setBusy = (id: string, v: number | null) =>
   useRemoteFiles.setState((s) => {
     const busy = { ...s.busy };
     if (v === null) delete busy[id];
@@ -54,14 +54,14 @@ export const SUPPORTED_EXTS = Object.keys(EXT_FORMAT);
 
 const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
-function booksDir() {
+export function booksDir() {
   const dir = new Directory(Paths.document, 'books');
   if (!dir.exists) dir.create({ intermediates: true });
   return dir;
 }
 
 /** Arquivo local do livro. A extensão vem do nome original guardado em `book.uri` (só o nome, não o caminho). */
-export function localFileOf(book: Book): File | null {
+export function localFileOf(book: Book): File {
   const ext = extOf(book.uri ?? '') || book.format;
   return new File(booksDir(), `${book.id}.${ext}`);
 }
@@ -75,7 +75,7 @@ const titleFromFilename = (name: string) =>
     .replace(/\s+/g, ' ')
     .trim() || 'Sem título';
 
-const COVERS: [string, string][] = [
+export const COVERS: [string, string][] = [
   ['#1E2633', '#C8372D'],
   ['#2A1416', '#E0A458'],
   ['#E9E2D6', '#0E0E0F'],
@@ -83,7 +83,7 @@ const COVERS: [string, string][] = [
   ['#3A0F14', '#E9E2D6'],
   ['#232326', '#E9E2D6'],
 ];
-const SHAPES = ['arch', 'dot', 'band'] as const;
+export const SHAPES = ['arch', 'dot', 'band'] as const;
 
 export interface ImportResult {
   added: Book[];
