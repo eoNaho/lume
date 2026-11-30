@@ -19,8 +19,6 @@ export function BookFileActions({ book }: { book: Book }) {
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // força reler o disco depois de baixar/remover
 
-  if (book.format === 'sample') return null;
-
   const local = hasLocalFile(book);
   void tick;
   const working = progress !== undefined;

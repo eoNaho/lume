@@ -1,8 +1,8 @@
-import { config } from '@/config';
 import { docStore } from '@/data/docStore';
 import { syncEngine } from '@/data/sync/engine';
 import { isLoggedIn, loadServerSession } from '@/data/server/session';
 import { serverAdapter } from '@/data/sync/serverAdapter';
+import { purgeSampleData } from '@/domain/actions';
 import { modules } from '@/modules';
 import { usePrefs } from './prefs';
 import { registry } from './registry';
@@ -12,7 +12,7 @@ import { registry } from './registry';
  *  1. valida e ordena os módulos
  *  2. abre o banco com as coleções que eles declararam
  *  3. carrega as preferências
- *  4. grava dados de exemplo (uma vez por módulo)
+ *  4. remove, uma vez, os dados de exemplo que versões antigas gravavam
  *  5. deixa cada módulo se preparar
  *  6. liga a sincronização, se já houver login no servidor
  */
@@ -23,13 +23,10 @@ export async function boot() {
   const firstRun = (await docStore.getMeta('booted')) === null;
   usePrefs.getState().hydrate();
 
-  if (config.seedSampleData) {
-    for (const m of registry.all()) {
-      if (!m.seed) continue;
-      if ((await docStore.getMeta(`seeded.${m.id}`)) !== null) continue;
-      await m.seed();
-      await docStore.setMeta(`seeded.${m.id}`, '1');
-    }
+  // versões antigas gravavam livros, notas e sessões fictícios na primeira abertura: remove uma vez
+  if ((await docStore.getMeta('cleanup.sample-data.v1')) === null) {
+    await purgeSampleData();
+    await docStore.setMeta('cleanup.sample-data.v1', '1');
   }
   await docStore.setMeta('booted', '1');
 

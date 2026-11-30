@@ -62,7 +62,6 @@ function booksDir() {
 
 /** Arquivo local do livro. A extensão vem do nome original guardado em `book.uri` (só o nome, não o caminho). */
 export function localFileOf(book: Book): File | null {
-  if (book.format === 'sample') return null;
   const ext = extOf(book.uri ?? '') || book.format;
   return new File(booksDir(), `${book.id}.${ext}`);
 }

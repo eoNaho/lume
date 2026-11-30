@@ -53,8 +53,8 @@ export function ReaderScreen() {
   // Refs para o motor poder chamar callbacks estáveis sem reler o livro a cada página.
   const bookRef = useRef(book);
   bookRef.current = book;
-  // Livros de arquivo reabrem onde pararam; o texto de exemplo tem só 4 páginas internas, então sempre começa do 1º.
-  const startPage = book && book.format !== 'sample' ? book.read : 0;
+  // reabre onde parou
+  const startPage = book ? book.read : 0;
   const lastPage = useRef(startPage);
   const [current, setCurrent] = useState(startPage);
   const session = useRef({ startRead: book?.read ?? 0 });

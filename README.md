@@ -44,7 +44,7 @@ npx expo run:android
 npx expo run:ios
 ```
 
-O endereço do servidor é opcional. Copie `.env.example` para `.env` para sugerir um endereço durante o desenvolvimento. Na primeira abertura, o app cria livros, notas e sessões fictícios de exemplo; para iniciar sem eles, defina `seedSampleData: false` em `src/config.ts`.
+O endereço do servidor é opcional. Copie `.env.example` para `.env` para sugerir um endereço durante o desenvolvimento. O app abre com a estante vazia: importe um livro do aparelho ou baixe do seu servidor.
 
 ### Verificações
 
@@ -137,12 +137,11 @@ export default defineModule({
   screens: [{ name: 'XDetalhe', component: XDetalheScreen }],
   slots:   [{ slot: 'home.body', order: 20, component: MeuWidget }],
   formats: [{ id: 'epub', label: 'EPUB', extensions: ['.epub'], Reader: EpubReader }],
-  seed:    async () => { /* dados de exemplo */ },
   setup:   () => { /* roda uma vez no boot */ },
 });
 ```
 
-Na partida (`src/core/boot.ts`) o app valida os manifestos (id repetido, dependência faltando ou circular, rota duplicada dão erro claro), abre o banco com a **união** das coleções declaradas, roda os `seed` e `setup` e liga a sincronização. Abas e telas entram na navegação sozinhas.
+Na partida (`src/core/boot.ts`) o app valida os manifestos (id repetido, dependência faltando ou circular, rota duplicada dão erro claro), abre o banco com a **união** das coleções declaradas, roda os `setup` e liga a sincronização. Abas e telas entram na navegação sozinhas.
 
 ### Três jeitos de módulos conversarem (sem se importar)
 

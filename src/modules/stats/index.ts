@@ -2,7 +2,6 @@ import { defineModule } from '@/core/module';
 import { COLL } from '@/domain/actions';
 import { HomeProgress } from './HomeProgress';
 import { StatsScreen } from './StatsScreen';
-import { seedSessions } from './seed';
 
 /**
  * Estatísticas: meta anual, minutos da semana, sequência e gêneros.
@@ -13,5 +12,4 @@ export default defineModule({
   collections: [COLL.books, COLL.sessions],
   tabs: [{ name: 'Stats', title: 'Estatísticas', icon: 'chart', order: 3, component: StatsScreen }],
   slots: [{ slot: 'home.body', order: 10, component: HomeProgress }],
-  seed: seedSessions,
 });
