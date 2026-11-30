@@ -1,33 +1,59 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pickNext, wantToRead } from '../src/domain/queue';
-import type { Book } from '../src/domain/types';
+import { WorkQueue } from '../src/modules/server-library/queue';
+import { CURVE_INSET, edgePad, SCREEN_PADDING } from '../src/ui/layout';
 
-const book = (id: string, over: Partial<Book> = {}): Book => ({
-  id, title: id, author: 'a', genre: 'g', pages: 100, read: 0, rating: 0, description: '',
-  cover: { bg: '#000', fg: '#fff', shape: 'dot' }, format: 'epub', addedAt: 0, ...over,
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('dois trabalhos correm juntos e o terceiro espera', async () => {
+  const queue = new WorkQueue(2);
+  const running: string[] = [];
+  let releaseA!: () => void;
+  let releaseB!: () => void;
+  queue.enqueue('a', () => {
+    running.push('a');
+    return new Promise<void>((resolve) => { releaseA = resolve; });
+  });
+  queue.enqueue('b', () => {
+    running.push('b');
+    return new Promise<void>((resolve) => { releaseB = resolve; });
+  });
+  let startedC = false;
+  queue.enqueue('c', async () => { startedC = true; });
+  await tick();
+  assert.deepEqual(running, ['a', 'b']);
+  assert.equal(startedC, false);
+  assert.equal(queue.enqueue('a', async () => undefined), false);
+  releaseA();
+  await tick();
+  assert.equal(startedC, true);
+  releaseB();
 });
 
-test('a fila só tem livros marcados e não começados, na ordem em que entraram', () => {
-  const list = wantToRead([
-    book('c', { queuedAt: 30 }),
-    book('a', { queuedAt: 10 }),
-    book('b'), // não marcado
-    book('d', { queuedAt: 20, read: 5 }), // já começou
-    book('e', { queuedAt: 25, read: 100 }), // já terminou
-    book('f', { queuedAt: 20 }),
-  ]);
-  assert.deepEqual(list.map((b) => b.id), ['a', 'f', 'c']);
+test('cancelar tira da fila e aborta o que já começou', async () => {
+  const queue = new WorkQueue(1);
+  let hold!: () => void;
+  queue.enqueue('first', () => new Promise<void>((resolve) => { hold = resolve; }));
+  let startedQueued = false;
+  queue.enqueue('queued', async () => { startedQueued = true; });
+  assert.equal(queue.cancel('queued'), true);
+  let sawAbort = false;
+  queue.enqueue('run', async (signal) => {
+    await new Promise<void>((resolve) => {
+      signal.addEventListener('abort', () => { sawAbort = true; resolve(); });
+    });
+  });
+  await tick();
+  hold();
+  await tick();
+  assert.equal(queue.cancel('run'), true);
+  await tick();
+  assert.equal(startedQueued, false);
+  assert.equal(sawAbort, true);
 });
 
-test('queuedAt 0 ainda conta como marcado', () => {
-  assert.equal(wantToRead([book('z', { queuedAt: 0 })]).length, 1);
-});
-
-test('sorteio fica dentro da fila e não quebra com fila vazia', () => {
-  const q = [book('a'), book('b'), book('c')];
-  assert.equal(pickNext(q, () => 0)?.id, 'a');
-  assert.equal(pickNext(q, () => 0.5)?.id, 'b');
-  assert.equal(pickNext(q, () => 0.999999)?.id, 'c');
-  assert.equal(pickNext([], () => 0.3), undefined);
+test('borda curva: inseto zero ainda deixa recuo além do padding da tela', () => {
+  assert.equal(edgePad(0), CURVE_INSET + SCREEN_PADDING);
+  assert.ok(edgePad(0) > 28);
+  assert.equal(edgePad(40), 40 + SCREEN_PADDING);
 });

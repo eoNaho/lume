@@ -1,5 +1,6 @@
 import { defineModule } from '@/core/module';
 import { COLL } from '@/domain/actions';
+import { CatalogSettings } from './CatalogSettings';
 import { OpenServerLibraryButton } from './OpenButton';
 import { PublishButton } from './PublishButton';
 import { ServerLibraryScreen } from './ServerLibraryScreen';
@@ -10,11 +11,12 @@ import { ServerLibraryScreen } from './ServerLibraryScreen';
  */
 export default defineModule({
   id: 'server-library',
-  dependsOn: ['library', 'book-detail'],
+  dependsOn: ['library', 'book-detail', 'settings'],
   collections: [COLL.books],
   screens: [{ name: 'ServerLibrary', component: ServerLibraryScreen }],
   slots: [
     { slot: 'library.actions', order: 5, component: OpenServerLibraryButton },
     { slot: 'detail.actions', order: 25, component: PublishButton },
+    { slot: 'settings.sections', order: 85, component: CatalogSettings },
   ],
 });

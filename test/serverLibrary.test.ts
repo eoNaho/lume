@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mb, mergePage, metaLine, rowState } from '../src/modules/server-library/logic';
+import { canOfferDownload, mb, mergePage, metaLine, rowState } from '../src/modules/server-library/logic';
 import type { Book } from '../src/domain/types';
 
 const book = { id: 'bk1' } as Book;
@@ -28,6 +28,13 @@ test('próxima página não repete o que já estava', () => {
   const b = [{ id: 'y' }, { id: 'z' }, { id: 'z' }];
   assert.deepEqual(mergePage(a, b, (t) => t.id).map((t) => t.id), ['x', 'y', 'z']);
   assert.deepEqual(mergePage([], b, (t) => t.id).length, 2);
+});
+
+test('obra sem download público some da lista quando o ajuste está ligado', () => {
+  assert.equal(canOfferDownload({ canDownload: false }), false);
+  assert.equal(canOfferDownload({ canDownload: false, libraryId: 'lib1' }), true);
+  assert.equal(canOfferDownload({ canDownload: true }), true);
+  assert.equal(canOfferDownload({}), true);
 });
 
 test('resumo de uma linha ignora o que falta', () => {

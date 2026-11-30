@@ -25,6 +25,11 @@ export function rowState(local: Book | undefined, hasFile: boolean, progress: nu
 
 export const mb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
+/** Tem arquivo no catálogo ou a fonte oferece download público. */
+export function canOfferDownload(item: { canDownload?: boolean; libraryId?: string | null }) {
+  return !!item.libraryId || item.canDownload !== false;
+}
+
 /** Junta a próxima página de resultados à lista, sem repetir o que já está (a fonte pode mudar de ordem entre as páginas). */
 export function mergePage<T>(prev: readonly T[], next: readonly T[], key: (t: T) => string): T[] {
   const seen = new Set(prev.map(key));

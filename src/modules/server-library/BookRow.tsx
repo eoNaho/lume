@@ -16,16 +16,20 @@ interface Props {
   unavailable?: boolean;
   onDownload: () => void;
   onOpen: () => void;
+  onCancel?: () => void;
   onRemove?: () => void;
 }
 
 /** Uma linha de livro nas listas do servidor: capa, dados e o botão de baixar / abrir. */
-export function BookRow({ cover, title, subtitle, meta, state, locked, unavailable, onDownload, onOpen, onRemove }: Props) {
+export function BookRow({ cover, title, subtitle, meta, state, locked, unavailable, onDownload, onOpen, onCancel, onRemove }: Props) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center' }}>
+    <View
+      accessible={false}
+      style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center' }}
+    >
       {cover ? (
-        <Image source={cover as ImageSourcePropType} resizeMode="cover" style={{ width: 56, height: 84, borderRadius: 6, backgroundColor: c.surface3 }} />
+        <Image accessible={false} source={cover as ImageSourcePropType} resizeMode="cover" style={{ width: 56, height: 84, borderRadius: 6, backgroundColor: c.surface3 }} />
       ) : (
         <View style={{ width: 56, height: 84, borderRadius: 6, backgroundColor: c.surface3, alignItems: 'center', justifyContent: 'center', padding: 4 }}>
           <Text variant="caption" color="faint" align="center" numberOfLines={3}>{title}</Text>
@@ -44,7 +48,9 @@ export function BookRow({ cover, title, subtitle, meta, state, locked, unavailab
       </View>
 
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        {state.kind === 'busy' ? null : state.kind === 'open' ? (
+        {state.kind === 'busy' ? (
+          onCancel ? <Button label="Cancelar" accessibilityLabel={`Cancelar download de ${title}`} variant="ghost" size="sm" onPress={onCancel} /> : null
+        ) : state.kind === 'open' ? (
           <Button label="Abrir" accessibilityLabel={`Abrir ${title}`} variant="ghost" size="sm" onPress={onOpen} />
         ) : locked ? (
           <Text variant="caption" color="faint" align="center" style={{ maxWidth: 72 }}>Só admin</Text>

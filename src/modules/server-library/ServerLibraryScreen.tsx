@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { usePrefs } from '@/core/prefs';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
@@ -21,7 +22,8 @@ import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { BookRow } from './BookRow';
-import { mergePage, metaLine, rowState } from './logic';
+import { canOfferDownload, mergePage, metaLine, rowState } from './logic';
+import { WorkQueue } from './queue';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -33,7 +35,15 @@ const TABS = ['Catálogo', 'Fontes'];
 const ALL_PROVIDERS = '__all_sources__';
 const EMPTY_STEPS: Record<string, string> = {};
 const useDownloadSteps = create<{ bySession: Record<string, Record<string, string>> }>(() => ({ bySession: {} }));
-const queues = new Map<string, Promise<void>>();
+const queues = new Map<string, WorkQueue>();
+
+function queueOf(session: string) {
+  const existing = queues.get(session);
+  if (existing) return existing;
+  const created = new WorkQueue(2);
+  queues.set(session, created);
+  return created;
+}
 
 function setDownloadStep(session: string, key: string, label: string | null) {
   useDownloadSteps.setState(({ bySession }) => {
@@ -67,6 +77,7 @@ export function ServerLibraryScreen() {
   const url = useServer((s) => s.url);
   const session = JSON.stringify([url, token]);
   const isAdmin = useServer((s) => !!s.user?.isAdmin);
+  const hideUndownloadable = usePrefs((s) => s.prefs.hideUndownloadable);
   const busy = useRemoteFiles((s) => s.busy);
   const myBooks = useDocs<Book>(COLL.books);
   const localByLib = useMemo(() => new Map(myBooks.filter((b) => b.libraryId).map((b) => [b.libraryId as string, b])), [myBooks]);
@@ -134,6 +145,10 @@ export function ServerLibraryScreen() {
   const appliedSearchFilters = useDebounced(searchFilters, 250);
   const filterCount = [languageFilter, formatFilter, searchFilters.fromYear, searchFilters.toYear].filter(Boolean).length;
   const [items, setItems] = useState<ProviderItem[]>([]);
+  const listedItems = useMemo(
+    () => (hideUndownloadable ? items.filter(canOfferDownload) : items),
+    [hideUndownloadable, items],
+  );
   const sourcePages = useRef(new Map<string, { next: number | null; error?: string }>());
   const [hasMore, setHasMore] = useState(false);
   const [itemState, setItemState] = useState<'idle' | 'loading' | 'more'>('idle');
@@ -224,29 +239,30 @@ export function ServerLibraryScreen() {
   const openBook = (book: Book) => nav.navigate('BookDetail', { bookId: book.id });
   const announce = (book: Book) => toast.show(`"${book.title}" está na sua estante`, { label: 'Abrir', onPress: () => openBook(book) });
 
-  const work = (key: string, title: string, resolve: (onStage: (label: string) => void) => Promise<LibraryBook>, fromSource = false) => {
+  const work = (key: string, title: string, resolve: (onStage: (label: string) => void, signal: AbortSignal) => Promise<LibraryBook>, fromSource = false) => {
     const sameSession = () => {
       const current = useServer.getState();
       return current.token === token && current.url === url;
     };
-    if (!token || !sameSession() || useDownloadSteps.getState().bySession[session]?.[key]) return;
+    const jobs = queueOf(session);
+    if (!token || !sameSession() || jobs.has(key)) return;
     const setStep = (label: string | null) => setDownloadStep(session, key, label);
     setStep('Na fila');
     let entry: LibraryBook | undefined;
 
-    const run = async () => {
+    jobs.enqueue(key, async (signal) => {
       let importing = fromSource && !entry;
       try {
-        if (!sameSession()) return;
+        if (!sameSession() || signal.aborted) return;
         setStep(importing ? 'Consultando a fonte' : 'Preparando download');
-        entry ??= await resolve(setStep);
-        if (!sameSession()) return;
+        entry ??= await resolve(setStep, signal);
+        if (!sameSession() || signal.aborted) return;
         importing = false;
         setStep('Baixando para o aparelho');
-        const book = await downloadFromLibrary(entry, () => setStep('Salvando na estante'));
-        if (sameSession()) announce(book);
+        const book = await downloadFromLibrary(entry, () => setStep('Salvando na estante'), signal);
+        if (sameSession() && !signal.aborted) announce(book);
       } catch (e) {
-        if (!sameSession()) return;
+        if (!sameSession() || signal.aborted || errorText(e) === 'Download cancelado.' || errorText(e) === 'Pedido cancelado.') return;
         const retry = entry;
         Alert.alert(importing ? 'Falha ao importar no servidor' : 'Falha ao baixar para o aparelho', `${title}\n\n${errorText(e)}`, [
           { text: 'Fechar', style: 'cancel' },
@@ -255,21 +271,22 @@ export function ServerLibraryScreen() {
       } finally {
         setStep(null);
       }
-    };
-    const tail = (queues.get(session) ?? Promise.resolve()).then(run).finally(() => {
-      if (queues.get(session) === tail) queues.delete(session);
     });
-    queues.set(session, tail);
+  };
+
+  const cancelWork = (key: string) => {
+    queueOf(session).cancel(key);
+    setDownloadStep(session, key, null);
   };
 
   const downloadEntry = (entry: LibraryBook) =>
     work(libraryKey(entry.id), entry.title, async () => entry);
 
   const downloadItem = (p: ProviderInfo, item: ProviderItem, format?: BookFormat) =>
-    work(`${p.id}:${item.ref}`, item.title, async (onStage) => {
+    work(`${p.id}:${item.ref}`, item.title, async (onStage, signal) => {
       const entry = item.libraryId
         ? await fetchLibraryBook(item.libraryId)
-        : (await importFromProvider(p.id, item.ref, format, onStage)).book;
+        : (await importFromProvider(p.id, item.ref, format, onStage, signal)).book;
       if (useServer.getState().token === token) {
         setItems((prev) => prev.map((i) => i.ref === item.ref && i.providerId === p.id ? { ...i, libraryId: entry.id } : i));
       }
@@ -323,22 +340,26 @@ export function ServerLibraryScreen() {
       {downloadCount > 0 ? (
         <Text variant="caption" color="dim" accessibilityLiveRegion="polite">
           {downloadCount === 1 ? '1 download em andamento ou na fila' : `${downloadCount} downloads em andamento ou na fila`}
+          . Dois livros baixam ao mesmo tempo.
         </Text>
       ) : null}
 
-      <View style={{ height: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
+      <View style={{ minHeight: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
         <Icon name="search" size={19} color={c.dim} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           maxLength={200}
-          placeholder={tab === 0 ? 'Buscar no catálogo' : 'Buscar nas fontes'}
+          placeholder={tab === 0 ? 'Título, autor ou trecho no catálogo' : 'Título ou autor nas fontes'}
           placeholderTextColor={c.faint}
+          accessibilityRole="search"
           accessibilityLabel={tab === 0 ? 'Buscar no catálogo do servidor' : 'Buscar nas fontes de livros'}
           returnKeyType="search"
           autoCorrect={false}
-          style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
+          autoCapitalize="none"
+          style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 16, minHeight: 44 }}
         />
+        {query ? <IconButton icon="close" tone="ghost" size={44} label="Limpar busca" onPress={() => setQuery('')} /> : null}
       </View>
 
       {tab === 1 && providers && providers.length > 0 ? (
@@ -395,11 +416,11 @@ export function ServerLibraryScreen() {
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text variant="caption" color="dim">Ano inicial</Text>
-                  <TextInput value={fromYearInput} onChangeText={(v) => setFromYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 1900" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg }} />
+                  <TextInput accessibilityLabel="Ano inicial" value={fromYearInput} onChangeText={(v) => setFromYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 1900" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
                 </View>
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text variant="caption" color="dim">Ano final</Text>
-                  <TextInput value={toYearInput} onChangeText={(v) => setToYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 2025" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg }} />
+                  <TextInput accessibilityLabel="Ano final" value={toYearInput} onChangeText={(v) => setToYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 2025" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
                 </View>
               </View>
               <Text variant="caption" color="faint">Livros sem idioma ou ano informado pela fonte continuam na lista.</Text>
@@ -475,6 +496,7 @@ export function ServerLibraryScreen() {
                 meta={metaLine({ format: b.format, size: b.size, by: b.addedByName })}
                 state={rowState(local, !!local && hasLocalFile(local), busy[libraryKey(b.id)], steps[libraryKey(b.id)])}
                 onDownload={() => void downloadEntry(b)}
+                onCancel={() => cancelWork(libraryKey(b.id))}
                 onOpen={() => (local ? openBook(local) : undefined)}
                 onRemove={b.mine || isAdmin ? () => confirmRemove(b) : undefined}
               />
@@ -483,7 +505,7 @@ export function ServerLibraryScreen() {
         />
       ) : (
         <FlatList
-          data={items}
+          data={listedItems}
           keyExtractor={(i) => `${i.providerId ?? provider}:${i.ref}`}
           ListHeaderComponent={header}
           showsVerticalScrollIndicator={false}
@@ -500,6 +522,8 @@ export function ServerLibraryScreen() {
                   ? 'Busque um título ou autor nesta fonte.'
                   : q.length < 2
                   ? 'Digite pelo menos 2 caracteres para buscar.'
+                  : listedItems.length === 0 && items.length > 0
+                  ? 'Nada com download público nesta página. Desligue “Ocultar livros sem download” nos Ajustes para ver o restante.'
                   : provider === 'openlibrary'
                   ? 'Nenhuma obra correspondente encontrada nesta página.'
                   : q || hasMore ? 'Nenhum resultado nesta página.' : 'Busque um título ou autor nesta fonte.'}
@@ -534,6 +558,7 @@ export function ServerLibraryScreen() {
                   if (!item.libraryId && item.formats.length > 1) setFormatChoice({ provider: p, item });
                   else downloadItem(p, item);
                 }}
+                onCancel={() => cancelWork(`${p.id}:${item.ref}`)}
                 onOpen={() => (local ? openBook(local) : undefined)}
               />
             );

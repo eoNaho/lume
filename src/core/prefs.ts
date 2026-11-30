@@ -38,6 +38,8 @@ export interface Prefs extends Doc {
   coverEffect: CoverEffect;
   /** Id do tema escolhido ('builtin:…' ou 'th_…'). Vazio = usar `mode` e `accent`. */
   themeId: string;
+  /** Nas fontes, esconde obras sem arquivo público para baixar. */
+  hideUndownloadable: boolean;
 }
 
 export const defaultPrefs: Prefs = {
@@ -62,6 +64,7 @@ export const defaultPrefs: Prefs = {
   ttsLanguage: 'pt-BR',
   coverEffect: 'vhs',
   themeId: '',
+  hideUndownloadable: false,
 };
 
 interface PrefsStore {

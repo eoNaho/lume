@@ -104,10 +104,11 @@ type ImportStatus =
   | ({ state: 'done' } & ImportedBook)
   | { state: 'failed'; error: string; message: string };
 
-export async function importFromProvider(id: string, ref: string, format?: BookFormat, onStage?: (label: string) => void): Promise<ImportedBook> {
+export async function importFromProvider(id: string, ref: string, format?: BookFormat, onStage?: (label: string) => void, signal?: AbortSignal): Promise<ImportedBook> {
   const { token, url } = useServer.getState();
+  if (signal?.aborted) throw new Error('Download cancelado.');
   const result = await api<ImportedBook | { jobId: string }>(`/v1/providers/${encodeURIComponent(id)}/import`, {
-    method: 'POST', body: { ref, format, background: true }, timeoutMs: 240_000,
+    method: 'POST', body: { ref, format, background: true }, timeoutMs: 240_000, signal,
   });
   // Servidores antigos respondem com o livro na própria requisição.
   if (result && 'book' in result) return result;
@@ -115,7 +116,9 @@ export async function importFromProvider(id: string, ref: string, format?: BookF
   const deadline = Date.now() + 8 * 60_000;
   let failures = 0;
   do {
+    if (signal?.aborted) throw new Error('Download cancelado.');
     await new Promise((resolve) => setTimeout(resolve, 2500));
+    if (signal?.aborted) throw new Error('Download cancelado.');
     const current = useServer.getState();
     if (current.token !== token || current.url !== url) throw new Error('A sessão mudou. Tente baixar de novo.');
     let status: ImportStatus;
@@ -174,13 +177,13 @@ const downloads = new Map<string, Promise<Book>>();
  * Baixa um livro do catálogo para este aparelho e o põe na estante. Se o livro já existe aqui (por exemplo, chegou
  * de outro aparelho pela sincronização, sem o arquivo), só baixa o arquivo que faltava.
  */
-export function downloadFromLibrary(entry: LibraryBook, onSaving?: () => void): Promise<Book> {
+export function downloadFromLibrary(entry: LibraryBook, onSaving?: () => void, signal?: AbortSignal): Promise<Book> {
   const key = libraryKey(entry.id);
   const token = useServer.getState().token;
   const pending = downloads.get(key);
   if (pending) return pending;
 
-  const operation = saveLibraryBook(entry, token, onSaving).finally(() => {
+  const operation = saveLibraryBook(entry, token, onSaving, signal).finally(() => {
     setBusy(key, null);
     downloads.delete(key);
   });
@@ -188,8 +191,9 @@ export function downloadFromLibrary(entry: LibraryBook, onSaving?: () => void): 
   return operation;
 }
 
-async function saveLibraryBook(entry: LibraryBook, token: string | null, onSaving?: () => void): Promise<Book> {
+async function saveLibraryBook(entry: LibraryBook, token: string | null, onSaving?: () => void, outer?: AbortSignal): Promise<Book> {
   if (!token) throw new Error('Entre no servidor para baixar livros.');
+  if (outer?.aborted) throw new Error('Download cancelado.');
   const existing = localBookOf(entry.id);
   if (existing && hasLocalFile(existing)) return existing;
   const key = libraryKey(entry.id);
@@ -200,10 +204,16 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
   try {
     if (temp.exists) temp.delete();
     const controller = new AbortController();
+    let stalled = false;
+    const stopOuter = () => controller.abort();
+    outer?.addEventListener('abort', stopOuter);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const watch = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => controller.abort(), 60_000);
+      timer = setTimeout(() => {
+        stalled = true;
+        controller.abort();
+      }, 60_000);
     };
     watch();
     let file: File | null;
@@ -219,9 +229,11 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
       });
       file = await task.downloadAsync();
     } catch (error) {
-      if (controller.signal.aborted) throw new Error('A transferência ficou sem resposta. Tente baixar novamente.');
+      if (outer?.aborted) throw new Error('Download cancelado.');
+      if (controller.signal.aborted || stalled) throw new Error('A transferência ficou sem resposta. Tente baixar novamente.');
       throw error;
     } finally {
+      outer?.removeEventListener('abort', stopOuter);
       clearTimeout(timer);
     }
     if (!file) throw new Error('Download interrompido.');
