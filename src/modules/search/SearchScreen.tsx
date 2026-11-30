@@ -4,6 +4,7 @@ import { useNav } from '@/core/routes';
 import { snippetMark, supportsLibrarySearch, type SearchHit } from '@/data/books/librarySearch';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
+import { matchesBookQuery } from '@/domain/shelves';
 import type { Book, Note, VocabWord } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
@@ -19,6 +20,7 @@ declare module '@/core/routes' {
 }
 
 type Result =
+  | { kind: 'book'; key: string; book: Book }
   | { kind: 'passage'; key: string; hit: SearchHit; format: Book['format'] }
   | { kind: 'note'; key: string; note: Note; bookTitle?: string }
   | { kind: 'word'; key: string; word: VocabWord };
@@ -77,10 +79,13 @@ export function SearchScreen() {
     if (term.length < 2) return [];
     const query = searchableText(term);
     const matches = (...fields: (string | undefined)[]) => fields.some((field) => field && searchableText(field).includes(query));
+    const matchingBooks: Result[] = books.filter((book) => matchesBookQuery(book, term)).slice(0, 30)
+      .map((book) => ({ kind: 'book', key: book.id, book }));
     const matchingNotes: Result[] = notes.filter((note) => matches(note.quote, note.text)).slice(0, 50)
       .map((note) => ({ kind: 'note', key: note.id, note, bookTitle: known.get(note.bookId)?.title }));
     const matchingWords: Result[] = words.filter((word) => matches(word.word, word.definition, word.context)).slice(0, 50)
       .map((word) => ({ kind: 'word', key: word.id, word }));
+    if (matchingBooks.length) groups.set('books', { key: 'books', title: 'Livros', data: matchingBooks });
     if (matchingNotes.length) groups.set('notes', { key: 'notes', title: 'Grifos e notas', data: matchingNotes });
     if (matchingWords.length) groups.set('vocabulary', { key: 'vocabulary', title: 'Vocabulário', data: matchingWords });
     for (const hit of results?.query === term ? results.hits : []) {
@@ -111,17 +116,22 @@ export function SearchScreen() {
           <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} />
           <Text variant="title">Buscar na biblioteca</Text>
         </View>
-        <TextInput
-          accessibilityLabel="Buscar em livros, notas e vocabulário"
-          placeholder="Passagem, anotação ou palavra"
-          placeholderTextColor={c.faint}
-          value={query}
-          onChangeText={setQuery}
-          maxLength={120}
-          autoCorrect={false}
-          returnKeyType="search"
-          style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 16, backgroundColor: c.surface2, color: c.text }}
-        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 8, borderRadius: 16, backgroundColor: c.surface2 }}>
+          <TextInput
+            accessibilityRole="search"
+            accessibilityLabel="Buscar em livros, notas e vocabulário"
+            placeholder="Título, passagem, anotação ou palavra"
+            placeholderTextColor={c.faint}
+            value={query}
+            onChangeText={setQuery}
+            maxLength={120}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            style={{ flex: 1, minHeight: 44, paddingHorizontal: 8, color: c.text, fontSize: 16 }}
+          />
+          {query ? <IconButton icon="close" tone="ghost" size={44} label="Limpar busca" onPress={() => setQuery('')} /> : null}
+        </View>
         <Text variant="small" color="dim" accessibilityLiveRegion="polite">
           {error ? 'Não consegui atualizar o índice.' : running ? `Indexando livros · ${done} de ${total}`
             : `${Math.max(0, done - skipped)} de ${total} no índice deste aparelho${skipped ? ` · ${skipped} sem texto no índice` : ''}`}
@@ -142,6 +152,20 @@ export function SearchScreen() {
           ? <Text variant="small" color="dim">{results?.query === term ? 'Não consegui consultar o índice dos livros.' : 'Buscando nos livros…'}</Text>
           : undefined}
         renderItem={({ item }) => {
+          if (item.kind === 'book') {
+            const { book } = item;
+            return (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir ${book.title}, de ${book.author}`}
+                onPress={() => nav.navigate('BookDetail', { bookId: book.id })}
+                style={{ minHeight: 44, padding: 12, borderRadius: 16, backgroundColor: c.surface2 }}
+              >
+                <Text variant="small" weight={700}>{book.title}</Text>
+                <Text variant="caption" color="dim">{book.author}{book.series ? ` · ${book.series}` : ''}</Text>
+              </PressableScale>
+            );
+          }
           if (item.kind === 'note' || item.kind === 'word') {
             const note = item.kind === 'note' ? item.note : undefined;
             const title = item.kind === 'word' ? item.word.word : item.bookTitle ?? 'Livro removido';
@@ -149,6 +173,7 @@ export function SearchScreen() {
             return (
               <PressableScale
                 accessibilityRole="button"
+                accessibilityLabel={item.kind === 'word' ? `Vocabulário: ${item.word.word}` : `Nota em ${title}`}
                 onPress={() => item.kind === 'word'
                   ? nav.navigate('Vocabulary', { wordId: item.word.id })
                   : nav.navigate('SearchNote', { bookId: item.note.bookId, noteId: item.note.id })}
@@ -163,6 +188,7 @@ export function SearchScreen() {
           return (
           <PressableScale
             accessibilityRole="button"
+            accessibilityLabel={`Passagem em ${hit.label}`}
             accessibilityHint="Abre o livro na passagem encontrada"
             onPress={() => nav.navigate('Reader', {
               bookId: hit.bookId,

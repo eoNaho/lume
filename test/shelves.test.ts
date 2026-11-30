@@ -21,6 +21,7 @@ test('prateleira combina todos os filtros e ignora acento e caixa', () => {
   assert.equal(match({ ...book, rating: 3 }), false);
   assert.equal(matchesBookQuery(book, 'EDICAO ESPECIAL'), true);
   assert.equal(matchesBookQuery(book, 'acao no espaco'), true);
+  assert.equal(matchesBookQuery({ ...book, isbn: '9788535914849' }, '9788535914849'), true);
 });
 
 test('mudança de progresso altera a prateleira sem copiar o livro ou regravar o filtro', () => {

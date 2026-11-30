@@ -4,7 +4,7 @@ const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').tri
 
 export function matchesBookQuery(book: Book, query: string): boolean {
   const term = plain(query);
-  return !term || plain([book.title, book.author, book.genre, book.series, ...(book.tags ?? [])].join(' ')).includes(term);
+  return !term || plain([book.title, book.author, book.genre, book.series, book.isbn, ...(book.tags ?? [])].join(' ')).includes(term);
 }
 
 export const SMART_SHELVES_COLLECTION = 'shelves';
