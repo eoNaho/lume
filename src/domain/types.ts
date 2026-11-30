@@ -37,6 +37,8 @@ export interface Book {
   /** Id deste livro no catálogo compartilhado do servidor (veio de lá ou foi publicado lá). Outro aparelho baixa o arquivo por esse id. */
   libraryId?: string;
   favorite?: boolean;
+  /** Resenha pessoal do livro, em texto livre. */
+  review?: string;
   /** Quando entrou na fila "quero ler". Ausente = fora da fila. A fila anda por esta ordem. */
   queuedAt?: number;
   addedAt: number;

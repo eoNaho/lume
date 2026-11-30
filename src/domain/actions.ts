@@ -170,6 +170,12 @@ export function setRating(book: Book, rating: number) {
   return docStore.put(COLL.books, { ...book, rating: Math.max(0, Math.min(5, rating)) });
 }
 
+/** Guarda a resenha do livro; texto vazio apaga. */
+export function setReview(book: Book, text: string) {
+  const review = text.trim().slice(0, 4000);
+  return docStore.put(COLL.books, { ...book, review: review || undefined });
+}
+
 export type BookInfo = Pick<Book, 'title' | 'author' | 'genre' | 'pages' | 'description' | 'series' | 'seriesIndex' | 'tags'>;
 
 /** Edita os dados do livro. Texto vazio de título/autor/gênero é ignorado; páginas nunca ficam abaixo do que já foi lido. */

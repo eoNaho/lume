@@ -10,6 +10,7 @@ import library from './library';
 import notes from './notes';
 import ranking from './ranking';
 import reminder from './reminder';
+import review from './review';
 import themes from './themes';
 import reader from './reader';
 import settings from './settings';
@@ -50,4 +51,5 @@ export const modules: LumeModule[] = [
   updates,
   queroLer,
   dictionary,
+  review,
 ];
