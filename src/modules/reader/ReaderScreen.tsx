@@ -201,7 +201,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
           justifyContent: 'space-between',
         }}
       >
-        <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} color={theme.fg} size={44} />
+        <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} tone="ghost" color={theme.fg} size={44} />
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text variant="label" color={theme.sub} numberOfLines={1}>{book.title}</Text>
           <Text variant="small" weight={700} color={theme.fg}>{book.author}</Text>
