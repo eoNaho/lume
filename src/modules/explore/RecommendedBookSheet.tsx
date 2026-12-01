@@ -364,7 +364,7 @@ export function RecommendedBookSheet({
         contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
       >
         <View style={{ alignItems: 'center' }}>
-          <Book3D book={recommendedToVisualBook(book)} width={114} rotationDeg={6} />
+          <Book3D book={recommendedToVisualBook(book)} width={114} rotationDeg={6} interactive />
         </View>
 
         <View style={{ alignItems: 'center', gap: 4 }}>

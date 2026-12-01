@@ -128,6 +128,81 @@ export function pickAnchorBook(books: readonly Book[]): Book | null {
   })[0];
 }
 
+/**
+ * Escolhe o autor favorito para o trilho "Mais de [Autor]", evitando repetir o autor
+ * que já estrela o trilho "Porque você leu [Livro]".
+ */
+export function pickFavoriteAuthor(
+  profile: TasteProfile,
+  excludeAuthor?: string,
+): { author: string; genreId: string } | null {
+  const excluded = excludeAuthor ? foldText(excludeAuthor) : '';
+  const match = profile.topAuthors.find((a) => {
+    const f = foldText(a.author);
+    return f.length >= 3 && f !== excluded;
+  });
+  if (!match) return null;
+  return {
+    author: match.author,
+    genreId: profile.topGenres[0]?.genreId ?? 'ficcao',
+  };
+}
+
+export interface SeriesContinueTarget {
+  series: string;
+  author: string;
+  genre: string;
+  highestVolume: number;
+}
+
+/**
+ * Detecta uma série já iniciada (e bem avaliada) na estante para sugerir os próximos volumes.
+ */
+export function pickSeriesToContinue(books: readonly Book[]): SeriesContinueTarget | null {
+  const bySeries = new Map<
+    string,
+    { series: string; author: string; genre: string; highestVolume: number; score: number; latestAt: number }
+  >();
+
+  for (const b of books) {
+    const rawSeries = b.series?.trim();
+    if (!rawSeries) continue;
+    if (b.rating > 0 && b.rating <= 2) continue;
+
+    const key = foldText(rawSeries);
+    if (!key) continue;
+
+    const vol = b.seriesIndex && b.seriesIndex > 0 ? b.seriesIndex : 1;
+    const weight = (b.favorite ? 3 : 0) + (b.finishedAt ? 2 : b.read > 0 ? 1 : 0.5) + (b.rating >= 4 ? 1.5 : 0);
+    const ts = b.finishedAt ?? b.lastReadAt ?? b.addedAt;
+    const prev = bySeries.get(key);
+    if (!prev) {
+      bySeries.set(key, {
+        series: rawSeries,
+        author: b.author,
+        genre: b.genre,
+        highestVolume: vol,
+        score: weight,
+        latestAt: ts,
+      });
+    } else {
+      prev.highestVolume = Math.max(prev.highestVolume, vol);
+      prev.score += weight;
+      prev.latestAt = Math.max(prev.latestAt, ts);
+    }
+  }
+
+  const ranked = Array.from(bySeries.values()).sort((a, b) => b.score - a.score || b.latestAt - a.latestAt);
+  if (!ranked.length) return null;
+  const top = ranked[0];
+  return {
+    series: top.series,
+    author: top.author,
+    genre: top.genre,
+    highestVolume: top.highestVolume,
+  };
+}
+
 /** Verifica se o livro candidato já está na estante ou foi dispensado pelo usuário. */
 export function isBookOwned(
   candidate: Pick<RecommendedBook, 'isbn' | 'title' | 'author'> & { id?: string },

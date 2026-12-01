@@ -367,3 +367,58 @@ export async function fetchBecauseYouRead(
   feedCache.set(cacheKey, { at: Date.now(), items: ranked }, Math.max(1024, ranked.length * 512));
   return ranked;
 }
+
+/**
+ * Busca mais obras de um autor favorito ainda não presentes na estante ("Mais de [Autor]").
+ */
+export async function fetchMoreByAuthor(
+  author: string,
+  genreId: string,
+  profile: TasteProfile,
+  signal?: AbortSignal,
+): Promise<RecommendedBook[]> {
+  const cleanAuthor = author.trim();
+  if (!cleanAuthor) return [];
+  const cacheKey = `author|${cleanAuthor.toLowerCase()}|${profile.ownedTitles.size}|${profile.dismissedIds.size}`;
+  const cached = feedCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < FEED_CACHE_TTL_MS) {
+    return cached.items;
+  }
+
+  const candidates = await queryOpenLibrary(
+    { author: cleanAuthor, sort: 'readinglog', limit: '14' },
+    genreId,
+    `Mais de ${cleanAuthor}`,
+    signal,
+  );
+  const ranked = rankRecommendations(candidates, profile, 'forYou', 10);
+  feedCache.set(cacheKey, { at: Date.now(), items: ranked }, Math.max(1024, ranked.length * 512));
+  return ranked;
+}
+
+/**
+ * Busca outros volumes de uma série já iniciada na estante ("Continue a série [Série]").
+ */
+export async function fetchSeriesNext(
+  target: { series: string; author: string; genre: string },
+  profile: TasteProfile,
+  signal?: AbortSignal,
+): Promise<RecommendedBook[]> {
+  const genreId = normalizeGenre(target.genre || 'ficcao');
+  const cacheKey = `series|${target.series.toLowerCase()}|${profile.ownedTitles.size}|${profile.dismissedIds.size}`;
+  const cached = feedCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < FEED_CACHE_TTL_MS) {
+    return cached.items;
+  }
+
+  const query = target.author ? `${target.series} ${target.author.split(/\s+/).at(-1) ?? ''}`.trim() : target.series;
+  const candidates = await queryOpenLibrary(
+    { q: query, sort: 'readinglog', limit: '12' },
+    genreId,
+    `Série ${target.series}`,
+    signal,
+  );
+  const ranked = rankRecommendations(candidates, profile, 'forYou', 8);
+  feedCache.set(cacheKey, { at: Date.now(), items: ranked }, Math.max(1024, ranked.length * 512));
+  return ranked;
+}

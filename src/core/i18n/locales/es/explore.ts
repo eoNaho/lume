@@ -118,4 +118,11 @@ export const exploreEs = {
   'explore.discover.userCollectionDesc': ({ n }) =>
     `Selección de tu estantería con ${n} ${Number(n) === 1 ? 'libro reunido' : 'libros reunidos'}.`,
   'explore.discover.userCollectionEmpty': 'Colección lista para tus libros favoritos.',
+  'explore.discover.moreByAuthor': ({ author }) => `Más de ${author}`,
+  'explore.discover.continueSeries': ({ series }) => `Continúa la serie ${series}`,
+  'explore.discover.manageDismissed': ({ n }) => `Sugerencias ocultas (${n})`,
+  'explore.discover.dismissedSheetTitle': 'Sugerencias ocultas',
+  'explore.discover.dismissedEmpty': 'No hay recomendaciones ocultas.',
+  'explore.discover.restoreButton': 'Restaurar',
+  'explore.discover.restoredToast': ({ title }) => `“${title}” puede volver a aparecer en recomendaciones.`,
 } satisfies Dict;

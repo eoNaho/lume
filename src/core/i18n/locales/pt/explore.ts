@@ -120,6 +120,13 @@ export const explorePt = {
   'explore.discover.userCollectionDesc': ({ n }) =>
     `Seleção da sua estante com ${n} ${Number(n) === 1 ? 'livro reunido' : 'livros reunidos'}.`,
   'explore.discover.userCollectionEmpty': 'Coleção pronta para receber seus livros favoritos.',
+  'explore.discover.moreByAuthor': ({ author }) => `Mais de ${author}`,
+  'explore.discover.continueSeries': ({ series }) => `Continue a série ${series}`,
+  'explore.discover.manageDismissed': ({ n }) => `Sugestões ocultadas (${n})`,
+  'explore.discover.dismissedSheetTitle': 'Sugestões ocultadas',
+  'explore.discover.dismissedEmpty': 'Nenhuma recomendação ocultada.',
+  'explore.discover.restoreButton': 'Restaurar',
+  'explore.discover.restoredToast': ({ title }) => `“${title}” pode voltar a aparecer nas recomendações.`,
 } satisfies Dict;
 
 export type ExploreKey = keyof typeof explorePt;

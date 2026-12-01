@@ -13,11 +13,21 @@ import Animated from 'react-native-reanimated';
 import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
-import { fetchBecauseYouRead, fetchDiscoverRecommendations } from '@/data/discover/api';
-import { buildTasteProfile, pickAnchorBook } from '@/data/discover/profile';
+import {
+  fetchBecauseYouRead,
+  fetchDiscoverRecommendations,
+  fetchMoreByAuthor,
+  fetchSeriesNext,
+} from '@/data/discover/api';
+import {
+  buildTasteProfile,
+  pickAnchorBook,
+  pickFavoriteAuthor,
+  pickSeriesToContinue,
+} from '@/data/discover/profile';
 import type { CuratedTopic, DiscoverFeedMode, RecommendedBook } from '@/data/discover/types';
 import { useServer } from '@/data/server/session';
-import { COLL, type DismissedRecommendation } from '@/domain/actions';
+import { COLL, restoreDismissedRecommendation, type DismissedRecommendation } from '@/domain/actions';
 import { matchesBookQuery, shelfPredicate } from '@/domain/shelves';
 import { seriesGroups, volumeOf } from '@/domain/series';
 import type { Book, Collection, SmartShelf } from '@/domain/types';
@@ -27,7 +37,9 @@ import { Cover } from '@/ui/Cover';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
+import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { toast } from '@/ui/Toast';
 import { haptic } from '@/ui/haptics';
 import { rise, stagger } from '@/ui/motion';
 import { normalizeGenre } from '@/visual-engine/generators/seed';
@@ -157,10 +169,13 @@ export function ExploreScreen() {
   const [shelfId, setShelfId] = useState<string>();
   const [editor, setEditor] = useState<{ shelf?: SmartShelf } | null>(null);
   const [selectedRec, setSelectedRec] = useState<RecommendedBook | null>(null);
+  const [dismissedOpen, setDismissedOpen] = useState(false);
 
   // Estado do motor de recomendações de NOVOS livros
   const [recommendations, setRecommendations] = useState<RecommendedBook[]>([]);
   const [becauseYouRead, setBecauseYouRead] = useState<RecommendedBook[]>([]);
+  const [moreByAuthor, setMoreByAuthor] = useState<RecommendedBook[]>([]);
+  const [seriesNext, setSeriesNext] = useState<RecommendedBook[]>([]);
   const [loadingRecs, setLoadingRecs] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [recsError, setRecsError] = useState<string | null>(null);
@@ -169,6 +184,17 @@ export function ExploreScreen() {
 
   const profile = useMemo(() => buildTasteProfile(books, dismissed), [books, dismissed]);
   const anchorBook = useMemo(() => pickAnchorBook(books), [books]);
+  const seriesTarget = useMemo(() => pickSeriesToContinue(books), [books]);
+  const favAuthor = useMemo(
+    () => pickFavoriteAuthor(profile, anchorBook?.author),
+    [profile, anchorBook?.author],
+  );
+  // Evita repetir no trilho "Mais de [Autor]" livros que já aparecem em "Continue a série"
+  const visibleMoreByAuthor = useMemo(() => {
+    if (!seriesNext.length) return moreByAuthor;
+    const seen = new Set(seriesNext.map((s) => s.id));
+    return moreByAuthor.filter((item) => !seen.has(item.id));
+  }, [moreByAuthor, seriesNext]);
 
   const loadRecommendations = useCallback(
     async (opts?: { force?: boolean; signal?: AbortSignal }) => {
@@ -239,6 +265,48 @@ export function ExploreScreen() {
       controller.abort();
     };
   }, [anchorBook, profile]);
+
+  // Prateleira dedicada "Mais de [Autor Favorito]"
+  useEffect(() => {
+    if (!favAuthor) {
+      setMoreByAuthor([]);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    void fetchMoreByAuthor(favAuthor.author, favAuthor.genreId, profile, controller.signal)
+      .then((items) => {
+        if (active) setMoreByAuthor(items);
+      })
+      .catch(() => {
+        if (active) setMoreByAuthor([]);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [favAuthor, profile]);
+
+  // Prateleira dedicada "Continue a série [Série]"
+  useEffect(() => {
+    if (!seriesTarget) {
+      setSeriesNext([]);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    void fetchSeriesNext(seriesTarget, profile, controller.signal)
+      .then((items) => {
+        if (active) setSeriesNext(items);
+      })
+      .catch(() => {
+        if (active) setSeriesNext([]);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [seriesTarget, profile]);
 
   const activeShelf = savedShelves.find((shelf) => shelf.id === shelfId);
   const series = useMemo(() => seriesGroups(books), [books]);
@@ -606,6 +674,74 @@ export function ExploreScreen() {
         </View>
       ) : null}
 
+      {/* 4b. Prateleira dedicada "Mais de [Autor Favorito]" */}
+      {favAuthor && visibleMoreByAuthor.length > 0 && !genreId && !curatedTopic && debouncedQuery.length < 2 ? (
+        <View style={{ marginTop: 22 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8 }}>
+            <Text variant="title" style={{ flex: 1 }} numberOfLines={1}>
+              {t('explore.discover.moreByAuthor', { author: favAuthor.author })}
+            </Text>
+            <Text variant="small" color="dim">
+              {t('explore.booksCount', { n: visibleMoreByAuthor.length })}
+            </Text>
+          </View>
+          <FlatList
+            horizontal
+            data={visibleMoreByAuthor}
+            keyExtractor={(item) => `author:${item.id}`}
+            showsHorizontalScrollIndicator={false}
+            initialNumToRender={5}
+            windowSize={5}
+            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
+            style={{ marginHorizontal: -22 }}
+            renderItem={({ item, index: k }) => (
+              <RecommendationCard
+                item={item}
+                index={k}
+                onPress={() => {
+                  haptic.tap();
+                  setSelectedRec(item);
+                }}
+              />
+            )}
+          />
+        </View>
+      ) : null}
+
+      {/* 4c. Prateleira dedicada "Continue a série [Série]" */}
+      {seriesTarget && seriesNext.length > 0 && !genreId && !curatedTopic && debouncedQuery.length < 2 ? (
+        <View style={{ marginTop: 22 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8 }}>
+            <Text variant="title" style={{ flex: 1 }} numberOfLines={1}>
+              {t('explore.discover.continueSeries', { series: seriesTarget.series })}
+            </Text>
+            <Text variant="small" color="dim">
+              {t('explore.booksCount', { n: seriesNext.length })}
+            </Text>
+          </View>
+          <FlatList
+            horizontal
+            data={seriesNext}
+            keyExtractor={(item) => `series:${item.id}`}
+            showsHorizontalScrollIndicator={false}
+            initialNumToRender={5}
+            windowSize={5}
+            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
+            style={{ marginHorizontal: -22 }}
+            renderItem={({ item, index: k }) => (
+              <RecommendationCard
+                item={item}
+                index={k}
+                onPress={() => {
+                  haptic.tap();
+                  setSelectedRec(item);
+                }}
+              />
+            )}
+          />
+        </View>
+      ) : null}
+
       {/* 5. Coleções curadas */}
       <Reveal i={4}>
         <CuratedCollectionSection
@@ -750,6 +886,17 @@ export function ExploreScreen() {
         </View>
       ) : null}
 
+      {dismissed.length > 0 ? (
+        <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
+          <Button
+            label={t('explore.discover.manageDismissed', { n: dismissed.length })}
+            variant="ghost"
+            size="sm"
+            onPress={() => setDismissedOpen(true)}
+          />
+        </View>
+      ) : null}
+
       <RecommendedBookSheet
         book={selectedRec}
         onClose={() => setSelectedRec(null)}
@@ -761,8 +908,60 @@ export function ExploreScreen() {
         onDismissed={(bookId) => {
           setRecommendations((prev) => prev.filter((item) => item.id !== bookId));
           setBecauseYouRead((prev) => prev.filter((item) => item.id !== bookId));
+          setMoreByAuthor((prev) => prev.filter((item) => item.id !== bookId));
+          setSeriesNext((prev) => prev.filter((item) => item.id !== bookId));
         }}
       />
+
+      <Sheet
+        open={dismissedOpen}
+        title={t('explore.discover.dismissedSheetTitle')}
+        onClose={() => setDismissedOpen(false)}
+      >
+        <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+          {dismissed.length === 0 ? (
+            <Text variant="small" color="dim">
+              {t('explore.discover.dismissedEmpty')}
+            </Text>
+          ) : (
+            dismissed.map((item) => (
+              <View
+                key={item.id}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: 12,
+                  borderRadius: 14,
+                  backgroundColor: c.surface2,
+                  borderWidth: 1,
+                  borderColor: c.border,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text variant="body" weight={700} size={14} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text variant="caption" color="dim" numberOfLines={1}>
+                    {item.author}
+                  </Text>
+                </View>
+                <Button
+                  label={t('explore.discover.restoreButton')}
+                  size="sm"
+                  variant="light"
+                  onPress={() => {
+                    void restoreDismissedRecommendation(item.id).then(() => {
+                      toast.show(t('explore.discover.restoredToast', { title: item.title }));
+                      setRetryCount((n) => n + 1);
+                    });
+                  }}
+                />
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </Sheet>
 
       {editor ? (
         <SmartShelfEditor

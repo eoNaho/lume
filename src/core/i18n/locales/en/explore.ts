@@ -120,4 +120,11 @@ export const exploreEn: LocaleDict = {
   'explore.discover.userCollectionDesc': ({ n }) =>
     `Selection from your shelf with ${n} ${Number(n) === 1 ? 'book' : 'books'}.`,
   'explore.discover.userCollectionEmpty': 'Collection ready for your favorite books.',
+  'explore.discover.moreByAuthor': ({ author }) => `More by ${author}`,
+  'explore.discover.continueSeries': ({ series }) => `Continue ${series}`,
+  'explore.discover.manageDismissed': ({ n }) => `Hidden suggestions (${n})`,
+  'explore.discover.dismissedSheetTitle': 'Hidden suggestions',
+  'explore.discover.dismissedEmpty': 'No hidden recommendations.',
+  'explore.discover.restoreButton': 'Restore',
+  'explore.discover.restoredToast': ({ title }) => `“${title}” can appear in recommendations again.`,
 };

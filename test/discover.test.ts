@@ -11,6 +11,8 @@ import {
   buildTasteProfile,
   isBookOwned,
   pickAnchorBook,
+  pickFavoriteAuthor,
+  pickSeriesToContinue,
   rankRecommendations,
   scoreRecommendation,
 } from '../src/data/discover/profile';
@@ -235,4 +237,26 @@ test('buildTasteProfile + rankRecommendations ocultam livros dispensados por id 
   const ranked = rankRecommendations(candidates, profile, 'forYou', 10);
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0].title, 'Neuromancer');
+});
+
+test('pickFavoriteAuthor evita repetir o autor do livro âncora', () => {
+  const books: Book[] = [
+    makeBook({ id: '1', title: '1984', author: 'George Orwell', genre: 'Ficção', rating: 5, favorite: true, finishedAt: 3000 }),
+    makeBook({ id: '2', title: 'Duna', author: 'Frank Herbert', genre: 'Ficção', rating: 5, read: 120 }),
+  ];
+  const profile = buildTasteProfile(books);
+  const fav = pickFavoriteAuthor(profile, 'George Orwell');
+  assert.equal(fav?.author, 'Frank Herbert');
+});
+
+test('pickSeriesToContinue identifica série bem avaliada e ignora séries mal avaliadas', () => {
+  assert.equal(pickSeriesToContinue([]), null);
+  const books: Book[] = [
+    makeBook({ id: '1', title: 'Série Ruim 1', author: 'X', series: 'Ruim', seriesIndex: 1, rating: 1 }),
+    makeBook({ id: '2', title: 'Duna', author: 'Frank Herbert', series: 'Duna', seriesIndex: 1, rating: 5, favorite: true }),
+    makeBook({ id: '3', title: 'Messias de Duna', author: 'Frank Herbert', series: 'Duna', seriesIndex: 2, rating: 4, finishedAt: 2000 }),
+  ];
+  const target = pickSeriesToContinue(books);
+  assert.equal(target?.series, 'Duna');
+  assert.equal(target?.highestVolume, 2);
 });
