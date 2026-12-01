@@ -52,6 +52,28 @@ export const statsPt = {
   'stats.startStreak': 'Leia hoje para começar',
   'stats.dayRead': ({ day, n }) => `${day}: ${n} ${Number(n) === 1 ? 'minuto' : 'minutos'}`,
   'stats.dayEmpty': ({ day }) => `${day}: sem leitura`,
+
+  'stats.yearShelf.title': ({ year }) => `Estante de ${year}`,
+  'stats.yearShelf.empty': 'Quando você concluir um livro este ano, a lombada dele aparece aqui.',
+  'stats.wrap.openButton': ({ year }) => `Compartilhar resumo de ${year}`,
+  'stats.wrap.sheetTitle': ({ year }) => `Retrospectiva ${year}`,
+  'stats.wrap.eyebrow': ({ year }) => `RETROSPECTIVA ${year}`,
+  'stats.wrap.headline': ({ name }) => `O ano de leitura de ${name}`,
+  'stats.wrap.emptyShelf': 'Sua estante do ano está pronta para o primeiro livro concluído.',
+  'stats.wrap.books': 'livros',
+  'stats.wrap.hours': 'de leitura',
+  'stats.wrap.pages': 'páginas',
+  'stats.wrap.topGenre': 'Gênero',
+  'stats.wrap.bestMonth': 'Melhor mês',
+  'stats.wrap.footerFallback': ({ year }) => `Lido no Lume em ${year}`,
+  'stats.wrap.shareButton': 'Compartilhar retrospectiva',
+  'stats.wrap.exporting': 'Gerando imagem…',
+  'stats.wrap.shareDialog': ({ year }) => `Minha retrospectiva ${year} no Lume`,
+  'stats.wrap.sharingUnavailable': 'Compartilhar não está disponível neste aparelho.',
+  'stats.wrap.exportErrorTitle': 'Não deu para gerar a imagem',
+  'stats.wrap.sendAsText': 'Enviar como texto',
+  'stats.wrap.shareFallbackText': ({ year, books, hours, pages }) =>
+    `Minha leitura em ${year} no Lume: ${books} livros, ${hours}h de leitura e ${pages} páginas.`,
 } satisfies Dict;
 
 export type StatsKey = keyof typeof statsPt;

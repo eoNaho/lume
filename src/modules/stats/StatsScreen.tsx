@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { weekdayLetter } from '@/core/date';
 import { useNav } from '@/core/routes';
@@ -12,6 +13,11 @@ import { Button } from '@/ui/Button';
 import { ProgressBar, Ring } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
+import { BookSpine } from '@/visual-engine/renderers/BookSpine';
+import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
+import { toVisualBook } from '@/visual-engine/types';
+import { YearWrapSheet } from './YearWrapCard';
 import { MONTHS_PT, achievements, finishedThisYear, genreShares, lastWeek, longestStreak, minutesByDay, yearSummary } from './calc';
 
 const BAR_MAX = 90;
@@ -31,10 +37,12 @@ function Bar({ minutes, max, index, active }: { minutes: number; max: number; in
 
 export function StatsScreen() {
   const nav = useNav();
-  const { c, accent } = useTheme();
+  const t = useT();
+  const { c, accent, isLight } = useTheme();
   const prefs = usePrefs((s) => s.prefs);
   const books = useDocs<Book>(COLL.books);
   const sessions = useDocs<ReadingSession>(COLL.sessions);
+  const [wrapOpen, setWrapOpen] = useState(false);
 
   const byDay = useMemo(() => minutesByDay(sessions), [sessions]);
   const week = useMemo(() => lastWeek(byDay), [byDay]);
@@ -48,6 +56,13 @@ export function StatsScreen() {
   const weekGoal = prefs.weeklyGoalMin;
   const year = new Date().getFullYear();
   const summary = useMemo(() => yearSummary(books, sessions, year), [books, sessions, year]);
+  const finishedYearBooks = useMemo(
+    () =>
+      books
+        .filter((b) => b.finishedAt && new Date(b.finishedAt).getFullYear() === year)
+        .sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0)),
+    [books, year],
+  );
   const badges = useMemo(() => achievements(books, sessions), [books, sessions]);
   const genreColors = [accent, '#D9CFC0', '#6B675F', '#3A3A3E'];
 
@@ -130,6 +145,42 @@ export function StatsScreen() {
 
       <Reveal i={5}>
         <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text variant="title" size={15}>{t('stats.yearShelf.title', { year })}</Text>
+            <Text variant="small" color="dim">
+              {t('common.units.book', { n: finishedYearBooks.length })}
+            </Text>
+          </View>
+          {finishedYearBooks.length > 0 ? (
+            <View>
+              <FlatList
+                horizontal
+                data={finishedYearBooks}
+                keyExtractor={(b) => b.id}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 2, paddingTop: 8, paddingHorizontal: 4, alignItems: 'flex-end' }}
+                renderItem={({ item: b }) => {
+                  const spec = buildBookSpineSpec(toVisualBook(b), { minHeight: 112, maxHeight: 140 });
+                  return (
+                    <BookSpine
+                      spec={spec}
+                      onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
+                    />
+                  );
+                }}
+              />
+              <View style={{ marginTop: -8 }}>
+                <ShelfLedge color={accent} height={12} isLight={isLight} />
+              </View>
+            </View>
+          ) : (
+            <Text variant="small" color="dim">{t('stats.yearShelf.empty')}</Text>
+          )}
+        </View>
+      </Reveal>
+
+      <Reveal i={6}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18, gap: 12 }}>
           <Text variant="title" size={15}>Resumo de {year}</Text>
           {summary.minutes === 0 && summary.booksFinished === 0 ? (
             <Text variant="small" color="dim">Assim que você ler, o resumo do ano aparece aqui.</Text>
@@ -154,12 +205,19 @@ export function StatsScreen() {
                   summary.bestDay ? `Seu dia mais longo teve ${summary.bestDay.minutes} min.` : '',
                 ].filter(Boolean).join(' ')}
               </Text>
+              <Button
+                label={t('stats.wrap.openButton', { year })}
+                variant="accent"
+                size="sm"
+                style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                onPress={() => setWrapOpen(true)}
+              />
             </>
           )}
         </View>
       </Reveal>
 
-      <Reveal i={6}>
+      <Reveal i={7}>
         <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="title" size={15}>Conquistas</Text>
@@ -177,9 +235,19 @@ export function StatsScreen() {
         </View>
       </Reveal>
 
-      <Reveal i={7}>
+      <Reveal i={8}>
         <Button label="Ver coleção de lidos →" variant="light" size="lg" onPress={() => nav.navigate('Collections', {})} />
       </Reveal>
+
+      <YearWrapSheet
+        open={wrapOpen}
+        year={year}
+        readerName={prefs.name}
+        books={finishedYearBooks}
+        summary={summary}
+        pagesRead={pagesRead}
+        onClose={() => setWrapOpen(false)}
+      />
     </Screen>
   );
 }
