@@ -189,6 +189,7 @@
     },
     "plugins": [
       "./plugins/withVolumeKeys.js",
+      ["react-native-android-widget", { "widgets": [{ "name": "LumeReading", "label": "Lume", "description": "Continue sua leitura e acompanhe a meta diária", "minWidth": "180dp", "minHeight": "110dp", "targetCellWidth": 3, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 }] }],
       "./plugins/withApkInstaller.js",
       "expo-screen-orientation",
       "expo-sqlite",

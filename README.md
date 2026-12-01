@@ -120,6 +120,8 @@ Faça o teste pelo navegador em um Android físico certificado da região em que
 
 ### Recursos por tela
 
+No Android, o widget **Lume** mostra o livro em andamento e os minutos da meta diária. Para adicioná-lo, mantenha pressionada uma área vazia da tela inicial e escolha o Lume na lista de widgets. O widget atualiza ao usar o app e periodicamente em segundo plano. Ele exige um APK ou build de desenvolvimento com o módulo nativo instalado.
+
 | Tela | Módulo | Destaques |
 |---|---|---|
 | Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
