@@ -10,4 +10,5 @@ export const queroLerEs: LocaleDict = {
   'queroLer.a11y.details': ({ title }) => `Ver detalles de ${title}`,
   'queroLer.more': ({ n }) => `y ${n} más en la cola`,
   'queroLer.shuffle': 'Sortear el siguiente',
+  'queroLer.findOnServer': 'Buscar en el servidor',
 };

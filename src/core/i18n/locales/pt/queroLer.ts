@@ -10,4 +10,5 @@ export const queroLerPt = {
   'queroLer.a11y.details': ({ title }) => `Ver detalhes de ${title}`,
   'queroLer.more': ({ n }) => `e mais ${n} na fila`,
   'queroLer.shuffle': 'Sortear o próximo',
+  'queroLer.findOnServer': 'Buscar no servidor',
 } satisfies Dict;
