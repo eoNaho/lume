@@ -69,7 +69,7 @@ export function LibraryScreen() {
     if (bySeries) {
       const groups: [string, Book[], string][] = seriesGroups(sorted).map(({ key, name, books }) => [name, books, `series:${key}`]);
       const standalone = sorted.filter((book) => !seriesKey(book.series));
-      if (standalone.length) groups.push(['Sem série', standalone, 'standalone']);
+      if (standalone.length) groups.push([t('library.group.standalone'), standalone, 'standalone']);
       return groups;
     }
     const map = new Map<string, Book[]>();
@@ -80,7 +80,7 @@ export function LibraryScreen() {
     }
     return Array.from(map.entries()).sort(([a], [b]) => byText(a, b))
       .map(([genre, group]): [string, Book[], string] => [genre, group, `genre:${genre}`]);
-  }, [books, sort, query, filter, bySeries]);
+  }, [books, sort, query, filter, bySeries, t]);
 
   const ledge = [accent, c.surface3, c.text, c.surface2];
   const toggle = (id: string) => setSelection((current) => {
@@ -100,7 +100,7 @@ export function LibraryScreen() {
     try {
       const result = await applyToMany(selected.map(({ id }) => id), action);
       if (!result.count) {
-        toast.show('Nenhum livro precisava dessa alteração.');
+        toast.show(t('library.batch.noChange'));
         setEditing(false);
         return;
       }
@@ -113,22 +113,20 @@ export function LibraryScreen() {
           try { removeLocalFile(book); } catch (error) { console.warn('Não foi possível limpar o arquivo', book.id, error); }
         }, 5500 + index * 16);
       }
-      const unit = result.count === 1 ? 'livro' : 'livros';
-      const verb = action.kind === 'delete' ? (result.count === 1 ? 'apagado' : 'apagados') : (result.count === 1 ? 'alterado' : 'alterados');
-      toast.show(`${result.count} ${unit} ${verb}.`, {
-        label: 'Desfazer',
+      toast.show(t(action.kind === 'delete' ? 'library.batch.deleted' : 'library.batch.changed', { n: result.count }), {
+        label: t('library.batch.undo'),
         onPress: () => {
           undoing = true;
           void result.undo().then(({ restored, total }) => {
-            toast.show(restored === total ? 'Alteração desfeita.'
-              : restored ? 'Desfiz as alterações que ainda podiam ser revertidas.'
-              : 'Os livros já foram alterados novamente.');
-          }).catch(() => toast.show('Não foi possível desfazer a alteração.'));
+            toast.show(restored === total ? t('library.batch.undone')
+              : restored ? t('library.batch.partlyUndone')
+              : t('library.batch.undoConflict'));
+          }).catch(() => toast.show(t('library.batch.undoFailed')));
         },
       });
     } catch (error) {
       setEditing(false);
-      toast.show(error instanceof Error ? error.message : 'Não foi possível editar a seleção.');
+      toast.show(error instanceof Error ? error.message : t('library.batch.failed'));
     } finally {
       batchLock.current = false;
       setApplying(false);
@@ -141,16 +139,16 @@ export function LibraryScreen() {
         <View style={{ marginBottom: 12, padding: 12, gap: 8, borderRadius: 16, backgroundColor: c.surface2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text variant="body" weight={700} accessibilityLiveRegion="polite">
-              {selected.length} {selected.length === 1 ? 'livro selecionado' : 'livros selecionados'}
+              {t('library.selection.count', { n: selected.length })}
             </Text>
-            <IconButton icon="close" tone="ghost" label="Sair da seleção" onPress={() => setSelection(null)} />
+            <IconButton icon="close" tone="ghost" label={t('library.selection.exit')} onPress={() => setSelection(null)} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button label="Editar seleção" variant="accent" onPress={selected.length ? () => setEditing(true) : undefined} />
-            <Button label="Selecionar visíveis" variant="ghost" onPress={() => setSelection((previous) =>
+            <Button label={t('library.selection.edit')} variant="accent" onPress={selected.length ? () => setEditing(true) : undefined} />
+            <Button label={t('library.selection.selectVisible')} variant="ghost" onPress={() => setSelection((previous) =>
               new Set([...(previous ?? []), ...shelves.flatMap(([, list]) => list.map((book) => book.id))]))} />
-            {selected.length === 1 ? <Button label="Gerenciar livro" variant="ghost" onPress={() => manage(selected[0].id)} /> : null}
-            {selected.length > 0 ? <Button label="Limpar seleção" variant="ghost" onPress={() => setSelection(new Set())} /> : null}
+            {selected.length === 1 ? <Button label={t('library.selection.manage')} variant="ghost" onPress={() => manage(selected[0].id)} /> : null}
+            {selected.length > 0 ? <Button label={t('library.selection.clear')} variant="ghost" onPress={() => setSelection(new Set())} /> : null}
           </View>
         </View>
       ) : null}
@@ -167,17 +165,17 @@ export function LibraryScreen() {
         {!selecting ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <Text variant="small" color="dim" weight={600} style={{ flexGrow: 1, minWidth: 120 }}>
-              Minha estante · {books.length} livros
+              {t('library.shelfCount', { n: books.length })}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Slot name="library.actions" />
-              <IconButton icon="shelf" label="Abrir coleções" onPress={() => nav.navigate('Collections', { mode: 'collections' })} />
+              <IconButton icon="shelf" label={t('library.openCollections')} onPress={() => nav.navigate('Collections', { mode: 'collections' })} />
             </View>
           </View>
         ) : null}
         {!selecting ? <Reveal>
           <Text variant="display" size={56} align="center" style={{ letterSpacing: 1, lineHeight: 60 }}>
-            LIVROS
+            {t('library.displayTitle')}
           </Text>
         </Reveal> : null}
 
@@ -189,7 +187,7 @@ export function LibraryScreen() {
         {books.length > 0 ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12 }}>
             {bySeries || books.some((book) => seriesKey(book.series)) ? (
-              <Segmented options={['Por gênero', 'Por série']} index={bySeries ? 1 : 0} onChange={(value) => setBySeries(value === 1)} width={206} />
+              <Segmented options={[t('library.group.byGenre'), t('library.group.bySeries')]} index={bySeries ? 1 : 0} onChange={(value) => setBySeries(value === 1)} width={206} />
             ) : null}
             <Segmented
               options={[t('library.view.covers'), t('library.view.spines')]}
@@ -207,9 +205,9 @@ export function LibraryScreen() {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Buscar na estante"
+                placeholder={t('library.searchPlaceholder')}
                 placeholderTextColor={c.faint}
-                accessibilityLabel="Buscar na estante"
+                accessibilityLabel={t('library.searchPlaceholder')}
                 returnKeyType="search"
                 style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
               />
@@ -233,18 +231,18 @@ export function LibraryScreen() {
         ) : null}
 
         {books.length > 0 && shelves.length === 0 ? (
-          <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>Nenhum livro com esse filtro.</Text>
+          <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>{t('library.noResults')}</Text>
         ) : null}
 
         {books.length === 0 ? (
           <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>
-            Sua estante está vazia. Importe um EPUB, PDF, CBZ ou TXT pelo botão no topo.
+            {t('library.emptyHint')}
           </Text>
         ) : null}
 
         {shelves.length ? (
           <Text variant="caption" color="dim" align="center" style={{ marginTop: 14 }}>
-            {selecting ? 'Toque nas capas para mudar a seleção.' : 'Segure uma capa para selecionar livros.'}
+            {t(selecting ? 'library.hint.selecting' : 'library.hint.select')}
           </Text>
         ) : null}
 
@@ -253,7 +251,7 @@ export function LibraryScreen() {
           <View style={{ marginTop: 18 }}>
             <Reveal i={si} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
               <Text variant="body" weight={700}>{label}</Text>
-              <Text variant="small" color="dim">{list.length} {list.length === 1 ? 'livro' : 'livros'}</Text>
+              <Text variant="small" color="dim">{t('library.group.count', { n: list.length })}</Text>
             </Reveal>
 
             {viewMode === 'spines' ? (
@@ -314,10 +312,10 @@ export function LibraryScreen() {
                     <Animated.View entering={k < 10 ? drop(120 + stagger(si, 80, 4) + stagger(k, 40, 8)) : undefined}>
                       <PressableScale
                         pressedScale={0.94}
-                        accessibilityLabel={`${b.title}, de ${b.author}${bySeries && volumeOf(b) !== undefined ? `, volume ${volumeOf(b)}` : ''}`}
+                        accessibilityLabel={t('library.bookA11y', { title: b.title, author: b.author, volume: bySeries ? volumeOf(b) : undefined })}
                         accessibilityRole={selecting ? 'checkbox' : 'button'}
                         accessibilityState={selecting ? { checked: selection.has(b.id) } : undefined}
-                        accessibilityActions={selecting ? undefined : [{ name: 'select', label: 'Selecionar livro' }, { name: 'manage', label: 'Gerenciar livro' }]}
+                        accessibilityActions={selecting ? undefined : [{ name: 'select', label: t('library.a11y.selectBook') }, { name: 'manage', label: t('library.a11y.manageBook') }]}
                         onAccessibilityAction={(e) => {
                           if (e.nativeEvent.actionName === 'manage') manage(b.id);
                           if (e.nativeEvent.actionName === 'select') toggle(b.id);
@@ -328,7 +326,7 @@ export function LibraryScreen() {
                         <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={COVER_W} />
                         {bySeries && seriesKey(b.series) && volumeOf(b) !== undefined ? (
                           <View style={{ position: 'absolute', left: 4, bottom: 4, borderRadius: 8, paddingHorizontal: 6, backgroundColor: c.surface2 }}>
-                            <Text variant="caption" weight={700}>Vol. {volumeOf(b)}</Text>
+                            <Text variant="caption" weight={700}>{t('library.volumeShort', { n: volumeOf(b) })}</Text>
                           </View>
                         ) : null}
                         {selecting ? (
