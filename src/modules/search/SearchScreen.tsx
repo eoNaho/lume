@@ -136,6 +136,7 @@ export function SearchScreen() {
           {error ? 'Não consegui atualizar o índice.' : running ? `Indexando livros · ${done} de ${total}`
             : `${Math.max(0, done - skipped)} de ${total} no índice deste aparelho${skipped ? ` · ${skipped} sem texto no índice` : ''}`}
         </Text>
+        {skipped > 0 ? <Text variant="small" color="dim">A busca em PDFs usa o texto do documento. PDFs só com imagens não têm passagens pesquisáveis.</Text> : null}
         {!running && (error || skipped > 0 || total === 0) ? (
           <Button label="Indexar agora" style={{ alignSelf: 'flex-start' }} onPress={() => scheduleSearchIndex(true)} />
         ) : null}
