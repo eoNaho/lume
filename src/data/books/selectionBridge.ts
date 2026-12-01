@@ -69,6 +69,6 @@ export function selectionCss(background: string, foreground: string, highlight: 
   .lume-selection-handle{position:fixed;width:44px;height:44px;transform:translate(-50%,-4px);z-index:2147483001;touch-action:none}
   .lume-selection-handle:after{content:'';display:block;margin:auto;width:14px;height:24px;border-radius:8px;background:${foreground}}
   .lume-selection-bar{position:fixed;bottom:16px;left:16px;right:16px;display:flex;justify-content:center;gap:8px;z-index:2147483002}
-  .lume-selection-bar button{min-height:44px;padding:8px 16px;background:${background};color:${foreground};border:1px solid ${foreground};border-radius:12px;font-size:16px}
+  .lume-selection-bar button{box-sizing:border-box;min-height:48px;padding:8px 16px;background:${foreground}!important;color:${background}!important;border:1px solid ${foreground}!important;border-radius:12px;font:600 16px/1.25 sans-serif;opacity:1!important;-webkit-appearance:none;appearance:none;box-shadow:0 3px 12px rgba(0,0,0,.55);text-shadow:none}
   `;
 }
