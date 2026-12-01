@@ -45,3 +45,5 @@ yarn-error.*
 
 # secrets (chaves do Supabase)
 .env
+
+docs
