@@ -21,6 +21,7 @@ import { FlipIn, slideIn } from '@/ui/motion';
 import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import { BookSpine } from '@/visual-engine/renderers/BookSpine';
+import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
 
 declare module '@/core/routes' {
@@ -43,7 +44,7 @@ interface Spine {
  */
 export function CollectionsScreen() {
   const nav = useNav();
-  const { c, accent } = useTheme();
+  const { c, accent, isLight } = useTheme();
   const coverEffect = usePrefs((s) => s.prefs.coverEffect);
   const params = useRoute<RouteProp<RouteMap, 'Collections'>>().params;
   const books = useDocs<Book>(COLL.books);
@@ -223,6 +224,60 @@ export function CollectionsScreen() {
         <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
           Nenhuma coleção ainda. Toque em + para criar a primeira.
         </Text>
+      ) : mode === 1 && !selected && subcollections.length > 0 ? (
+        <View style={{ gap: 16, marginTop: 8 }}>
+          {subcollections.map((col, idx) => {
+            const colBooks = col.bookIds
+              .map((id) => books.find((b) => b.id === id))
+              .filter((b): b is Book => !!b);
+            const spines = colBooks
+              .slice(0, 7)
+              .map((b) => buildBookSpineSpec(toVisualBook(b), { minHeight: 108, maxHeight: 136 }));
+            return (
+              <Reveal key={col.id} i={idx}>
+                <PressableScale
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${col.name}, ${colBooks.length} ${colBooks.length === 1 ? 'livro' : 'livros'}`}
+                  onPress={() => openCollection(col.id)}
+                  style={{
+                    backgroundColor: c.surface2,
+                    borderRadius: 22,
+                    padding: 16,
+                    borderWidth: 1,
+                    borderColor: c.border,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <Text variant="title" size={16} numberOfLines={1} style={{ flex: 1 }}>
+                      {col.name}
+                    </Text>
+                    <Text variant="small" color="dim">
+                      {colBooks.length} {colBooks.length === 1 ? 'livro' : 'livros'}
+                    </Text>
+                  </View>
+                  {spines.length > 0 ? (
+                    <View>
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: 4 }}>
+                        {spines.map((spec) => (
+                          <BookSpine key={spec.id} spec={spec} compact />
+                        ))}
+                      </View>
+                      <View style={{ marginTop: -8 }}>
+                        <ShelfLedge color={idx % 2 === 0 ? accent : c.surface3} height={11} isLight={isLight} />
+                      </View>
+                    </View>
+                  ) : (
+                    <Text variant="small" color="dim">
+                      Toque para abrir e adicionar livros a esta prateleira.
+                    </Text>
+                  )}
+                </PressableScale>
+              </Reveal>
+            );
+          })}
+        </View>
       ) : !featured ? (
         <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
           {mode === 0 ? 'Você ainda não terminou nenhum livro.' : selected ? 'Esta coleção ainda não tem livros.' : 'Abra uma coleção para ver seus livros.'}
@@ -230,31 +285,36 @@ export function CollectionsScreen() {
       ) : (
         <>
           {/* `key` remonta a fileira inteira, e com isso todas as entradas animadas rodam de novo. */}
-          <View
-            key={`${mode}-${mode === 0 ? chip : selected?.id}-${fp}`}
-            style={{ height: 270, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 8 }}
-          >
-            {left.map((s) => renderSpine(s, -1))}
-            <View style={{ width: 156, height: 234, marginHorizontal: 14 }}>
-              <View
-                pointerEvents="none"
-                style={{ position: 'absolute', inset: 0, backgroundColor: accent, borderRadius: 8, transform: [{ translateX: 16 }, { rotate: '4deg' }], overflow: 'hidden' }}
-              >
-                <CoverFx effect={coverEffect} seed={`${featured.id}-sleeve`} width={156} height={234} radius={8} />
-              </View>
-              <View
-                pointerEvents="none"
-                style={{ position: 'absolute', inset: 0, backgroundColor: c.surface3, borderRadius: 8, transform: [{ translateX: 8 }, { rotate: '2deg' }], overflow: 'hidden' }}
-              >
-                <CoverFx effect={coverEffect} seed={`${featured.id}-back`} width={156} height={234} radius={8} />
-              </View>
-              <FlipIn>
-                <View style={{ marginLeft: -18, marginTop: -14 }}>
-                  <Book3D book={toVisualBook(featured)} width={148} rotationDeg={4} />
+          <View style={{ marginTop: 8 }}>
+            <View
+              key={`${mode}-${mode === 0 ? chip : selected?.id}-${fp}`}
+              style={{ height: 266, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 7 }}
+            >
+              {left.map((s) => renderSpine(s, -1))}
+              <View style={{ width: 156, height: 234, marginHorizontal: 14, marginBottom: 4 }}>
+                <View
+                  pointerEvents="none"
+                  style={{ position: 'absolute', inset: 0, backgroundColor: accent, borderRadius: 8, transform: [{ translateX: 16 }, { rotate: '4deg' }], overflow: 'hidden' }}
+                >
+                  <CoverFx effect={coverEffect} seed={`${featured.id}-sleeve`} width={156} height={234} radius={8} />
                 </View>
-              </FlipIn>
+                <View
+                  pointerEvents="none"
+                  style={{ position: 'absolute', inset: 0, backgroundColor: c.surface3, borderRadius: 8, transform: [{ translateX: 8 }, { rotate: '2deg' }], overflow: 'hidden' }}
+                >
+                  <CoverFx effect={coverEffect} seed={`${featured.id}-back`} width={156} height={234} radius={8} />
+                </View>
+                <FlipIn>
+                  <View style={{ marginLeft: -18, marginTop: -14 }}>
+                    <Book3D book={toVisualBook(featured)} width={148} rotationDeg={4} interactive />
+                  </View>
+                </FlipIn>
+              </View>
+              {right.map((s) => renderSpine(s, 1))}
             </View>
-            {right.map((s) => renderSpine(s, 1))}
+            <View style={{ marginTop: -6 }}>
+              <ShelfLedge color={accent} height={13} isLight={isLight} />
+            </View>
           </View>
 
           <Reveal i={3} style={{ alignItems: 'center', marginTop: 14 }}>

@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
+import { Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { Slot } from '@/core/Slot';
 import { events } from '@/core/events';
@@ -14,6 +15,7 @@ import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { FlipIn } from '@/ui/motion';
 import { haptic } from '@/ui/haptics';
+import { useExtractedCoverPalette } from '@/visual-engine/generators/coverPaletteSkia';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import { toVisualBook } from '@/visual-engine/types';
 
@@ -27,15 +29,21 @@ const STATUS_LABEL = { unread: 'Quero ler', reading: 'Lendo', finished: 'Lido' }
 
 export function BookDetailScreen() {
   const nav = useNav();
-  const { c, accent } = useTheme();
+  const { c, accent, isLight } = useTheme();
   const { bookId } = useRoute<RouteProp<RouteMap, 'BookDetail'>>().params;
   const book = useDoc<Book>(COLL.books, bookId);
+  const visualBook = useMemo(() => (book ? toVisualBook(book) : null), [book]);
+  const coverPal = useExtractedCoverPalette(
+    book?.id ?? 'detail-none',
+    visualBook?.coverUrl,
+    visualBook?.coverRevision,
+  );
 
   useEffect(() => {
     events.emit('book:opened', { bookId });
   }, [bookId]);
 
-  if (!book) {
+  if (!book || !visualBook) {
     return (
       <Screen>
         <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
@@ -47,6 +55,7 @@ export function BookDetailScreen() {
   const status = statusOf(book);
   const pct = Math.round(progressOf(book) * 100);
   const cta = status === 'finished' ? 'Ler de novo' : status === 'reading' ? 'Continuar leitura' : 'Começar a ler';
+  const haloHex = coverPal?.dominant ?? book.cover.bg;
 
   return (
     <Screen glow="left">
@@ -64,9 +73,27 @@ export function BookDetailScreen() {
         />
       </View>
 
-      <View style={{ alignItems: 'center', marginTop: 4 }}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
+        {/* Halo radial sutil extraído da capa real atrás do livro 2.5D */}
+        <Canvas
+          pointerEvents="none"
+          style={{ position: 'absolute', width: 290, height: 290 }}
+        >
+          <Circle cx={145} cy={145} r={145}>
+            <RadialGradient
+              c={vec(145, 145)}
+              r={145}
+              colors={[
+                `${haloHex}${isLight ? '38' : '4D'}`,
+                `${haloHex}14`,
+                `${haloHex}00`,
+              ]}
+              positions={[0, 0.52, 1]}
+            />
+          </Circle>
+        </Canvas>
         <FlipIn delay={40}>
-          <Book3D book={toVisualBook(book)} width={146} rotationDeg={6} />
+          <Book3D book={visualBook} width={146} rotationDeg={6} interactive />
         </FlipIn>
       </View>
 

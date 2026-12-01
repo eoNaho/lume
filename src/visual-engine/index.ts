@@ -14,6 +14,7 @@ export * from './materials/MaterialSurface';
 export * from './renderers/BookSpine';
 export * from './renderers/Bookshelf';
 export * from './renderers/ShelfLedge';
+export * from './renderers/SkiaCoverFx';
 export * from './renderers/BookCover';
 export * from './renderers/Book3D';
 export * from './renderers/EditorialBanner';

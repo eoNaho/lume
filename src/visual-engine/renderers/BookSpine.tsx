@@ -21,10 +21,13 @@ import {
   useFont,
   vec,
 } from '@shopify/react-native-skia';
+import { usePrefs } from '@/core/prefs';
+import type { CoverEffect } from '@/theme/fx';
 import { FONT_ASSETS } from '../fonts';
 import { MaterialSurface } from '../materials/MaterialSurface';
 import { VISUAL_TOKENS } from '../tokens';
 import type { SpineSpec } from '../types';
+import { SkiaCoverFx } from './SkiaCoverFx';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -51,11 +54,18 @@ export interface BookSpineProps {
   liftDp?: number;
   /** Se true, permite alvo compacto (ex.: fileira de coleção), mantendo acessibilidade. */
   compact?: boolean;
+  /** Sobrescreve o desgaste procedural da lombada (padrão segue `prefs.coverEffect` em livros). */
+  coverEffect?: CoverEffect;
 }
 
 const PAD_X = 3;
 const PAD_TOP = 4;
 const PAD_BOTTOM = 6;
+
+// Cache em módulo das fontes Skia para que lombadas recém-montadas (ex.: Retrospectiva/Coleções)
+// renderizem o título já no frame 0, sem escalonamento assíncrono entre irmãs.
+let cachedVerticalFont: ReturnType<typeof useFont> = null;
+let cachedStackedFont: ReturnType<typeof useFont> = null;
 
 export const BookSpine = memo(function BookSpine({
   spec,
@@ -65,13 +75,20 @@ export const BookSpine = memo(function BookSpine({
   renderMaterial,
   liftDp = 8,
   compact = false,
+  coverEffect,
 }: BookSpineProps) {
   const { width: w, height: h, title, stackedLines, color, textColor, bands = 'none' } = spec;
   const reducedMotion = useReducedMotion();
+  const prefEffect = usePrefs((s) => s.prefs.coverEffect);
+  const activeEffect: CoverEffect = coverEffect ?? (spec.genreId ? 'none' : prefEffect);
 
   // Literata (fonte literária oficial do Lume) para desenho vetorial das lombadas no Canvas Skia
-  const verticalFont = useFont(FONT_ASSETS.LiterataMedium, 14.5);
-  const stackedFont = useFont(FONT_ASSETS.LiterataMedium, 11.5);
+  const loadedVertical = useFont(FONT_ASSETS.LiterataMedium, 14.5);
+  const loadedStacked = useFont(FONT_ASSETS.LiterataMedium, 11.5);
+  if (loadedVertical && !cachedVerticalFont) cachedVerticalFont = loadedVertical;
+  if (loadedStacked && !cachedStackedFont) cachedStackedFont = loadedStacked;
+  const verticalFont = loadedVertical ?? cachedVerticalFont;
+  const stackedFont = loadedStacked ?? cachedStackedFont;
 
   const translateY = useSharedValue(selected ? -liftDp : 0);
   const pressScale = useSharedValue(1);
@@ -258,6 +275,20 @@ export const BookSpine = memo(function BookSpine({
               color="rgba(234, 227, 215, 0.55)"
             />
           )}
+
+          {/* 2f. Patina/desgaste unificado conforme preferência CoverEffect */}
+          {activeEffect !== 'none' ? (
+            <SkiaCoverFx
+              effect={activeEffect}
+              kind="spine"
+              seed={spec.id}
+              x={x0}
+              y={y0}
+              width={w}
+              height={h}
+              radius={r}
+            />
+          ) : null}
 
           {/* 3. Título editorial serifado */}
           {stackedLayout && stackedFont ? (
