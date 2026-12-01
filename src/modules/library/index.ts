@@ -7,6 +7,6 @@ import { SeriesDetail } from './SeriesDetail';
 export default defineModule({
   id: 'library',
   collections: [COLL.books, COLL.collections],
-  tabs: [{ name: 'Library', title: 'Estante', icon: 'shelf', order: 1, component: LibraryScreen }],
+  tabs: [{ name: 'Library', title: 'Estante', titleKey: 'shell.tab.library', icon: 'shelf', order: 1, component: LibraryScreen }],
   slots: [{ slot: 'detail.actions', order: 8, component: SeriesDetail }],
 });

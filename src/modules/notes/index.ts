@@ -7,7 +7,7 @@ import { NotesScreen } from './NotesScreen';
 export default defineModule({
   id: 'notes',
   collections: [COLL.notes, COLL.books],
-  tabs: [{ name: 'Notes', title: 'Notas', icon: 'note', order: 4, component: NotesScreen }],
+  tabs: [{ name: 'Notes', title: 'Notas', titleKey: 'shell.tab.notes', icon: 'note', order: 4, component: NotesScreen }],
   screens: [{ name: 'SearchNote', component: NotesScreen }],
   slots: [{ slot: 'detail.actions', order: 15, component: ExportNotes }],
 });

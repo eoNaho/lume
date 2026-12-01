@@ -20,9 +20,10 @@ export function dayDiff(a: string, b: string): number {
 
 export const WEEKDAYS_PT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
-export function weekdayLetter(day: string): string {
+/** Letra do dia da semana. Passe as letras do idioma atual (`common.weekdays.letters`). */
+export function weekdayLetter(day: string, letters: string = WEEKDAYS_PT.join('')): string {
   const [y, m, d] = day.split('-').map(Number);
-  return WEEKDAYS_PT[new Date(y, m - 1, d).getDay()];
+  return letters[new Date(y, m - 1, d).getDay()] ?? '';
 }
 
 export function greeting(): string {

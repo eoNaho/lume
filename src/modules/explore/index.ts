@@ -6,5 +6,5 @@ import { ExploreScreen } from './ExploreScreen';
 export default defineModule({
   id: 'explore',
   collections: [COLL.books, COLL.collections, COLL.shelves],
-  tabs: [{ name: 'Explore', title: 'Explorar', icon: 'search', order: 2, component: ExploreScreen }],
+  tabs: [{ name: 'Explore', title: 'Explorar', titleKey: 'shell.tab.explore', icon: 'search', order: 2, component: ExploreScreen }],
 });

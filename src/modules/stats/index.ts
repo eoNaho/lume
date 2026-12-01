@@ -10,6 +10,6 @@ import { StatsScreen } from './StatsScreen';
 export default defineModule({
   id: 'stats',
   collections: [COLL.books, COLL.sessions],
-  tabs: [{ name: 'Stats', title: 'Estatísticas', icon: 'chart', order: 3, component: StatsScreen }],
+  tabs: [{ name: 'Stats', title: 'Estatísticas', titleKey: 'shell.tab.stats', icon: 'chart', order: 3, component: StatsScreen }],
   slots: [{ slot: 'home.body', order: 10, component: HomeProgress }],
 });

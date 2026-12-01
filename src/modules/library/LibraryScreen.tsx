@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Slot } from '@/core/Slot';
+import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { docStore } from '@/data/docStore';
@@ -23,15 +24,17 @@ import { toast } from '@/ui/Toast';
 import { BatchEditSheet } from './BatchEditSheet';
 
 const COVER_W = 74;
-const SORTS = ['Recentes', 'Título', 'Autor'] as const;
-const FILTERS = ['Todos', 'Lendo', 'Quero ler', 'Lidos', 'Favoritos'] as const;
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const byText = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
 
 export function LibraryScreen() {
   const nav = useNav();
+  const t = useT();
   const { c, accent } = useTheme();
   const books = useDocs<Book>(COLL.books);
+
+  const sorts = [t('library.sort.recent'), t('library.sort.title'), t('library.sort.author')];
+  const filters = [t('library.filter.all'), t('library.filter.reading'), t('library.filter.wantToRead'), t('library.filter.finished'), t('library.filter.favorites')];
 
   const [sort, setSort] = useState(0);
   const [query, setQuery] = useState('');
@@ -166,7 +169,7 @@ export function LibraryScreen() {
 
         {books.length > 1 ? (
           <Reveal i={1} style={{ alignItems: 'center', marginTop: 14 }}>
-            <Segmented options={[...SORTS]} index={sort} onChange={setSort} width={264} />
+            <Segmented options={sorts} index={sort} onChange={setSort} width={264} />
           </Reveal>
         ) : null}
         {bySeries || books.some((book) => seriesKey(book.series)) ? (
@@ -190,7 +193,7 @@ export function LibraryScreen() {
               />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {FILTERS.map((f, i) => {
+              {filters.map((f, i) => {
                 const on = i === filter;
                 return (
                   <PressableScale

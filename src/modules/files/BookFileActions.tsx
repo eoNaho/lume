@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { attachBookFile, deleteFromServer, downloadBook, hasLocalFile, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
 import { checkLibraryFile, downloadCatalogBook, libraryKey } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
@@ -14,6 +15,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 /** Encaixado em `detail.actions`: onde está o arquivo do livro (aparelho, servidor ou os dois). */
 export function BookFileActions({ book }: { book: Book }) {
   const { c } = useTheme();
+  const t = useT();
   const token = useServer((s) => s.token);
   const remote = useRemoteFiles((s) => s.files[book.id]);
   const progress = useRemoteFiles((s) => s.busy[book.id] ?? (book.libraryId ? s.busy[libraryKey(book.libraryId)] : undefined));
@@ -43,7 +45,7 @@ export function BookFileActions({ book }: { book: Book }) {
       setCheckingCopy(true);
       try {
         await checkLibraryFile(book.libraryId);
-        if (useServer.getState().token !== token) throw new Error('A sessão mudou. Tente liberar espaço de novo.');
+        if (useServer.getState().token !== token) throw new Error(t('files.sessionChanged'));
       } finally {
         setCheckingCopy(false);
       }
@@ -52,7 +54,7 @@ export function BookFileActions({ book }: { book: Book }) {
   });
 
   const inCatalog = !!book.libraryId;
-  const where = local && remote ? 'Neste aparelho e no servidor' : local && inCatalog ? 'Neste aparelho e no catálogo do servidor' : local ? 'Só neste aparelho' : remote ? 'Só no servidor' : inCatalog ? 'No catálogo do servidor' : 'Arquivo indisponível';
+  const where = local && remote ? t('files.where.deviceAndServer') : local && inCatalog ? t('files.where.deviceAndCatalog') : local ? t('files.where.deviceOnly') : remote ? t('files.where.serverOnly') : inCatalog ? t('files.where.catalog') : t('files.where.unavailable');
 
   return (
     <View style={{ gap: 10, marginTop: 14, backgroundColor: c.surface2, borderRadius: 20, padding: 14 }}>
@@ -66,7 +68,7 @@ export function BookFileActions({ book }: { book: Book }) {
       </View>
 
       {!local && !remote && !inCatalog ? (
-        <Button label={attaching ? 'Anexando…' : 'Anexar arquivo'} variant="accent"
+        <Button label={attaching ? t('files.attaching') : t('files.attach')} variant="accent"
           onPress={attaching ? undefined : () => {
             setAttaching(true);
             void run(async () => { await attachBookFile(book.id); }).finally(() => setAttaching(false));
@@ -74,21 +76,21 @@ export function BookFileActions({ book }: { book: Book }) {
       ) : null}
       {token ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {local && !remote && !inCatalog ? <Button label="Enviar ao servidor" icon="upload" variant="accent" size="sm" onPress={() => void run(() => uploadBook(book))} /> : null}
-          {!local && remote ? <Button label="Baixar para este aparelho" icon="download" variant="accent" size="sm" onPress={() => void run(() => downloadBook(book))} /> : null}
-          {!local && !remote && inCatalog ? <Button label="Baixar do catálogo" icon="download" variant="accent" size="sm" onPress={() => void run(async () => void (await downloadCatalogBook(book)))} /> : null}
+          {local && !remote && !inCatalog ? <Button label={t('files.upload')} icon="upload" variant="accent" size="sm" onPress={() => void run(() => uploadBook(book))} /> : null}
+          {!local && remote ? <Button label={t('files.download')} icon="download" variant="accent" size="sm" onPress={() => void run(() => downloadBook(book))} /> : null}
+          {!local && !remote && inCatalog ? <Button label={t('files.downloadCatalog')} icon="download" variant="accent" size="sm" onPress={() => void run(async () => void (await downloadCatalogBook(book)))} /> : null}
           {local && (remote || inCatalog) ? (
             <Button
-              label={checkingCopy ? 'Verificando cópia…' : 'Liberar espaço'}
+              label={checkingCopy ? t('files.checkingCopy') : t('files.freeSpace')}
               variant="ghost"
               size="sm"
               onPress={checkingCopy ? undefined : () => void freeSpace()}
             />
           ) : null}
-          {remote ? <Button label="Remover do servidor" variant="ghost" size="sm" onPress={() => void run(() => deleteFromServer(book))} /> : null}
+          {remote ? <Button label={t('files.removeServer')} variant="ghost" size="sm" onPress={() => void run(() => deleteFromServer(book))} /> : null}
         </View>
       ) : (
-        <Text variant="small" color="dim">Entre em Ajustes para guardar este livro no seu servidor.</Text>
+        <Text variant="small" color="dim">{t('files.signInHint')}</Text>
       )}
       {error ? <Text variant="small" color="accent">{error}</Text> : null}
     </View>

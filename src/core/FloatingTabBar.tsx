@@ -4,6 +4,7 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
+import { useT } from '@/core/i18n';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { settle } from '@/ui/motion';
@@ -17,6 +18,7 @@ const THUMB = 48;
 /** Barra flutuante. As abas e os ícones vêm do registro, então módulo novo com `tabs` aparece aqui sozinho. */
 export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const { c, accent } = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const specs = registry.tabs();
   const [width, setWidth] = useState(0);
@@ -74,13 +76,14 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       ) : null}
       {state.routes.map((route, i) => {
         const spec = specs.find((s) => s.name === route.name);
+        const label = spec?.titleKey ? t(spec.titleKey) : (spec?.title ?? route.name);
         const focused = state.index === i;
         return (
           <PressableScale
             key={route.key}
             accessibilityRole="tab"
-            accessibilityLabel={spec?.title ?? route.name}
-            accessibilityHint={focused ? 'Aba atual' : `Abrir ${spec?.title ?? route.name}`}
+            accessibilityLabel={label}
+            accessibilityHint={focused ? t('common.a11y.currentTab') : t('common.a11y.openTab', { name: label })}
             accessibilityState={{ selected: focused }}
             pressedScale={0.88}
             onPress={() => {

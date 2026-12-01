@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { IconName } from '@/ui/Icon';
 import type { Book, HighlightColor, Note, PdfHighlightRange } from '@/domain/types';
 import type { ReaderTheme } from '@/theme/tokens';
+import type { MessageKey } from './i18n/core';
 
 /**
  * ============================================================
@@ -15,7 +16,10 @@ import type { ReaderTheme } from '@/theme/tokens';
 /** Aba da barra inferior. */
 export interface TabSpec {
   name: string;
+  /** Rótulo de reserva. Telas usam `titleKey`; o teste de módulos confere que existe. */
   title: string;
+  /** Chave do rótulo em `@/core/i18n`. */
+  titleKey?: MessageKey;
   icon: IconName;
   /** Posição na barra (menor = mais à esquerda). */
   order: number;

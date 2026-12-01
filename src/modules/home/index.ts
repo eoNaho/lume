@@ -9,5 +9,5 @@ import { HomeScreen } from './HomeScreen';
 export default defineModule({
   id: 'home',
   collections: [COLL.books],
-  tabs: [{ name: 'Home', title: 'Início', icon: 'home', order: 0, component: HomeScreen }],
+  tabs: [{ name: 'Home', title: 'Início', titleKey: 'shell.tab.home', icon: 'home', order: 0, component: HomeScreen }],
 });

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { Slot } from '@/core/Slot';
-import { greeting } from '@/core/date';
+import { greetingKey } from '@/core/i18n';
+import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -17,6 +18,7 @@ import { Text } from '@/ui/Text';
 
 export function HomeScreen() {
   const nav = useNav();
+  const t = useT();
   const { c, accent } = useTheme();
   const name = usePrefs((s) => s.prefs.name);
   const books = useDocs<Book>(COLL.books);
@@ -35,14 +37,14 @@ export function HomeScreen() {
       <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <PressableScale
           onPress={() => nav.navigate('Settings', {})}
-          accessibilityLabel="Abrir configurações"
+          accessibilityLabel={t('home.openSettings')}
           style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text weight={800} size={18} color="onAccent">{name.slice(0, 1).toUpperCase()}</Text>
         </PressableScale>
         <View style={{ flex: 1 }}>
-          <Text variant="title">{greeting()}, {name}!</Text>
-          <Text variant="small" color="dim">O que vamos ler hoje?</Text>
+          <Text variant="title">{t(greetingKey(new Date().getHours()))}, {name}!</Text>
+          <Text variant="small" color="dim">{t('home.subtitle')}</Text>
         </View>
         <Slot name="home.header" />
       </Reveal>
@@ -51,15 +53,15 @@ export function HomeScreen() {
         <Reveal i={1}>
           <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 18, flexDirection: 'row', gap: 14 }}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text variant="label" color="faint">Continuar lendo</Text>
+              <Text variant="label" color="faint">{t('home.continueReading')}</Text>
               <Text variant="headline" numberOfLines={2}>{current.title}</Text>
               <Text variant="small" color="dim">{current.author}</Text>
               <Text variant="body" weight={700} style={{ marginTop: 8 }}>
-                {current.read} / {current.pages} páginas
+                {t('home.pagesRead', { read: current.read, total: current.pages })}
               </Text>
               <View style={{ flex: 1 }} />
               <Button
-                label="Continuar leitura"
+                label={t('home.continueButton')}
                 variant="light"
                 size="sm"
                 style={{ alignSelf: 'flex-start', marginTop: 10 }}
@@ -67,7 +69,7 @@ export function HomeScreen() {
               />
             </View>
             <PressableScale
-              accessibilityLabel={`Ver detalhes de ${current.title}`}
+              accessibilityLabel={t('home.seeDetails', { title: current.title })}
               onPress={() => nav.navigate('BookDetail', { bookId: current.id })}
             >
               <Cover cover={current.cover} thumb={current.thumb} title={current.title} author={current.author} width={104} />
@@ -78,19 +80,19 @@ export function HomeScreen() {
               <ProgressBar value={progressOf(current)} />
             </View>
             <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
-              <Text variant="caption" weight={800} color="onAccent">{Math.round(progressOf(current) * 100)}%</Text>
+              <Text variant="caption" weight={800} color="onAccent">{t('common.units.percent', { n: Math.round(progressOf(current) * 100) })}</Text>
             </View>
           </View>
         </Reveal>
       ) : (
         <Reveal i={1}>
           <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 20, gap: 6 }}>
-            <Text variant="title">{books.length === 0 ? 'Sua estante está vazia' : 'Nenhum livro em andamento'}</Text>
+            <Text variant="title">{books.length === 0 ? t('home.emptyTitle') : t('home.noCurrentTitle')}</Text>
             <Text variant="small" color="dim">
-              {books.length === 0 ? 'Importe um EPUB, PDF, CBZ ou TXT pela Estante para começar a ler.' : 'Abra um livro da estante para começar a ler.'}
+              {books.length === 0 ? t('home.emptyHint') : t('home.noCurrentHint')}
             </Text>
             {books.length === 0 ? (
-              <Button label="Abrir a estante" variant="accent" size="sm" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />
+              <Button label={t('home.openLibrary')} variant="accent" size="sm" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />
             ) : null}
           </View>
         </Reveal>
@@ -101,8 +103,8 @@ export function HomeScreen() {
       {want.length > 0 ? (
         <Reveal i={5}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Text variant="title" size={15}>Quero ler</Text>
-            <Button label="Ver estante →" size="sm" onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />
+            <Text variant="title" size={15}>{t('home.wantToRead')}</Text>
+            <Button label={t('home.seeLibrary')} size="sm" onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {want.slice(0, 4).map((b) => (

@@ -1,0 +1,42 @@
+import type { Dict } from '../../types';
+
+/** Backup, restauração e importação de CSV. */
+export const backupPt = {
+  'backup.title': 'BACKUP',
+  'backup.hint': 'Salva livros, notas, horas lidas, coleções e temas num arquivo. Os arquivos dos livros não entram: guarde-os no servidor ou no próprio aparelho.',
+  'backup.wait': 'Aguarde…',
+  'backup.export': 'Exportar backup',
+  'backup.restore': 'Restaurar de arquivo',
+  'backup.exportError': 'Não deu para exportar',
+  'backup.restoreError': 'Não deu para restaurar',
+  'backup.empty': 'O backup está vazio.',
+  'backup.shareUnavailable': 'Compartilhar não está disponível neste aparelho.',
+  'backup.shareTitle': 'Backup do Lume',
+  'backup.restore.title': 'Restaurar backup?',
+  'backup.restore.body': ({ n }) =>
+    `${n} ${Number(n) === 1 ? 'item será mesclado' : 'itens serão mesclados'} com o que você tem. Itens com o mesmo código são substituídos pelos do backup; nada é apagado.`,
+  'backup.restore.confirm': 'Restaurar',
+  'backup.restore.done': ({ n }) => `${n} ${Number(n) === 1 ? 'item restaurado' : 'itens restaurados'}`,
+  'backup.folderError': 'Não consegui escolher a pasta',
+  'backup.frequencyError': 'Não consegui salvar a frequência',
+  'backup.disableError': 'Não consegui desativar',
+  'backup.csv.hint': 'Importar livros de um CSV. Você pode anexar os arquivos nos detalhes de cada livro.',
+  'backup.csv.import': ({ source }) => `Importar CSV de ${source}`,
+  'backup.csv.none': 'Nenhum livro novo na planilha',
+  'backup.csv.done': ({ n, skipped }) =>
+    `${n} ${Number(n) === 1 ? 'livro importado' : 'livros importados'}${Number(skipped) > 0 ? ` · ${skipped} ${Number(skipped) === 1 ? 'pulado' : 'pulados'}` : ''}`,
+  'backup.csvError': 'Não deu para importar a planilha',
+  'backup.auto.title': 'Backup automático',
+  'backup.auto.hint': 'O Android agenda a cópia quando o intervalo passa. O Lume também verifica ao abrir. Quem tem acesso à pasta pode ler os arquivos JSON.',
+  'backup.auto.last': ({ date }) => `Último backup em ${date}`,
+  'backup.auto.daily': 'Diário',
+  'backup.auto.everyDays': ({ n }) => `A cada ${n} dias`,
+  'backup.auto.changeFolder': 'Trocar pasta',
+  'backup.auto.chooseFolder': 'Escolher pasta',
+  'backup.auto.saving': 'Salvando…',
+  'backup.auto.saveNow': 'Salvar agora',
+  'backup.auto.disable': 'Desativar',
+  'backup.auto.folderMissing': 'Pasta indisponível',
+  'backup.auto.saveError': 'Não consegui salvar o backup. Verifique o espaço e o acesso à pasta escolhida.',
+  'backup.auto.scheduleError': 'O Android não aceitou o agendamento. O Lume verifica a pasta ao abrir.',
+} satisfies Dict;

@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { useTheme } from '@/theme/useTheme';
+import { useT } from '@/core/i18n';
 import { ToastHost } from '@/ui/Toast';
 import { FloatingTabBar } from './FloatingTabBar';
 import { registry } from './registry';
@@ -13,14 +14,15 @@ const Stack = createNativeStackNavigator();
 
 function Tabs() {
   const { c } = useTheme();
+  const t = useT();
   const tabs = registry.tabs();
   return (
     <Tab.Navigator
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}
     >
-      {tabs.map((t) => (
-        <Tab.Screen key={t.name} name={t.name} component={t.component} options={{ title: t.title }} />
+      {tabs.map((tab) => (
+        <Tab.Screen key={tab.name} name={tab.name} component={tab.component} options={{ title: tab.titleKey ? t(tab.titleKey) : tab.title }} />
       ))}
     </Tab.Navigator>
   );

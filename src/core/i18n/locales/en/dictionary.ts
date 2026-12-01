@@ -1,0 +1,56 @@
+import type { LocaleDict } from '../../core';
+
+/** Dicionário e vocabulário: importação, consulta e palavras guardadas. */
+export const dictionaryEn: LocaleDict = {
+  'dictionary.section': 'Dictionary',
+  'dictionary.intro': 'Select a word in the reader to see its definition. Offline dictionaries work without internet and nothing leaves your device.',
+  'dictionary.offline': 'Offline dictionaries',
+  'dictionary.empty': 'None imported yet. Accepts JSON ({"word": "definition"}) or text with word, TAB and definition.',
+  'dictionary.words': ({ n }) => `${n} ${Number(n) === 1 ? 'word' : 'words'}`,
+  'dictionary.importing': 'Importing…',
+  'dictionary.importFile': 'Import file',
+  'dictionary.importLink': 'Import from a link',
+  'dictionary.a11y.remove': ({ name }) => `Remove the ${name} dictionary`,
+  'dictionary.downloading': 'Downloading…',
+  'dictionary.import': 'Import',
+  'dictionary.error.import': 'Could not import the dictionary',
+  'dictionary.error.link': 'Could not import from the link',
+  'dictionary.toast.imported': ({ name, n }) => `${name}: ${n} ${Number(n) === 1 ? 'word' : 'words'}`,
+
+  'dictionary.online': 'Look up online',
+  'dictionary.onlineHint': 'The selected word is sent to Dicionário Aberto (Portuguese) and to wiktionary.org. When off, only if you ask for it in the sheet.',
+  'dictionary.a11y.online': 'Automatically look up online dictionaries',
+  'dictionary.edition': 'Definition language',
+  'dictionary.vocabulary': ({ n }) => `Vocabulary · ${n} ${Number(n) === 1 ? 'word' : 'words'}`,
+
+  'dictionary.sheet.title': 'Import from a link',
+  'dictionary.sheet.body': 'Paste the link to a JSON or text file (word, TAB, definition). GitHub links work: open the file on GitHub and copy the address.',
+  'dictionary.sheet.placeholder': 'https://github.com/…/dictionary.json',
+  'dictionary.sheet.a11y': 'Dictionary link',
+
+  'dictionary.searching': 'Searching…',
+  'dictionary.source': ({ name }) => `Source: ${name}`,
+  'dictionary.notFound': ({ word }) => `I could not find "${word}".`,
+  'dictionary.notFound.online': 'No imported dictionary or online source has this word.',
+  'dictionary.notFound.offline': 'No offline dictionary has this word. Import one in Settings or look it up online.',
+  'dictionary.consulting': 'Looking up…',
+  'dictionary.consultOnline': 'Look up online',
+  'dictionary.savedInVocab': 'Saved to vocabulary',
+  'dictionary.saveToVocab': 'Save to vocabulary',
+
+  'dictionary.vocabTitle': 'Vocabulary',
+  'dictionary.vocabEmpty': 'Nothing saved yet. Select a word in the reader and tap “Save to vocabulary”.',
+  'dictionary.vocabGone': 'This word is no longer in your vocabulary.',
+  'dictionary.a11y.removeWord': ({ word }) => `Remove ${word}`,
+
+  'dictionary.who.dicionarioAberto': 'Dicionário Aberto',
+  'dictionary.who.wiktionary': 'Wiktionary',
+  'dictionary.error.link404': 'The link does not exist (404). Check the address.',
+  'dictionary.error.http': ({ status }) => `The server responded ${status}.`,
+  'dictionary.error.size': ({ mb, max }) => `The file is ${mb} MB; the limit is ${max} MB.`,
+  'dictionary.error.tooBig': 'The file is too big to import.',
+  'dictionary.error.timeout': 'The download took too long.',
+  'dictionary.error.source': ({ who, status }) => `${who} responded ${status}.`,
+  'dictionary.error.sourceTimeout': ({ who }) => `${who} took too long to respond.`,
+  'dictionary.error.lookup': 'I could not look up the Wiktionary.',
+};

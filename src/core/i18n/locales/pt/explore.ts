@@ -1,0 +1,50 @@
+import type { Dict } from '../../types';
+
+/** Explorar, prateleiras inteligentes e filtros. */
+export const explorePt = {
+  'explore.title': 'Explorar',
+  'explore.searchPlaceholder': 'Título, autor, gênero, série ou tag',
+  'explore.searchLabel': 'Buscar livros',
+  'explore.shelves': 'Prateleiras inteligentes',
+  'explore.newShelf': 'Nova prateleira',
+  'explore.editShelf': 'Editar prateleira',
+  'explore.noShelf': 'Sem prateleira',
+  'explore.shelfHint': 'Salve um filtro para reunir livros automaticamente.',
+  'explore.series': 'Séries',
+  'explore.allSeries': 'Todas',
+  'explore.results': 'Resultados',
+  'explore.trending': 'Em alta',
+  'explore.booksCount': ({ n }) => `${n} ${Number(n) === 1 ? 'livro' : 'livros'}`,
+  'explore.emptyShelf': 'Nenhum livro corresponde aos filtros desta prateleira.',
+  'explore.empty': 'Nenhum livro encontrado.',
+  'explore.bookA11y': ({ title, author }) => `${title}, de ${author}`,
+  'explore.volume': ({ n }) => `Volume ${n}`,
+  'explore.lists': 'Listas para você',
+  'explore.listA11y': ({ name, n, folder }) => `${folder ? `${folder}, ` : ''}${name}, ${n} ${Number(n) === 1 ? 'livro' : 'livros'}`,
+
+  'explore.status.unread': 'Quero ler',
+  'explore.status.reading': 'Lendo',
+  'explore.status.finished': 'Lidos',
+  'explore.any': 'Qualquer',
+  'explore.choiceA11y': ({ label, name }) => `${label}: ${name}`,
+
+  'explore.field.name': 'Nome',
+  'explore.field.genre': 'Gênero',
+  'explore.field.tag': 'Tag',
+  'explore.field.series': 'Série',
+  'explore.field.namePlaceholder': 'Nome da prateleira',
+  'explore.filter.status': 'Status',
+  'explore.filter.format': 'Formato',
+  'explore.filter.minRating': 'Nota mínima',
+  'explore.matchCount': ({ n }) => `${n} ${Number(n) === 1 ? 'livro combina' : 'livros combinam'} com os filtros.`,
+  'explore.saveShelf': 'Salvar prateleira',
+  'explore.deleteShelf': 'Apagar prateleira',
+  'explore.keepShelf': 'Manter prateleira',
+  'explore.deleteShelfTitle': 'Apagar prateleira?',
+  'explore.deleteShelfBody': 'Apenas o filtro salvo será apagado. Os livros continuam na estante.',
+  'explore.delete': 'Apagar',
+  'explore.saveError': 'Não consegui salvar a prateleira.',
+  'explore.deleteError': 'Não consegui apagar a prateleira.',
+} satisfies Dict;
+
+export type ExploreKey = keyof typeof explorePt;

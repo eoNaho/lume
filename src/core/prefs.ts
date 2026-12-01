@@ -4,11 +4,14 @@ import { DEFAULT_ACCENT, type ThemeMode } from '@/theme/tokens';
 import type { CoverEffect } from '@/theme/fx';
 import type { HighlightColor } from '@/domain/types';
 import type { ReaderFont } from './module';
+import type { LocalePref } from './i18n/core';
 
 /** Preferências do usuário. Ficam na coleção "settings", então também sincronizam. */
 export interface Prefs extends Doc {
   id: 'prefs';
   name: string;
+  /** Idioma dos textos do app. `system` segue o aparelho. */
+  locale: LocalePref;
   mode: ThemeMode;
   accent: string;
   readerFont: ReaderFont;
@@ -58,6 +61,7 @@ export interface Prefs extends Doc {
 export const defaultPrefs: Prefs = {
   id: 'prefs',
   name: 'Leitor',
+  locale: 'system',
   mode: 'amoled',
   accent: DEFAULT_ACCENT,
   readerFont: 'sans',

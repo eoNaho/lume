@@ -1,0 +1,56 @@
+import type { LocaleDict } from '../../core';
+
+/** Dicionário e vocabulário: importação, consulta e palavras guardadas. */
+export const dictionaryEs: LocaleDict = {
+  'dictionary.section': 'Diccionario',
+  'dictionary.intro': 'Selecciona una palabra en el lector para ver la definición. Los diccionarios sin conexión funcionan sin internet y nada sale del dispositivo.',
+  'dictionary.offline': 'Diccionarios sin conexión',
+  'dictionary.empty': 'Ninguno importado. Acepta JSON ({"palabra": "definición"}) o texto con palabra, TAB y definición.',
+  'dictionary.words': ({ n }) => `${n} ${Number(n) === 1 ? 'palabra' : 'palabras'}`,
+  'dictionary.importing': 'Importando…',
+  'dictionary.importFile': 'Importar archivo',
+  'dictionary.importLink': 'Importar desde un enlace',
+  'dictionary.a11y.remove': ({ name }) => `Quitar el diccionario ${name}`,
+  'dictionary.downloading': 'Descargando…',
+  'dictionary.import': 'Importar',
+  'dictionary.error.import': 'No se pudo importar el diccionario',
+  'dictionary.error.link': 'No se pudo importar desde el enlace',
+  'dictionary.toast.imported': ({ name, n }) => `${name}: ${n} ${Number(n) === 1 ? 'palabra' : 'palabras'}`,
+
+  'dictionary.online': 'Consultar en línea',
+  'dictionary.onlineHint': 'La palabra seleccionada se envía al Dicionário Aberto (portugués) y a wiktionary.org. Desactivado, solo cuando lo pidas en la hoja.',
+  'dictionary.a11y.online': 'Consultar diccionarios en línea automáticamente',
+  'dictionary.edition': 'Idioma de las definiciones',
+  'dictionary.vocabulary': ({ n }) => `Vocabulario · ${n} ${Number(n) === 1 ? 'palabra' : 'palabras'}`,
+
+  'dictionary.sheet.title': 'Importar desde un enlace',
+  'dictionary.sheet.body': 'Pega el enlace de un archivo JSON o de texto (palabra, TAB, definición). Los enlaces de GitHub funcionan: abre el archivo en GitHub y copia la dirección.',
+  'dictionary.sheet.placeholder': 'https://github.com/…/diccionario.json',
+  'dictionary.sheet.a11y': 'Enlace del diccionario',
+
+  'dictionary.searching': 'Buscando…',
+  'dictionary.source': ({ name }) => `Fuente: ${name}`,
+  'dictionary.notFound': ({ word }) => `No encontré "${word}".`,
+  'dictionary.notFound.online': 'Ningún diccionario importado ni las fuentes en línea tienen esta palabra.',
+  'dictionary.notFound.offline': 'Ningún diccionario sin conexión tiene esta palabra. Importa uno en Ajustes o consulta en línea.',
+  'dictionary.consulting': 'Consultando…',
+  'dictionary.consultOnline': 'Consultar en línea',
+  'dictionary.savedInVocab': 'Guardada en el vocabulario',
+  'dictionary.saveToVocab': 'Guardar en el vocabulario',
+
+  'dictionary.vocabTitle': 'Vocabulario',
+  'dictionary.vocabEmpty': 'Nada guardado todavía. Selecciona una palabra en el lector y toca “Guardar en el vocabulario”.',
+  'dictionary.vocabGone': 'Esta palabra ya no está en el vocabulario.',
+  'dictionary.a11y.removeWord': ({ word }) => `Quitar ${word}`,
+
+  'dictionary.who.dicionarioAberto': 'El Dicionário Aberto',
+  'dictionary.who.wiktionary': 'El Wiktionary',
+  'dictionary.error.link404': 'El enlace no existe (404). Revisa la dirección.',
+  'dictionary.error.http': ({ status }) => `El servidor respondió ${status}.`,
+  'dictionary.error.size': ({ mb, max }) => `El archivo tiene ${mb} MB; el límite es ${max} MB.`,
+  'dictionary.error.tooBig': 'El archivo es demasiado grande para importar.',
+  'dictionary.error.timeout': 'La descarga tardó demasiado.',
+  'dictionary.error.source': ({ who, status }) => `${who} respondió ${status}.`,
+  'dictionary.error.sourceTimeout': ({ who }) => `${who} tardó demasiado en responder.`,
+  'dictionary.error.lookup': 'No pude consultar el Wiktionary.',
+};
