@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from 'fastify';
 import { scheduleBackups } from './backup.js';
 import { loadConfig, type Config } from './config.js';
 import { openDb, type DB } from './db.js';
@@ -32,10 +32,12 @@ export async function buildApp(overrides: Partial<Config> = {}, opts: { logger?:
   const app = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
     // Fastify registra a URL bruta, inclusive em 404. Suprime o log de URLs com credenciais.
-    disableRequestLogging: (request) => {
-      const query = request.url?.indexOf('?') ?? -1;
-      return query >= 0 && new URLSearchParams(request.url.slice(query + 1)).has('token');
-    },
+    logController: new class extends LogController {
+      isLogDisabled(request: FastifyRequest) {
+        const query = request.url.indexOf('?');
+        return query >= 0 && new URLSearchParams(request.url.slice(query + 1)).has('token');
+      }
+    }(),
     // Atrás do Tailscale Serve/Funnel ou de um proxy, o IP real vem no cabeçalho.
     trustProxy: true,
     bodyLimit: 1024 * 1024,
