@@ -21,6 +21,7 @@ const ICONS = {
   heart: { d: ['M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z'] },
   bell: { d: ['M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10 21h4'] },
   plus: { d: ['M12 5v14M5 12h14'] },
+  minus: { d: ['M5 12h14'] },
   check: { d: ['M5 12l5 5 9-10'] },
   bookmark: { d: ['M6 3h12v18l-6-4-6 4z'] },
   play: { d: ['M7 4l13 8-13 8z'], fill: true },

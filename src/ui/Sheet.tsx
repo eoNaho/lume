@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, View } from 'react-native';
+import { useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '@/theme/useTheme';
@@ -12,6 +13,12 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const dismissPan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) => gesture.dy > 6 && gesture.dy > Math.abs(gesture.dx) * 1.2,
+    onPanResponderRelease: (_event, gesture) => {
+      if (gesture.dy > 72 || gesture.vy > 0.8) onClose();
+    },
+  }), [onClose]);
   return (
     <Modal visible={open} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -32,7 +39,9 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             borderColor: c.surface3,
           }}
         >
-          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.surface3 }} />
+          <View {...dismissPan.panHandlers} accessible={false} style={{ alignSelf: 'center', width: 64, height: 28, marginTop: -10, marginBottom: -6, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.surface3 }} />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text variant="headline" accessibilityRole="header" size={24} maxFontSizeMultiplier={0} style={{ flex: 1 }}>{title}</Text>
             <IconButton icon="close" label="Fechar" tone="ghost" onPress={onClose} />

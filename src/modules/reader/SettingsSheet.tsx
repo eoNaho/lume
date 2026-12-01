@@ -83,7 +83,7 @@ export function SettingsSheet({ open, onClose, format }: Props) {
 
   return (
     <Sheet open={open} title="Ajustes de leitura" onClose={onClose}>
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
         {reflows ? <>
         <Text variant="label" color="faint" style={{ marginTop: 6 }}>Fonte</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
@@ -105,8 +105,9 @@ export function SettingsSheet({ open, onClose, format }: Props) {
           })}
         </View>
 
+        <Text variant="label" color="faint" style={{ marginTop: 22 }}>Parágrafo</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 }}>
-          <IconButton icon="close" label="Diminuir fonte" size={44} onPress={() => set({ readerSize: step(prefs.readerSize, -1, READER_MIN_SIZE, READER_MAX_SIZE, 0) })} />
+          <IconButton icon="minus" label="Diminuir fonte" size={44} onPress={() => set({ readerSize: step(prefs.readerSize, -1, READER_MIN_SIZE, READER_MAX_SIZE, 0) })} />
           <View style={{ flex: 1, gap: 6 }}>
             <ProgressBar value={sizePct} height={4} delay={0} color={accent} />
             <Text variant="caption" color="dim" align="center">Tamanho {prefs.readerSize}</Text>
@@ -115,19 +116,20 @@ export function SettingsSheet({ open, onClose, format }: Props) {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
-          <IconButton icon="close" label="Diminuir entrelinha" size={44} onPress={() => set({ readerLineSpacing: step(prefs.readerLineSpacing, -0.1, 1.2, 2.4) })} />
+          <IconButton icon="minus" label="Diminuir entrelinha" size={44} onPress={() => set({ readerLineSpacing: step(prefs.readerLineSpacing, -0.1, 1.2, 2.4) })} />
           <Text variant="caption" color="dim" align="center" style={{ flex: 1 }}>Entrelinha {prefs.readerLineSpacing.toLocaleString('pt-BR')}</Text>
           <IconButton icon="plus" label="Aumentar entrelinha" size={44} onPress={() => set({ readerLineSpacing: step(prefs.readerLineSpacing, 0.1, 1.2, 2.4) })} />
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
-          <IconButton icon="close" label="Diminuir margem" size={44} onPress={() => set({ readerMargin: step(prefs.readerMargin, -4, READER_MIN_MARGIN, READER_MAX_MARGIN, 0) })} />
+          <IconButton icon="minus" label="Diminuir margem" size={44} onPress={() => set({ readerMargin: step(prefs.readerMargin, -4, READER_MIN_MARGIN, READER_MAX_MARGIN, 0) })} />
           <View style={{ flex: 1, gap: 6 }}>
             <ProgressBar value={marginPct} height={4} delay={0} color={accent} />
             <Text variant="caption" color="dim" align="center">Margem {prefs.readerMargin}</Text>
           </View>
           <IconButton icon="plus" label="Aumentar margem" size={44} onPress={() => set({ readerMargin: step(prefs.readerMargin, 4, READER_MIN_MARGIN, READER_MAX_MARGIN, 0) })} />
         </View>
+        <Text variant="label" color="faint" style={{ marginTop: 22 }}>Layout</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
           <Text variant="small" style={{ flex: 1 }}>Texto justificado</Text>
           <Switch accessibilityLabel="Texto justificado" value={prefs.readerJustify} onValueChange={(readerJustify) => set({ readerJustify })} />
@@ -149,12 +151,12 @@ export function SettingsSheet({ open, onClose, format }: Props) {
           <Switch accessibilityLabel="Duas colunas" value={prefs.readerColumns === 2} onValueChange={(on) => set({ readerColumns: on ? 2 : 1 })} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <IconButton icon="close" label="Diminuir recuo" size={44} onPress={() => set({ readerIndent: step(prefs.readerIndent, -0.2, 0, 2) })} />
+          <IconButton icon="minus" label="Diminuir recuo" size={44} onPress={() => set({ readerIndent: step(prefs.readerIndent, -0.2, 0, 2) })} />
           <Text variant="caption" color="dim" align="center" style={{ flex: 1 }}>Recuo {prefs.readerIndent.toLocaleString('pt-BR')}</Text>
           <IconButton icon="plus" label="Aumentar recuo" size={44} onPress={() => set({ readerIndent: step(prefs.readerIndent, 0.2, 0, 2) })} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <IconButton icon="close" label="Diminuir espaço entre parágrafos" size={44} onPress={() => set({ readerParagraphGap: step(prefs.readerParagraphGap, -0.1, 0.3, 1.8) })} />
+          <IconButton icon="minus" label="Diminuir espaço entre parágrafos" size={44} onPress={() => set({ readerParagraphGap: step(prefs.readerParagraphGap, -0.1, 0.3, 1.8) })} />
           <Text variant="caption" color="dim" align="center" style={{ flex: 1 }}>Parágrafos {prefs.readerParagraphGap.toLocaleString('pt-BR')}</Text>
           <IconButton icon="plus" label="Aumentar espaço entre parágrafos" size={44} onPress={() => set({ readerParagraphGap: step(prefs.readerParagraphGap, 0.1, 0.3, 1.8) })} />
         </View>
@@ -163,7 +165,7 @@ export function SettingsSheet({ open, onClose, format }: Props) {
         {pdf ? (
           <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
-            <IconButton icon="close" label="Diminuir zoom" size={44} onPress={() => set({ readerPdfZoom: step(prefs.readerPdfZoom, -0.1, READER_MIN_ZOOM, READER_MAX_ZOOM) })} />
+            <IconButton icon="minus" label="Diminuir zoom" size={44} onPress={() => set({ readerPdfZoom: step(prefs.readerPdfZoom, -0.1, READER_MIN_ZOOM, READER_MAX_ZOOM) })} />
             <View style={{ flex: 1, gap: 6 }}>
               <ProgressBar value={zoomPct} height={4} delay={0} color={accent} />
               <Text variant="caption" color="dim" align="center">Zoom {Math.round(prefs.readerPdfZoom * 100)}%</Text>
@@ -236,7 +238,7 @@ export function SettingsSheet({ open, onClose, format }: Props) {
         {brightness !== null ? <>
           <Text variant="label" color="faint" style={{ marginTop: 18 }}>Brilho da tela</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
-            <IconButton icon="close" label="Diminuir brilho" size={44} onPress={() => changeBrightness(-0.1)} />
+            <IconButton icon="minus" label="Diminuir brilho" size={44} onPress={() => changeBrightness(-0.1)} />
             <View style={{ flex: 1, gap: 6 }}>
               <ProgressBar value={brightness} height={4} delay={0} color={accent} />
               <Text variant="caption" color="dim" align="center">{Math.round(brightness * 100)}%</Text>
