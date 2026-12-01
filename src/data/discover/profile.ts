@@ -16,17 +16,36 @@ export function titleAuthorKey(title: string, author: string): string {
   return `${foldText(title)}|${foldText(author)}`;
 }
 
+export interface DismissedSeed {
+  id: string;
+  title?: string;
+  author?: string;
+}
+
 /**
  * Constrói o perfil de leitura 100% localmente a partir da estante do usuário.
  * Pesa favoritos, notas altas, livros terminados e em andamento; indexa tudo que já está
- * na estante para nunca recomendar um livro repetido.
+ * na estante (e o que foi dispensado com "Não tenho interesse") para nunca repetir.
  */
-export function buildTasteProfile(books: readonly Book[]): TasteProfile {
+export function buildTasteProfile(
+  books: readonly Book[],
+  dismissed: readonly DismissedSeed[] = [],
+): TasteProfile {
   const genreWeights = new Map<string, { label: string; weight: number }>();
   const authorWeights = new Map<string, { author: string; weight: number }>();
   const ownedIsbns = new Set<string>();
   const ownedTitleAuthors = new Set<string>();
   const ownedTitles = new Set<string>();
+  const dismissedIds = new Set<string>();
+  const dismissedKeys = new Set<string>();
+
+  for (const item of dismissed) {
+    if (item.id) dismissedIds.add(item.id);
+    if (item.title) {
+      const k = titleAuthorKey(item.title, item.author ?? '');
+      if (k !== '|') dismissedKeys.add(k);
+    }
+  }
 
   let pageSum = 0;
   let pageCount = 0;
@@ -85,21 +104,42 @@ export function buildTasteProfile(books: readonly Book[]): TasteProfile {
     ownedIsbns,
     ownedTitleAuthors,
     ownedTitles,
+    dismissedIds,
+    dismissedKeys,
     hasHistory: books.length > 0,
   };
 }
 
-/** Verifica se o livro candidato já está na estante do usuário (por ISBN ou título/autor). */
+/**
+ * Escolhe o livro âncora mais relevante da estante para a prateleira "Porque você leu [Livro]".
+ * Prioriza favoritos / bem avaliados / recentemente terminados ou lidos.
+ */
+export function pickAnchorBook(books: readonly Book[]): Book | null {
+  const candidates = books.filter((b) => !(b.rating > 0 && b.rating <= 2) && b.title.trim().length > 0);
+  if (!candidates.length) return null;
+  return [...candidates].sort((a, b) => {
+    const score = (x: Book) =>
+      (x.favorite ? 4 : 0) +
+      (x.finishedAt ? 2.5 : x.read > 0 ? 1.5 : 0) +
+      (x.rating >= 4 ? x.rating * 0.6 : 0);
+    const diff = score(b) - score(a);
+    if (Math.abs(diff) > 0.01) return diff;
+    return (b.finishedAt ?? b.lastReadAt ?? b.addedAt) - (a.finishedAt ?? a.lastReadAt ?? a.addedAt);
+  })[0];
+}
+
+/** Verifica se o livro candidato já está na estante ou foi dispensado pelo usuário. */
 export function isBookOwned(
-  candidate: Pick<RecommendedBook, 'isbn' | 'title' | 'author'>,
+  candidate: Pick<RecommendedBook, 'isbn' | 'title' | 'author'> & { id?: string },
   profile: TasteProfile,
 ): boolean {
+  if (candidate.id && profile.dismissedIds.has(candidate.id)) return true;
   if (candidate.isbn) {
     const norm = normalizeIsbn(candidate.isbn);
     if (norm && profile.ownedIsbns.has(norm)) return true;
   }
   const ta = titleAuthorKey(candidate.title, candidate.author);
-  if (profile.ownedTitleAuthors.has(ta)) return true;
+  if (profile.ownedTitleAuthors.has(ta) || profile.dismissedKeys.has(ta)) return true;
   // Se o título exato normalizado (com >= 6 caracteres) já existe na estante, evita recomendar edição duplicada
   const ft = foldText(candidate.title);
   if (ft.length >= 6 && profile.ownedTitles.has(ft)) return true;

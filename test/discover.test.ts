@@ -10,6 +10,7 @@ import {
 import {
   buildTasteProfile,
   isBookOwned,
+  pickAnchorBook,
   rankRecommendations,
   scoreRecommendation,
 } from '../src/data/discover/profile';
@@ -198,4 +199,40 @@ test('matchCatalogBooks e matchProviderDownloads priorizam EPUB em português e 
   assert.equal(provMatches.length, 1);
   assert.equal(provMatches[0].sourceName, 'Z-Library');
   assert.equal(provMatches[0].format, 'epub');
+});
+
+test('pickAnchorBook escolhe favorito/concluído bem avaliado e ignora livros com nota 1 ou 2', () => {
+  assert.equal(pickAnchorBook([]), null);
+  const badOnly: Book[] = [
+    makeBook({ id: 'b1', title: 'Ruim', author: 'Autor', rating: 1, finishedAt: 5000 }),
+    makeBook({ id: 'b2', title: 'Fraco', author: 'Autor', rating: 2, favorite: true }),
+  ];
+  assert.equal(pickAnchorBook(badOnly), null);
+
+  const shelf: Book[] = [
+    makeBook({ id: '1', title: 'Não lido', author: 'A', rating: 0, addedAt: 1000 }),
+    makeBook({ id: '2', title: 'Concluído bom', author: 'B', rating: 4, finishedAt: 2000 }),
+    makeBook({ id: '3', title: 'Favorito 5 estrelas', author: 'C', rating: 5, favorite: true, finishedAt: 3000 }),
+  ];
+  const anchor = pickAnchorBook(shelf);
+  assert.equal(anchor?.id, '3');
+});
+
+test('buildTasteProfile + rankRecommendations ocultam livros dispensados por id ou título/autor', () => {
+  const owned: Book[] = [
+    makeBook({ id: '1', title: 'Duna', author: 'Frank Herbert', genre: 'Ficção', rating: 5, favorite: true }),
+  ];
+  const profile = buildTasteProfile(owned, [
+    { id: 'ol:/works/OL99W', title: 'Fundação', author: 'Isaac Asimov' },
+  ]);
+
+  const candidates = [
+    { id: 'ol:/works/OL99W', source: 'openlibrary' as const, title: 'Outro Título', author: 'Outro', genre: 'Ficção', genreId: 'ficcao', coverUrl: 'https://example.com/1.jpg', rating: 4.8 },
+    { id: 'ol:/works/OL100W', source: 'openlibrary' as const, title: 'Fundacao', author: 'Isaac Asimov', genre: 'Ficção', genreId: 'ficcao', coverUrl: 'https://example.com/2.jpg', rating: 4.8 },
+    { id: 'ol:/works/OL101W', source: 'openlibrary' as const, title: 'Neuromancer', author: 'William Gibson', genre: 'Ficção', genreId: 'ficcao', coverUrl: 'https://example.com/3.jpg', rating: 4.5 },
+  ];
+
+  const ranked = rankRecommendations(candidates, profile, 'forYou', 10);
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].title, 'Neuromancer');
 });

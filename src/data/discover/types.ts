@@ -37,6 +37,9 @@ export interface TasteProfile {
   /** Assinaturas normalizadas (`titulo|autor` e `titulo`) para não recomendar duplicatas. */
   ownedTitleAuthors: Set<string>;
   ownedTitles: Set<string>;
+  /** IDs e assinaturas de livros dispensados ("Não tenho interesse"). */
+  dismissedIds: Set<string>;
+  dismissedKeys: Set<string>;
   hasHistory: boolean;
 }
 

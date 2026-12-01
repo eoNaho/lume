@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { CURATED_TOPICS } from '@/data/discover/catalog';
 import type { CuratedTopic } from '@/data/discover/types';
 import { collectionPath } from '@/domain/collections';
 import type { Collection } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Text } from '@/ui/Text';
-import { FONT_FAMILY } from '@/visual-engine/fonts';
 import {
   CuratedCollectionCard,
   type CuratedCardVariant,
@@ -47,6 +47,7 @@ export function CuratedCollectionSection({
   onSeeAll,
 }: CuratedCollectionSectionProps) {
   const { c, accent } = useTheme();
+  const t = useT();
   const [activeIndex, setActiveIndex] = useState(0);
 
   const byId = useMemo(() => new Map(collections.map((item) => [item.id, item])), [collections]);
@@ -54,10 +55,13 @@ export function CuratedCollectionSection({
   const items = useMemo<CardItem[]>(() => {
     const editorialCards: CardItem[] = CURATED_TOPICS.map((topic) => ({
       id: topic.id,
-      eyebrow: selectedCuratedId === topic.id ? 'EXPLORANDO AGORA' : topic.eyebrow,
+      eyebrow: selectedCuratedId === topic.id ? t('explore.discover.exploringNow') : topic.eyebrow,
       title: topic.title,
       description: topic.description,
-      meta: selectedCuratedId === topic.id ? 'Filtro ativo' : 'Novos livros →',
+      meta:
+        selectedCuratedId === topic.id
+          ? t('explore.discover.activeFilter')
+          : t('explore.discover.newBooksLink'),
       variant: topic.variant,
       topic,
     }));
@@ -66,23 +70,22 @@ export function CuratedCollectionSection({
     const userCards: CardItem[] = collections.map((col, idx) => {
       const folder = collectionPath(byId, col.id).at(-2)?.name;
       const count = col.bookIds.length;
-      const unit = count === 1 ? 'livro' : 'livros';
       return {
         id: col.id,
-        eyebrow: folder ? folder.toUpperCase() : 'SUA COLEÇÃO',
+        eyebrow: folder ? folder.toUpperCase() : t('explore.discover.yourCollection'),
         title: col.name,
         description:
           count > 0
-            ? `Seleção da sua estante com ${count} ${unit} reunidos.`
-            : 'Coleção pronta para receber seus livros favoritos.',
-        meta: `${count} ${unit}`,
+            ? t('explore.discover.userCollectionDesc', { n: count })
+            : t('explore.discover.userCollectionEmpty'),
+        meta: t('explore.booksCount', { n: count }),
         variant: variants[idx % variants.length],
         userCollectionId: col.id,
       };
     });
 
     return [...editorialCards, ...userCards];
-  }, [collections, byId, selectedCuratedId]);
+  }, [collections, byId, selectedCuratedId, t]);
 
   return (
     <View style={{ marginTop: 22 }}>
@@ -94,26 +97,18 @@ export function CuratedCollectionSection({
           marginBottom: 10,
         }}
       >
-        <Text
-          style={{
-            fontFamily: FONT_FAMILY.serifMedium,
-            fontSize: 21,
-            lineHeight: 26,
-            color: c.text,
-            letterSpacing: -0.2,
-          }}
-        >
-          Coleções curadas
+        <Text variant="title" style={{ letterSpacing: -0.3 }}>
+          {t('explore.discover.curatedTitle')}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ver todas as coleções"
+          accessibilityLabel={t('explore.discover.seeAllCollectionsA11y')}
           onPress={onSeeAll}
           hitSlop={10}
           style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}
         >
           <Text variant="small" color="dim" weight={500}>
-            Ver todas →
+            {t('explore.discover.seeAllCollections')}
           </Text>
         </Pressable>
       </View>

@@ -71,4 +71,6 @@ export const libraryEn: LocaleDict = {
   'library.series.volumeWithCount': ({ volume, count }) => `Volume ${volume} · ${count}`,
   'library.series.next': ({ title }) => `Next on the shelf: ${title}`,
   'library.series.openNext': 'Open next book',
+  'library.view.covers': 'Covers',
+  'library.view.spines': 'Spines',
 };

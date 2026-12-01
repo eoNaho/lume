@@ -22,7 +22,29 @@ export const COLL = {
   readingReminders: READING_REMINDERS,
   vocabulary: 'vocabulary',
   shelves: SMART_SHELVES_COLLECTION,
+  discoverDismissed: 'discoverDismissed',
 } as const;
+
+export interface DismissedRecommendation {
+  id: string;
+  title: string;
+  author: string;
+  dismissedAt: number;
+}
+
+export function dismissRecommendation(input: { id: string; title: string; author: string }) {
+  const doc: DismissedRecommendation = {
+    id: input.id,
+    title: input.title,
+    author: input.author,
+    dismissedAt: Date.now(),
+  };
+  return docStore.put(COLL.discoverDismissed, doc);
+}
+
+export function restoreDismissedRecommendation(id: string) {
+  return docStore.remove(COLL.discoverDismissed, id);
+}
 
 export async function saveSmartShelf(name: string, filter: ShelfFilter, id?: string): Promise<SmartShelf> {
   const cleanName = name.trim().slice(0, 60);

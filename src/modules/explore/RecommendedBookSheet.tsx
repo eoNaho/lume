@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { useLocale, useT } from '@/core/i18n';
 import { fetchWorkSynopsis } from '@/data/discover/api';
 import { downloadCoverThumb } from '@/data/discover/coverThumb';
 import {
@@ -19,7 +20,11 @@ import {
   searchProvider,
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
-import { addRecommendedBook } from '@/domain/actions';
+import {
+  addRecommendedBook,
+  dismissRecommendation,
+  restoreDismissedRecommendation,
+} from '@/domain/actions';
 import type { Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
@@ -29,7 +34,6 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { haptic } from '@/ui/haptics';
-import { FONT_FAMILY } from '@/visual-engine/fonts';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import type { VisualBook } from '@/visual-engine/types';
 
@@ -39,6 +43,7 @@ export interface RecommendedBookSheetProps {
   onOpenSavedBook: (bookId: string) => void;
   onOpenReader: (bookId: string) => void;
   onOpenServerLibrary: (query: string, tab: 'catalog' | 'sources') => void;
+  onDismissed?: (bookId: string) => void;
 }
 
 export function recommendedToVisualBook(item: RecommendedBook): VisualBook {
@@ -57,11 +62,10 @@ export function recommendedToVisualBook(item: RecommendedBook): VisualBook {
 }
 
 /**
- * Folha editorial de um livro recomendado:
- * - Mostra a capa real em Book3D, motivo da recomendação e sinopse sob demanda
- * - Quando conectado ao servidor Lume, verifica automaticamente disponibilidade no catálogo
- *   e nas fontes (Z-Library, Gutenberg, OPDS...), oferecendo download em 1 toque ou busca completa
- * - Permite salvar em "Quero ler" com capa offline mesmo sem servidor
+ * Folha de detalhes de um livro recomendado:
+ * - Capa real em Book3D, motivo da recomendação e sinopse sob demanda com tradução em 1 toque
+ * - Verificação automática no catálogo e fontes do servidor Lume para download direto
+ * - Ações: Quero ler (offline), baixar pelo servidor, e "Não tenho interesse" com Desfazer
  */
 export function RecommendedBookSheet({
   book,
@@ -69,12 +73,19 @@ export function RecommendedBookSheet({
   onOpenSavedBook,
   onOpenReader,
   onOpenServerLibrary,
+  onDismissed,
 }: RecommendedBookSheetProps) {
+  const t = useT();
+  const locale = useLocale();
   const { c, accent } = useTheme();
   const hasServer = useServer((s) => Boolean(s.token));
 
   const [synopsis, setSynopsis] = useState<string | null>(null);
   const [loadingSynopsis, setLoadingSynopsis] = useState(false);
+  const [translatedSynopsis, setTranslatedSynopsis] = useState<string | null>(null);
+  const [showingTranslated, setShowingTranslated] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
 
   // Busca automática no servidor (catálogo + fontes)
   const [checkingServer, setCheckingServer] = useState(false);
@@ -95,6 +106,10 @@ export function RecommendedBookSheet({
     setDownloadedBook(null);
     setDownloadingId(null);
     setDownloadStage(null);
+    setTranslatedSynopsis(null);
+    setShowingTranslated(false);
+    setTranslating(false);
+    setTranslateError(null);
     downloadAbortRef.current?.abort();
     downloadAbortRef.current = null;
 
@@ -134,7 +149,6 @@ export function RecommendedBookSheet({
 
     async function probeServer() {
       try {
-        // 1. Se o livro já veio do catálogo do servidor, busca a entrada completa direto
         if (book!.serverLibraryId) {
           const entry = await fetchLibraryBook(book!.serverLibraryId);
           if (!active) return;
@@ -151,7 +165,7 @@ export function RecommendedBookSheet({
                     format: entry.format,
                     sizeBytes: entry.size,
                     language: entry.language,
-                    sourceName: 'Catálogo do servidor',
+                    sourceName: t('explore.rec.serverCatalog'),
                     catalogEntry: entry,
                     score: 10,
                   },
@@ -161,7 +175,6 @@ export function RecommendedBookSheet({
           return;
         }
 
-        // 2. Consulta o catálogo do servidor primeiro (rápido e local na tailnet)
         const [catalogRes, providersRes] = await Promise.allSettled([
           fetchLibrary(searchQuery, 0),
           fetchProviders(),
@@ -179,7 +192,6 @@ export function RecommendedBookSheet({
           return;
         }
 
-        // 3. Não está no catálogo ainda: busca nas fontes habilitadas do servidor (Z-Library, Gutenberg, OPDS...)
         if (providersRes.status === 'fulfilled') {
           const { providers, canImport } = providersRes.value;
           setCanImportFromSources(canImport);
@@ -199,7 +211,7 @@ export function RecommendedBookSheet({
           }
         }
       } catch {
-        // Silencioso: mantém o botão de abrir a busca manual nas fontes
+        // Mantém fallback para busca manual nas fontes
       } finally {
         if (active) setCheckingServer(false);
       }
@@ -210,11 +222,52 @@ export function RecommendedBookSheet({
       active = false;
       controller.abort();
     };
-  }, [book?.id, hasServer]);
+  }, [book?.id, hasServer, t]);
 
   if (!book) return null;
 
   const serverQuery = buildServerSearchQuery(book);
+  const displayedSynopsis = showingTranslated && translatedSynopsis ? translatedSynopsis : synopsis;
+
+  const handleTranslateSynopsis = async () => {
+    if (!synopsis || translating) return;
+    if (translatedSynopsis) {
+      setShowingTranslated((v) => !v);
+      return;
+    }
+    setTranslateError(null);
+    setTranslating(true);
+    try {
+      const { Translation } = await import('@hzblj/expo-translation');
+      const result = await Translation.translateAsync(synopsis, { to: locale });
+      if (result?.text) {
+        setTranslatedSynopsis(result.text);
+        setShowingTranslated(true);
+      }
+    } catch {
+      setTranslateError(t('explore.rec.translateError'));
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  const handleDismiss = async () => {
+    const target = book;
+    try {
+      await dismissRecommendation({ id: target.id, title: target.title, author: target.author });
+      haptic.tap();
+      onDismissed?.(target.id);
+      onClose();
+      toast.show(t('explore.rec.dismissedToast', { title: target.title }), {
+        label: t('common.undo'),
+        onPress: () => {
+          void restoreDismissedRecommendation(target.id);
+        },
+      });
+    } catch {
+      toast.show(t('explore.rec.dismissError'));
+    }
+  };
 
   const handleSaveWantToRead = async () => {
     if (saving) return;
@@ -227,7 +280,7 @@ export function RecommendedBookSheet({
         genre: book.genre,
         pages: book.pages,
         isbn: book.isbn,
-        description: synopsis ?? book.description,
+        description: displayedSynopsis ?? book.description,
         thumb,
         queue: true,
       });
@@ -235,11 +288,11 @@ export function RecommendedBookSheet({
       setSavedBook(created);
       toast.show(
         isNew
-          ? `"${book.title}" entrou na sua fila Quero ler.`
-          : `"${book.title}" já estava na sua estante.`,
+          ? t('explore.rec.savedToast', { title: book.title })
+          : t('explore.rec.alreadySavedToast', { title: book.title }),
       );
     } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Não foi possível salvar este livro.');
+      toast.show(err instanceof Error ? err.message : t('explore.rec.saveError'));
     } finally {
       setSaving(false);
     }
@@ -255,10 +308,10 @@ export function RecommendedBookSheet({
       let entry = opt.catalogEntry;
       if (!entry && opt.kind === 'provider' && opt.providerItem && opt.providerId) {
         if (opt.providerItem.libraryId) {
-          setDownloadStage('Preparando download…');
+          setDownloadStage(t('explore.rec.stagePreparing'));
           entry = await fetchLibraryBook(opt.providerItem.libraryId);
         } else {
-          setDownloadStage(`Buscando em ${opt.sourceName}…`);
+          setDownloadStage(t('explore.rec.stageFetchingSource', { source: opt.sourceName }));
           const imported = await importFromProvider(
             opt.providerId,
             opt.providerItem.ref,
@@ -271,23 +324,23 @@ export function RecommendedBookSheet({
       }
       if (!entry || controller.signal.aborted) return;
 
-      setDownloadStage('Baixando para o aparelho…');
+      setDownloadStage(t('explore.rec.stageDownloading'));
       const localBook = await downloadFromLibrary(
         entry,
-        () => setDownloadStage('Salvando na estante…'),
+        () => setDownloadStage(t('explore.rec.stageSaving')),
         controller.signal,
       );
       if (controller.signal.aborted) return;
 
       haptic.success();
       setDownloadedBook(localBook);
-      toast.show(`"${localBook.title}" pronto para ler!`, {
-        label: 'Ler',
+      toast.show(t('explore.rec.readyToReadToast', { title: localBook.title }), {
+        label: t('explore.rec.readNow'),
         onPress: () => onOpenReader(localBook.id),
       });
     } catch (err) {
       if (!controller.signal.aborted) {
-        toast.show(err instanceof Error ? err.message : 'Falha ao baixar o arquivo.');
+        toast.show(err instanceof Error ? err.message : t('explore.rec.downloadError'));
       }
     } finally {
       downloadAbortRef.current = null;
@@ -304,14 +357,14 @@ export function RecommendedBookSheet({
   };
 
   return (
-    <Sheet open={Boolean(book)} onClose={onClose} title="Sugestão de leitura">
+    <Sheet open={Boolean(book)} onClose={onClose} title={t('explore.rec.sheetTitle')}>
       <ScrollView
         style={{ flexShrink: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
       >
         <View style={{ alignItems: 'center' }}>
-          <Book3D book={recommendedToVisualBook(book)} width={116} rotationDeg={6} />
+          <Book3D book={recommendedToVisualBook(book)} width={114} rotationDeg={6} />
         </View>
 
         <View style={{ alignItems: 'center', gap: 4 }}>
@@ -329,16 +382,7 @@ export function RecommendedBookSheet({
               {book.reason}
             </Text>
           </View>
-          <Text
-            style={{
-              fontFamily: FONT_FAMILY.serifMedium,
-              fontSize: 22,
-              lineHeight: 27,
-              color: c.text,
-              textAlign: 'center',
-              marginTop: 2,
-            }}
-          >
+          <Text variant="headline" align="center" style={{ marginTop: 2 }}>
             {book.title}
           </Text>
           <Text variant="body" color="dim" align="center">
@@ -356,10 +400,10 @@ export function RecommendedBookSheet({
           }}
         >
           {[
-            ['Gênero', book.genre],
-            ['Páginas', book.pages ? String(book.pages) : '—'],
-            ['Ano', book.year ? String(book.year) : '—'],
-            ...(book.rating ? [['Nota', `★ ${book.rating.toFixed(1)}`]] : []),
+            [t('explore.field.genre'), book.genre],
+            [t('explore.rec.pages'), book.pages ? String(book.pages) : '—'],
+            [t('explore.rec.year'), book.year ? String(book.year) : '—'],
+            ...(book.rating ? [[t('explore.rec.rating'), `★ ${book.rating.toFixed(1)}`]] : []),
           ].map(([label, value], i) => (
             <View
               key={label}
@@ -381,7 +425,7 @@ export function RecommendedBookSheet({
           ))}
         </View>
 
-        {/* Disponibilidade automática no servidor Lume (Catálogo + Fontes como Z-Library/Gutenberg/OPDS) */}
+        {/* Disponibilidade automática no servidor Lume */}
         {hasServer && !downloadedBook ? (
           <View
             style={{
@@ -395,14 +439,14 @@ export function RecommendedBookSheet({
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Text variant="small" weight={700}>
-                Baixar pelo seu servidor
+                {t('explore.rec.serverDownloadTitle')}
               </Text>
               {checkingServer ? <ActivityIndicator size="small" color={accent} /> : null}
             </View>
 
             {checkingServer ? (
               <Text variant="caption" color="dim">
-                Verificando no catálogo e nas fontes habilitadas…
+                {t('explore.rec.serverChecking')}
               </Text>
             ) : downloadOptions.length > 0 ? (
               <View style={{ gap: 8 }}>
@@ -424,10 +468,10 @@ export function RecommendedBookSheet({
                       key={opt.id}
                       pressedScale={0.98}
                       accessibilityRole="button"
-                      accessibilityLabel={`Baixar ${opt.title} (${meta})`}
+                      accessibilityLabel={`${t('explore.rec.downloadA11y', { title: opt.title })} (${meta})`}
                       onPress={() => {
                         if (locked) {
-                          toast.show('Neste servidor, só administradores podem importar das fontes.');
+                          toast.show(t('explore.rec.adminOnlyImport'));
                           return;
                         }
                         if (!downloadingId) void handleDownloadOption(opt);
@@ -447,22 +491,22 @@ export function RecommendedBookSheet({
                     >
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text variant="small" weight={700} numberOfLines={1}>
-                          {opt.kind === 'catalog' ? 'Pronto no catálogo' : opt.title}
+                          {opt.kind === 'catalog' ? t('explore.rec.readyInCatalog') : opt.title}
                         </Text>
                         <Text variant="caption" color={isBusy ? 'accent' : 'dim'} numberOfLines={1}>
-                          {isBusy ? (downloadStage ?? 'Baixando…') : meta}
+                          {isBusy ? (downloadStage ?? t('explore.rec.stageDownloading')) : meta}
                         </Text>
                       </View>
                       {isBusy ? (
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel="Cancelar download"
+                          accessibilityLabel={t('common.cancel')}
                           onPress={handleCancelDownload}
                           hitSlop={10}
                           style={{ paddingHorizontal: 8, paddingVertical: 6 }}
                         >
                           <Text variant="caption" color="accent" weight={700}>
-                            Cancelar
+                            {t('common.cancel')}
                           </Text>
                         </Pressable>
                       ) : (
@@ -484,7 +528,7 @@ export function RecommendedBookSheet({
                 })}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Ver todas as edições nas fontes do servidor"
+                  accessibilityLabel={t('explore.rec.moreEditions')}
                   onPress={() => {
                     onClose();
                     onOpenServerLibrary(serverQuery, 'sources');
@@ -493,17 +537,17 @@ export function RecommendedBookSheet({
                   style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
                 >
                   <Text variant="caption" color="dim" weight={600}>
-                    Ver mais edições e idiomas nas fontes →
+                    {t('explore.rec.moreEditions')}
                   </Text>
                 </Pressable>
               </View>
             ) : (
               <View style={{ gap: 8 }}>
                 <Text variant="caption" color="dim">
-                  Nenhuma edição exata apareceu na busca rápida. Você pode procurar outras edições ou idiomas nas fontes.
+                  {t('explore.rec.noQuickMatch')}
                 </Text>
                 <Button
-                  label="Buscar nas fontes do servidor"
+                  label={t('explore.rec.searchSources')}
                   icon="search"
                   size="sm"
                   style={{ alignSelf: 'flex-start' }}
@@ -517,32 +561,72 @@ export function RecommendedBookSheet({
           </View>
         ) : null}
 
+        {/* Sinopse com tradução em 1 toque via @hzblj/expo-translation */}
         <View style={{ gap: 6 }}>
-          <Text variant="small" weight={700}>
-            Sobre a obra
-          </Text>
-          {loadingSynopsis && !synopsis ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Text variant="small" weight={700}>
+              {t('explore.rec.aboutWork')}
+            </Text>
+            {synopsis ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={showingTranslated ? t('explore.rec.showOriginal') : t('explore.rec.translate')}
+                onPress={() => void handleTranslateSynopsis()}
+                hitSlop={10}
+                style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}
+              >
+                <Text variant="caption" color="accent" weight={700}>
+                  {translating
+                    ? t('explore.rec.translating')
+                    : showingTranslated
+                      ? t('explore.rec.showOriginal')
+                      : t('explore.rec.translate')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {loadingSynopsis && !displayedSynopsis ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
               <ActivityIndicator size="small" color={accent} />
               <Text variant="small" color="dim">
-                Buscando sinopse…
+                {t('explore.rec.loadingSynopsis')}
               </Text>
             </View>
           ) : (
             <Text variant="small" color="dim" style={{ lineHeight: 20 }}>
-              {synopsis ||
-                `Obra de ${book.author} em ${book.genre}. Salve na sua fila Quero ler para acompanhar quando quiser começar.`}
+              {displayedSynopsis || t('explore.rec.fallbackSynopsis', { author: book.author, genre: book.genre })}
             </Text>
           )}
+          {translateError ? (
+            <Text variant="caption" color="accent">
+              {translateError}
+            </Text>
+          ) : null}
         </View>
+
+        {/* Feedback negativo discreto */}
+        {!savedBook && !downloadedBook ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('explore.rec.notInterested')}
+            onPress={() => void handleDismiss()}
+            hitSlop={8}
+            style={{ alignSelf: 'center', paddingVertical: 6 }}
+          >
+            <Text variant="caption" color="faint" weight={600}>
+              {t('explore.rec.notInterested')}
+            </Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
-      {/* Ações fixas no rodapé do sheet: sempre visíveis sem precisar rolar */}
+      {/* Ações fixas no rodapé do sheet */}
       <View style={{ gap: 8, paddingTop: 4 }}>
         {downloadedBook ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button
-              label="Ler agora"
+              label={t('explore.rec.readNow')}
               variant="accent"
               size="lg"
               icon="play"
@@ -554,7 +638,7 @@ export function RecommendedBookSheet({
               }}
             />
             <Button
-              label="Detalhes"
+              label={t('explore.rec.details')}
               size="lg"
               onPress={() => {
                 const id = downloadedBook.id;
@@ -565,7 +649,7 @@ export function RecommendedBookSheet({
           </View>
         ) : savedBook ? (
           <Button
-            label="Ver na estante"
+            label={t('explore.rec.viewInShelf')}
             variant="accent"
             size="lg"
             onPress={() => {
@@ -577,7 +661,7 @@ export function RecommendedBookSheet({
         ) : (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button
-              label={saving ? 'Salvando…' : 'Quero ler'}
+              label={saving ? t('explore.rec.saving') : t('explore.status.unread')}
               variant="accent"
               size="lg"
               icon="plus"
@@ -586,7 +670,7 @@ export function RecommendedBookSheet({
             />
             {hasServer ? (
               <Button
-                label="Fontes"
+                label={t('explore.rec.sourcesButton')}
                 size="lg"
                 icon="search"
                 onPress={() => {

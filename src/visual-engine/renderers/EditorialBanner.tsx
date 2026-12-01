@@ -490,12 +490,12 @@ export const EditorialBanner = memo(function EditorialBanner({
           />
 
           <Text
+            weight={800}
             style={{
-              fontFamily: FONT_FAMILY.serifMediumItalic,
               fontSize: titleFontSize,
               lineHeight: Math.round(titleFontSize * 1.12),
               color: spec.palette.fg,
-              letterSpacing: -0.2,
+              letterSpacing: -0.5,
             }}
             numberOfLines={3}
           >

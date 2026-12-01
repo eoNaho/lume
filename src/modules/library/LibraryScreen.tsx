@@ -21,6 +21,10 @@ import { Text } from '@/ui/Text';
 import { PressableScale } from '@/ui/Pressable';
 import { drop, growX, stagger } from '@/ui/motion';
 import { toast } from '@/ui/Toast';
+import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
+import { BookSpine } from '@/visual-engine/renderers/BookSpine';
+import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
+import { toVisualBook } from '@/visual-engine/types';
 import { BatchEditSheet } from './BatchEditSheet';
 
 const COVER_W = 74;
@@ -30,7 +34,7 @@ const byText = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivi
 export function LibraryScreen() {
   const nav = useNav();
   const t = useT();
-  const { c, accent } = useTheme();
+  const { c, accent, isLight } = useTheme();
   const books = useDocs<Book>(COLL.books);
 
   const sorts = [t('library.sort.recent'), t('library.sort.title'), t('library.sort.author')];
@@ -40,6 +44,7 @@ export function LibraryScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(0);
   const [bySeries, setBySeries] = useState(false);
+  const [viewMode, setViewMode] = useState<'covers' | 'spines'>('covers');
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [editing, setEditing] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -172,9 +177,17 @@ export function LibraryScreen() {
             <Segmented options={sorts} index={sort} onChange={setSort} width={264} />
           </Reveal>
         ) : null}
-        {bySeries || books.some((book) => seriesKey(book.series)) ? (
-          <View style={{ alignItems: 'center', marginTop: 12 }}>
-            <Segmented options={['Por gênero', 'Por série']} index={bySeries ? 1 : 0} onChange={(value) => setBySeries(value === 1)} width={244} />
+        {books.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12 }}>
+            {bySeries || books.some((book) => seriesKey(book.series)) ? (
+              <Segmented options={['Por gênero', 'Por série']} index={bySeries ? 1 : 0} onChange={(value) => setBySeries(value === 1)} width={206} />
+            ) : null}
+            <Segmented
+              options={[t('library.view.covers'), t('library.view.spines')]}
+              index={viewMode === 'spines' ? 1 : 0}
+              onChange={(value) => setViewMode(value === 1 ? 'spines' : 'covers')}
+              width={184}
+            />
           </View>
         ) : null}
 
@@ -232,65 +245,95 @@ export function LibraryScreen() {
               <Text variant="body" weight={700}>{label}</Text>
               <Text variant="small" color="dim">{list.length} {list.length === 1 ? 'livro' : 'livros'}</Text>
             </Reveal>
-            <View style={{ height: 150 }}>
-              <Animated.View
-                entering={growX(stagger(si, 80, 4))}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 46,
-                  borderRadius: 10,
-                  backgroundColor: ledge[si % ledge.length],
-                  transformOrigin: 'left',
-                }}
-              />
-              <FlatList
-                horizontal
-                data={list}
-                extraData={selection}
-                keyExtractor={(b) => b.id}
-                showsHorizontalScrollIndicator={false}
-                initialNumToRender={8}
-                windowSize={5}
-                style={{ position: 'absolute', left: 0, right: 0, bottom: 16, height: 120 }}
-                contentContainerStyle={{ gap: 10, paddingHorizontal: 4, alignItems: 'flex-end' }}
-                renderItem={({ item: b, index: k }) => (
-                  <Animated.View entering={k < 10 ? drop(120 + stagger(si, 80, 4) + stagger(k, 40, 8)) : undefined}>
-                    <PressableScale
-                      pressedScale={0.94}
-                      accessibilityLabel={`${b.title}, de ${b.author}${bySeries && volumeOf(b) !== undefined ? `, volume ${volumeOf(b)}` : ''}`}
-                      accessibilityRole={selecting ? 'checkbox' : 'button'}
-                      accessibilityState={selecting ? { checked: selection.has(b.id) } : undefined}
-                      accessibilityActions={selecting ? undefined : [{ name: 'select', label: 'Selecionar livro' }, { name: 'manage', label: 'Gerenciar livro' }]}
-                      onAccessibilityAction={(e) => {
-                        if (e.nativeEvent.actionName === 'manage') manage(b.id);
-                        if (e.nativeEvent.actionName === 'select') toggle(b.id);
-                      }}
-                      onLongPress={selecting ? undefined : () => toggle(b.id)}
-                      onPress={() => selecting ? toggle(b.id) : nav.navigate('BookDetail', { bookId: b.id })}
-                    >
-                      <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={COVER_W} />
-                      {bySeries && seriesKey(b.series) && volumeOf(b) !== undefined ? (
-                        <View style={{ position: 'absolute', left: 4, bottom: 4, borderRadius: 8, paddingHorizontal: 6, backgroundColor: c.surface2 }}>
-                          <Text variant="caption" weight={700}>Vol. {volumeOf(b)}</Text>
-                        </View>
-                      ) : null}
-                      {selecting ? (
-                        <View pointerEvents="none" style={{
-                          position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13,
-                          borderWidth: 1, borderColor: c.border, backgroundColor: selection.has(b.id) ? accent : c.surface2,
-                          alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          {selection.has(b.id) ? <Icon name="check" size={16} color={c.onAccent} /> : null}
-                        </View>
-                      ) : null}
-                    </PressableScale>
-                  </Animated.View>
-                )}
-              />
-            </View>
+
+            {viewMode === 'spines' ? (
+              <View>
+                <FlatList
+                  horizontal
+                  data={list}
+                  extraData={selection}
+                  keyExtractor={(b) => b.id}
+                  showsHorizontalScrollIndicator={false}
+                  initialNumToRender={10}
+                  windowSize={5}
+                  contentContainerStyle={{ gap: 2, paddingTop: 14, paddingHorizontal: 6, alignItems: 'flex-end' }}
+                  renderItem={({ item: b }) => {
+                    const spec = buildBookSpineSpec(toVisualBook(b), { minHeight: 118, maxHeight: 148 });
+                    const isSelected = Boolean(selection?.has(b.id));
+                    return (
+                      <BookSpine
+                        spec={spec}
+                        selected={isSelected}
+                        onLongPress={selecting ? undefined : () => toggle(b.id)}
+                        onPress={() => (selecting ? toggle(b.id) : nav.navigate('BookDetail', { bookId: b.id }))}
+                      />
+                    );
+                  }}
+                />
+                <View style={{ marginTop: -8 }}>
+                  <ShelfLedge color={ledge[si % ledge.length]} height={12} isLight={isLight} />
+                </View>
+              </View>
+            ) : (
+              <View style={{ height: 146 }}>
+                <Animated.View
+                  entering={growX(stagger(si, 80, 4))}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    transformOrigin: 'left',
+                  }}
+                >
+                  <ShelfLedge color={ledge[si % ledge.length]} height={14} isLight={isLight} />
+                </Animated.View>
+                <FlatList
+                  horizontal
+                  data={list}
+                  extraData={selection}
+                  keyExtractor={(b) => b.id}
+                  showsHorizontalScrollIndicator={false}
+                  initialNumToRender={8}
+                  windowSize={5}
+                  style={{ position: 'absolute', left: 0, right: 0, bottom: 22, height: 120 }}
+                  contentContainerStyle={{ gap: 10, paddingHorizontal: 6, alignItems: 'flex-end' }}
+                  renderItem={({ item: b, index: k }) => (
+                    <Animated.View entering={k < 10 ? drop(120 + stagger(si, 80, 4) + stagger(k, 40, 8)) : undefined}>
+                      <PressableScale
+                        pressedScale={0.94}
+                        accessibilityLabel={`${b.title}, de ${b.author}${bySeries && volumeOf(b) !== undefined ? `, volume ${volumeOf(b)}` : ''}`}
+                        accessibilityRole={selecting ? 'checkbox' : 'button'}
+                        accessibilityState={selecting ? { checked: selection.has(b.id) } : undefined}
+                        accessibilityActions={selecting ? undefined : [{ name: 'select', label: 'Selecionar livro' }, { name: 'manage', label: 'Gerenciar livro' }]}
+                        onAccessibilityAction={(e) => {
+                          if (e.nativeEvent.actionName === 'manage') manage(b.id);
+                          if (e.nativeEvent.actionName === 'select') toggle(b.id);
+                        }}
+                        onLongPress={selecting ? undefined : () => toggle(b.id)}
+                        onPress={() => selecting ? toggle(b.id) : nav.navigate('BookDetail', { bookId: b.id })}
+                      >
+                        <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={COVER_W} />
+                        {bySeries && seriesKey(b.series) && volumeOf(b) !== undefined ? (
+                          <View style={{ position: 'absolute', left: 4, bottom: 4, borderRadius: 8, paddingHorizontal: 6, backgroundColor: c.surface2 }}>
+                            <Text variant="caption" weight={700}>Vol. {volumeOf(b)}</Text>
+                          </View>
+                        ) : null}
+                        {selecting ? (
+                          <View pointerEvents="none" style={{
+                            position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13,
+                            borderWidth: 1, borderColor: c.border, backgroundColor: selection.has(b.id) ? accent : c.surface2,
+                            alignItems: 'center', justifyContent: 'center',
+                          }}>
+                            {selection.has(b.id) ? <Icon name="check" size={16} color={c.onAccent} /> : null}
+                          </View>
+                        ) : null}
+                      </PressableScale>
+                    </Animated.View>
+                  )}
+                />
+              </View>
+            )}
           </View>
         ))}
       </ScrollView>

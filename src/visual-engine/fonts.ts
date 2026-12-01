@@ -1,53 +1,35 @@
-import * as Font from 'expo-font';
-
 /**
- * Tipografia editorial do Lume Visual Engine (SIL OFL, 100% offline no bundle).
- * Uma única família serifada clássica de proporção natural (Playfair Display) para títulos
- * editoriais, capas e lombadas — enquanto a interface (botões, subtítulos, metadados)
- * preserva a fonte sans nativa do Lume para total coesão com o restante do aplicativo.
+ * Fontes usadas exclusivamente pelo Canvas Skia (`useFont`), que exige arquivos TTF locais.
+ * Reaproveita a própria `Literata` (OFL, já oficial do Lume em `assets/fonts/Literata-OFL.txt`).
+ * Toda a interface React Native usa exclusivamente a tipografia limpa nativa do Lume (`src/ui/Text.tsx`),
+ * sem carregar fontes decorativas externas.
  */
 export const FONT_ASSETS = {
-  PlayfairRegular: require('../../assets/fonts/PlayfairDisplay-Regular.ttf'),
-  PlayfairMedium: require('../../assets/fonts/PlayfairDisplay-Medium.ttf'),
-  PlayfairSemiBold: require('../../assets/fonts/PlayfairDisplay-SemiBold.ttf'),
-  PlayfairItalic: require('../../assets/fonts/PlayfairDisplay-Italic.ttf'),
-  PlayfairMediumItalic: require('../../assets/fonts/PlayfairDisplay-MediumItalic.ttf'),
+  LiterataRegular: require('../../assets/fonts/Literata-Regular.ttf'),
+  LiterataMedium: require('../../assets/fonts/Literata-Medium.ttf'),
+  LiterataItalic: require('../../assets/fonts/Literata-Italic.ttf'),
 } as const;
 
 export const FONT_FAMILY = {
-  serif: 'PlayfairRegular',
-  serifMedium: 'PlayfairMedium',
-  serifSemiBold: 'PlayfairSemiBold',
-  serifItalic: 'PlayfairItalic',
-  serifMediumItalic: 'PlayfairMediumItalic',
-  spine: 'PlayfairMedium',
-  spineBold: 'PlayfairSemiBold',
-  /** Interface usa a fonte sans padrão do sistema (mesma de `src/ui/Text.tsx`). */
+  /** Interface React Native usa sempre a fonte nativa do Lume (`undefined`). */
+  serif: undefined,
+  serifMedium: undefined,
+  serifSemiBold: undefined,
+  serifItalic: undefined,
+  serifMediumItalic: undefined,
+  spine: undefined,
+  spineBold: undefined,
   sans: undefined,
   sansMedium: undefined,
   sansSemiBold: undefined,
   sansBold: undefined,
 } as const;
 
-let loaded = false;
-let loadingPromise: Promise<void> | null = null;
-
-/** Carrega as fontes editoriais uma única vez durante o boot do app. */
+/** Mantido como no-op compatível com `boot.ts` (não há mais fontes RN customizadas para carregar). */
 export async function loadEditorialFonts(): Promise<void> {
-  if (loaded) return;
-  if (!loadingPromise) {
-    loadingPromise = Font.loadAsync(FONT_ASSETS)
-      .then(() => {
-        loaded = true;
-      })
-      .catch((err) => {
-        console.warn('[visual-engine] Falha ao carregar fontes editoriais:', err);
-        loadingPromise = null;
-      });
-  }
-  return loadingPromise;
+  return Promise.resolve();
 }
 
 export function areEditorialFontsLoaded(): boolean {
-  return loaded;
+  return true;
 }

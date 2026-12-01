@@ -244,13 +244,13 @@ export const CuratedCollectionCard = memo(function CuratedCollectionCard({
             {eyebrow}
           </Text>
           <Text
+            weight={800}
             style={{
-              fontFamily: FONT_FAMILY.serifMediumItalic,
               fontSize: 23,
               lineHeight: 27,
               color: checkedFg,
               marginTop: 4,
-              letterSpacing: -0.2,
+              letterSpacing: -0.4,
             }}
             numberOfLines={2}
           >

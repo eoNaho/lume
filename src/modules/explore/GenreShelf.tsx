@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { Text } from '@/ui/Text';
-import { FONT_FAMILY } from '@/visual-engine/fonts';
 import { buildEditorialGenreSpines } from '@/visual-engine/generators/seed';
 import { Bookshelf } from '@/visual-engine/renderers/Bookshelf';
 import type { SpineSpec } from '@/visual-engine/types';
@@ -27,7 +27,8 @@ export function GenreShelf({
   onSeeAll,
   renderSpineMaterial,
 }: GenreShelfProps) {
-  const { c, isLight } = useTheme();
+  const { isLight } = useTheme();
+  const t = useT();
   const spines = useMemo(() => buildEditorialGenreSpines(), []);
 
   const handleSelect = (spec: SpineSpec) => {
@@ -49,20 +50,16 @@ export function GenreShelf({
           marginBottom: 4,
         }}
       >
-        <Text
-          style={{
-            fontFamily: FONT_FAMILY.serifMedium,
-            fontSize: 21,
-            lineHeight: 26,
-            color: c.text,
-            letterSpacing: -0.2,
-          }}
-        >
-          Explore por gênero
+        <Text variant="title" style={{ letterSpacing: -0.3 }}>
+          {t('explore.discover.byGenre')}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={selectedGenreId ? 'Limpar filtro de gênero' : 'Ver todos os gêneros'}
+          accessibilityLabel={
+            selectedGenreId
+              ? t('explore.discover.clearGenreA11y')
+              : t('explore.discover.seeAllGenresA11y')
+          }
           onPress={() => {
             if (selectedGenreId) onSelectGenre(undefined, undefined);
             else onSeeAll?.();
@@ -71,7 +68,7 @@ export function GenreShelf({
           style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}
         >
           <Text variant="small" color="dim" weight={500}>
-            {selectedGenreId ? 'Mostrar todos' : 'Ver todos →'}
+            {selectedGenreId ? t('explore.discover.showAll') : t('explore.discover.seeAll')}
           </Text>
         </Pressable>
       </View>
@@ -86,7 +83,7 @@ export function GenreShelf({
           renderSpineMaterial={renderSpineMaterial}
           gap={2}
           horizontalPadding={8}
-          accessibilityLabel="Explore por gênero"
+          accessibilityLabel={t('explore.discover.byGenre')}
         />
       </View>
     </View>

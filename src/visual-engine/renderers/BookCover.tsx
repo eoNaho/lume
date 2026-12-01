@@ -79,8 +79,8 @@ export const BookCoverNodes = memo(function BookCoverNodes({
   const titleSize = Math.max(12, Math.min(22, Math.round(width * 0.145)));
   const authorSize = Math.max(7, Math.min(9.5, Math.round(width * 0.068)));
 
-  const titleFont = useFont(FONT_ASSETS.PlayfairMediumItalic, titleSize);
-  const authorFont = useFont(FONT_ASSETS.PlayfairRegular, authorSize);
+  const titleFont = useFont(FONT_ASSETS.LiterataItalic, titleSize);
+  const authorFont = useFont(FONT_ASSETS.LiterataRegular, authorSize);
 
   const genreStyle = useMemo(() => resolveGenreStyle(book.genres[0] ?? 'ficcao'), [book.genres]);
   const seed = useMemo(() => hash(`v1:cover:${book.id}`), [book.id]);

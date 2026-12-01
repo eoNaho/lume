@@ -71,4 +71,6 @@ export const libraryPt = {
   'library.series.volumeWithCount': ({ volume, count }) => `Volume ${volume} · ${count}`,
   'library.series.next': ({ title }) => `Próximo na estante: ${title}`,
   'library.series.openNext': 'Abrir próximo livro',
+  'library.view.covers': 'Capas',
+  'library.view.spines': 'Lombadas',
 } satisfies Dict;

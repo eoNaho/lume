@@ -69,9 +69,9 @@ export const BookSpine = memo(function BookSpine({
   const { width: w, height: h, title, stackedLines, color, textColor, bands = 'none' } = spec;
   const reducedMotion = useReducedMotion();
 
-  // Playfair Display para lombadas editoriais: proporção clássica e excelente legibilidade de acentos PT-BR
-  const verticalFont = useFont(FONT_ASSETS.PlayfairMedium, 14.5);
-  const stackedFont = useFont(FONT_ASSETS.PlayfairMedium, 11.5);
+  // Literata (fonte literária oficial do Lume) para desenho vetorial das lombadas no Canvas Skia
+  const verticalFont = useFont(FONT_ASSETS.LiterataMedium, 14.5);
+  const stackedFont = useFont(FONT_ASSETS.LiterataMedium, 11.5);
 
   const translateY = useSharedValue(selected ? -liftDp : 0);
   const pressScale = useSharedValue(1);

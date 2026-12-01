@@ -127,6 +127,7 @@ export async function fetchDiscoverRecommendations(
     profile.topGenres.slice(0, 2).map((g) => g.genreId).join(','),
     profile.topAuthors.slice(0, 1).map((a) => a.author).join(','),
     profile.ownedTitles.size,
+    profile.dismissedIds.size,
   ].join('|');
 
   const cacheKey = `disc|${mode}|${genreId ?? ''}|${curatedId ?? ''}|${cleanQuery.toLowerCase()}|${serverConnected ? 'srv' : 'loc'}|${profileSig}`;
@@ -331,4 +332,38 @@ export async function fetchWorkSynopsis(workKey: string, signal?: AbortSignal): 
 
 export function clearDiscoverCache(): void {
   feedCache.clear();
+}
+
+/**
+ * Busca recomendações relacionadas a um livro específico da estante ("Porque você leu [Livro X]"):
+ * combina outras obras do mesmo autor e clássicos/destaques do mesmo gênero, filtrando o que já possui.
+ */
+export async function fetchBecauseYouRead(
+  anchor: { id: string; title: string; author: string; genre: string },
+  profile: TasteProfile,
+  signal?: AbortSignal,
+): Promise<RecommendedBook[]> {
+  const genreId = normalizeGenre(anchor.genre || 'ficcao');
+  const info = GENRE_SUBJECT_MAP[genreId] ?? GENRE_SUBJECT_MAP.ficcao;
+  const cacheKey = `byr|${anchor.id}|${profile.ownedTitles.size}|${profile.dismissedIds.size}`;
+  const cached = feedCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < FEED_CACHE_TTL_MS) {
+    return cached.items;
+  }
+
+  const reason = `Porque você leu “${anchor.title}”`;
+  const jobs: Array<Promise<RawCandidate[]>> = [
+    queryOpenLibrary({ subject: info.subject, sort: 'readinglog', limit: '12' }, genreId, reason, signal),
+  ];
+
+  const cleanAuthor = anchor.author.trim();
+  if (cleanAuthor && cleanAuthor.toLowerCase() !== 'autor desconhecido') {
+    jobs.push(queryOpenLibrary({ author: cleanAuthor, sort: 'readinglog', limit: '8' }, genreId, reason, signal));
+  }
+
+  const settled = await Promise.allSettled(jobs);
+  const candidates = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+  const ranked = rankRecommendations(candidates, profile, 'forYou', 10);
+  feedCache.set(cacheKey, { at: Date.now(), items: ranked }, Math.max(1024, ranked.length * 512));
+  return ranked;
 }

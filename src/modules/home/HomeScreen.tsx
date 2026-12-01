@@ -8,6 +8,7 @@ import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import { progressOf, statusOf, type Book } from '@/domain/types';
+import { mix } from '@/theme/packs';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { Cover } from '@/ui/Cover';
@@ -15,11 +16,14 @@ import { PressableScale } from '@/ui/Pressable';
 import { ProgressBar } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { useExtractedCoverPalette } from '@/visual-engine/generators/coverPaletteSkia';
+import { Book3D } from '@/visual-engine/renderers/Book3D';
+import { toVisualBook } from '@/visual-engine/types';
 
 export function HomeScreen() {
   const nav = useNav();
   const t = useT();
-  const { c, accent } = useTheme();
+  const { c, accent, isLight } = useTheme();
   const name = usePrefs((s) => s.prefs.name);
   const books = useDocs<Book>(COLL.books);
 
@@ -30,6 +34,17 @@ export function HomeScreen() {
         .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))[0],
     [books],
   );
+  const currentVisual = useMemo(() => (current ? toVisualBook(current) : null), [current]);
+  const coverPal = useExtractedCoverPalette(
+    current?.id ?? 'none',
+    currentVisual?.coverUrl,
+    currentVisual?.coverRevision,
+  );
+  // Harmoniza o cartão de leitura atual com um toque sutil da capa real, mantendo contraste AA e AMOLED limpo
+  const heroCardBg = useMemo(() => {
+    if (!coverPal?.dominant) return c.surface2;
+    return mix(c.surface2, coverPal.dominant, isLight ? 0.14 : 0.24);
+  }, [c.surface2, coverPal?.dominant, isLight]);
   const want = useMemo(() => books.filter((b) => statusOf(b) === 'unread').slice(0, 6), [books]);
 
   return (
@@ -49,9 +64,20 @@ export function HomeScreen() {
         <Slot name="home.header" />
       </Reveal>
 
-      {current ? (
+      {current && currentVisual ? (
         <Reveal i={1}>
-          <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 18, flexDirection: 'row', gap: 14 }}>
+          <View
+            style={{
+              backgroundColor: heroCardBg,
+              borderRadius: 24,
+              padding: 18,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              borderWidth: 1,
+              borderColor: c.border,
+            }}
+          >
             <View style={{ flex: 1, gap: 4 }}>
               <Text variant="label" color="faint">{t('home.continueReading')}</Text>
               <Text variant="headline" numberOfLines={2}>{current.title}</Text>
@@ -69,10 +95,12 @@ export function HomeScreen() {
               />
             </View>
             <PressableScale
+              pressedScale={0.97}
               accessibilityLabel={t('home.seeDetails', { title: current.title })}
               onPress={() => nav.navigate('BookDetail', { bookId: current.id })}
+              style={{ marginRight: -12, marginVertical: -12 }}
             >
-              <Cover cover={current.cover} thumb={current.thumb} title={current.title} author={current.author} width={104} />
+              <Book3D book={currentVisual} width={96} rotationDeg={6} />
             </PressableScale>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
