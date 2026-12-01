@@ -154,7 +154,16 @@ export function LibraryScreen() {
           </View>
         </View>
       ) : null}
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <FlatList
+        data={shelves}
+        keyExtractor={(item) => item[2]}
+        extraData={{ selection, viewMode, bySeries }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={3}
+        maxToRenderPerBatch={3}
+        windowSize={5}
+        ListHeaderComponent={<View>
         {!selecting ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <Text variant="small" color="dim" weight={600} style={{ flexGrow: 1, minWidth: 120 }}>
@@ -239,8 +248,9 @@ export function LibraryScreen() {
           </Text>
         ) : null}
 
-        {shelves.map(([label, list, key], si) => (
-          <View key={key} style={{ marginTop: 18 }}>
+        </View>}
+        renderItem={({ item: [label, list], index: si }) => (
+          <View style={{ marginTop: 18 }}>
             <Reveal i={si} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
               <Text variant="body" weight={700}>{label}</Text>
               <Text variant="small" color="dim">{list.length} {list.length === 1 ? 'livro' : 'livros'}</Text>
@@ -254,8 +264,10 @@ export function LibraryScreen() {
                   extraData={selection}
                   keyExtractor={(b) => b.id}
                   showsHorizontalScrollIndicator={false}
-                  initialNumToRender={10}
-                  windowSize={5}
+                  initialNumToRender={8}
+                  maxToRenderPerBatch={6}
+                  windowSize={3}
+                  removeClippedSubviews
                   contentContainerStyle={{ gap: 2, paddingTop: 14, paddingHorizontal: 6, alignItems: 'flex-end' }}
                   renderItem={({ item: b }) => {
                     const spec = buildBookSpineSpec(toVisualBook(b), { minHeight: 118, maxHeight: 148 });
@@ -335,8 +347,8 @@ export function LibraryScreen() {
               </View>
             )}
           </View>
-        ))}
-      </ScrollView>
+        )}
+      />
       {editing ? <BatchEditSheet count={selected.length} busy={applying} onClose={() => setEditing(false)} onApply={(action) => void runBatch(action)} /> : null}
     </Screen>
   );
