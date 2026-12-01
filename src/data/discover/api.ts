@@ -1,4 +1,5 @@
 import { coverUrl as openLibraryCoverUrl } from '@/data/books/openLibrary';
+import { docStore } from '@/data/docStore';
 import { fetchLibrary, libraryCoverSource } from '@/data/server/library';
 import { LruAssetCache } from '@/visual-engine/cache/assetCache';
 import { normalizeGenre, resolveGenreStyle } from '@/visual-engine/generators/seed';
@@ -25,6 +26,32 @@ const FIELDS =
 const FEED_CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutos em memória
 const feedCache = new LruAssetCache<{ at: number; items: RecommendedBook[] }>(4 * 1024 * 1024);
 const synopsisCache = new Map<string, string>();
+const PERSISTED_FEED = 'discover.feed.v1';
+
+async function readOfflineFeed(key: string, freshOnly = false): Promise<RecommendedBook[]> {
+  try {
+    const saved = JSON.parse((await docStore.getMeta(PERSISTED_FEED)) ?? '{}') as Record<string, { at: number; items: RecommendedBook[] }>;
+    const entry = saved[key];
+    if (freshOnly && (!entry || Date.now() - entry.at >= FEED_CACHE_TTL_MS)) return [];
+    const items = entry?.items;
+    return Array.isArray(items) ? items.filter((item) => item && typeof item.title === 'string' && typeof item.author === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveOfflineFeed(key: string, items: RecommendedBook[]) {
+  try {
+    // Capas privadas podem conter credenciais; guarde apenas recomendações públicas.
+    const publicItems = items.filter((item) => item.source === 'openlibrary').map(({ coverHeaders, ...item }) => item);
+    if (!publicItems.length) return;
+    const current = JSON.parse((await docStore.getMeta(PERSISTED_FEED)) ?? '{}') as Record<string, { at: number; items: RecommendedBook[] }>;
+    const entries = Object.entries(current).filter(([k]) => k !== key).slice(-11);
+    await docStore.setMeta(PERSISTED_FEED, JSON.stringify(Object.fromEntries([...entries, [key, { at: Date.now(), items: publicItems }]])));
+  } catch {
+    // A recomendação obtida pela rede continua utilizável se o disco falhar.
+  }
+}
 
 type RawCandidate = Omit<RecommendedBook, 'score' | 'reason'> & { reason?: string };
 
@@ -131,11 +158,14 @@ export async function fetchDiscoverRecommendations(
   ].join('|');
 
   const cacheKey = `disc|${mode}|${genreId ?? ''}|${curatedId ?? ''}|${cleanQuery.toLowerCase()}|${serverConnected ? 'srv' : 'loc'}|${profileSig}`;
+  const offlineKey = `disc|${mode}|${genreId ?? ''}|${curatedId ?? ''}|${cleanQuery.toLowerCase()}`;
   if (!forceRefresh) {
     const cached = feedCache.get(cacheKey);
     if (cached && Date.now() - cached.at < FEED_CACHE_TTL_MS) {
       return cached.items;
     }
+    const offline = await readOfflineFeed(offlineKey, true);
+    if (offline.length && !serverConnected) return rankRecommendations(offline, profile, mode, 18);
   }
 
   const jobs: Array<Promise<RawCandidate[]>> = [];
@@ -292,12 +322,17 @@ export async function fetchDiscoverRecommendations(
     }
   }
 
+  if ((!succeededCount || !allCandidates.length) && lastError && !signal?.aborted) {
+    const offline = await readOfflineFeed(offlineKey);
+    if (offline.length) return rankRecommendations(offline, profile, mode, 18);
+  }
   if (succeededCount === 0 && lastError) {
     throw lastError instanceof Error ? lastError : new Error('Não foi possível carregar recomendações.');
   }
 
   const ranked = rankRecommendations(allCandidates, profile, mode, 18);
   feedCache.set(cacheKey, { at: Date.now(), items: ranked }, Math.max(1024, ranked.length * 512));
+  await saveOfflineFeed(offlineKey, ranked);
   return ranked;
 }
 
