@@ -2,6 +2,22 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.7 · 2026-12-01
+
+### Novidades
+
+- **visual-engine:** Implementa motor editorial com Skia, shaders e livros em 2.5D
+- **widget:** Adiciona leitura e meta diária no Android
+- **i18n:** Inicia suporte a português, inglês e espanhol
+
+### Correções
+
+- **i18n:** Adiciona traduções em espanhol para recursos de exploração, notas, classificação, busca, estatísticas e temas
+- **i18n:** Adiciona traduções em inglês e espanhol para recursos de updates
+- **i18n:** Adiciona traduções em inglês e espanhol para recursos de sincronização
+- **leitor:** Permite fechar ajustes ao arrastar
+- **selection:** Melhora a barra de seleção
+
 ## 0.1.6 · 2026-11-30
 
 ### Novidades

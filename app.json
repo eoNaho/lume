@@ -3,7 +3,7 @@
     "name": "Lume",
     "slug": "lume",
     "scheme": "lume",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -73,7 +73,7 @@
     },
     "android": {
       "package": "app.lume.reader",
-      "versionCode": 7,
+      "versionCode": 8,
       "permissions": [
         "REQUEST_INSTALL_PACKAGES"
       ],
@@ -189,7 +189,24 @@
     },
     "plugins": [
       "./plugins/withVolumeKeys.js",
-      ["react-native-android-widget", { "widgets": [{ "name": "LumeReading", "label": "Lume", "description": "Continue sua leitura e acompanhe a meta diária", "minWidth": "180dp", "minHeight": "110dp", "targetCellWidth": 3, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 }] }],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "LumeReading",
+              "label": "Lume",
+              "description": "Continue sua leitura e acompanhe a meta diária",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
       "./plugins/withApkInstaller.js",
       "expo-screen-orientation",
       "expo-sqlite",
