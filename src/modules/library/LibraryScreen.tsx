@@ -82,7 +82,7 @@ export function LibraryScreen() {
       .map(([genre, group]): [string, Book[], string] => [genre, group, `genre:${genre}`]);
   }, [books, sort, query, filter, bySeries]);
 
-  const ledge = [accent, c.surface3, '#D9CFC0', '#2A1416'];
+  const ledge = [accent, c.surface3, c.text, c.surface2];
   const toggle = (id: string) => setSelection((current) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id);

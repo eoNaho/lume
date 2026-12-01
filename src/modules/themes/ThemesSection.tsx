@@ -50,7 +50,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
           autoCapitalize="characters"
           autoCorrect={false}
           accessibilityLabel={label}
-          style={{ flex: 1, height: 42, borderRadius: 21, paddingHorizontal: 12, backgroundColor: c.surface2, color: ok ? c.text : '#E0645A', fontWeight: '600', fontSize: 13 }}
+          style={{ flex: 1, height: 42, borderRadius: 21, paddingHorizontal: 12, backgroundColor: c.surface2, color: ok ? c.text : c.dim, fontWeight: '600', fontSize: 13 }}
         />
       </View>
     </View>

@@ -19,7 +19,7 @@ export function SyncPill() {
   const { c, accent } = useTheme();
   const nav = useNav();
   const { status } = useSyncState();
-  const dot = status === 'idle' ? '#5FB57A' : status === 'syncing' ? accent : status === 'error' ? accent : c.faint;
+  const dot = status === 'idle' ? c.text : status === 'syncing' ? accent : status === 'error' ? accent : c.faint;
   return (
     <PressableScale
       accessibilityLabel={`Nuvem: ${STATUS_LABEL[status]}. Abrir ajustes`}

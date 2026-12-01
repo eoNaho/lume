@@ -27,7 +27,7 @@ export function GenreShelf({
   onSeeAll,
   renderSpineMaterial,
 }: GenreShelfProps) {
-  const { isLight } = useTheme();
+  const { c } = useTheme();
   const t = useT();
   const spines = useMemo(() => buildEditorialGenreSpines(), []);
 
@@ -78,8 +78,8 @@ export function GenreShelf({
           spines={spines}
           selectedId={selectedGenreId}
           onSelect={handleSelect}
-          shelfTopColor={isLight ? '#C9BFA9' : '#3C393F'}
-          shelfFaceColor={isLight ? '#B1A690' : '#1B1A1E'}
+          shelfTopColor={c.surface3}
+          shelfFaceColor={c.surface2}
           renderSpineMaterial={renderSpineMaterial}
           gap={2}
           horizontalPadding={8}

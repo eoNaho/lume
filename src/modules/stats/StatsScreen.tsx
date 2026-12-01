@@ -64,7 +64,7 @@ export function StatsScreen() {
     [books, year],
   );
   const badges = useMemo(() => achievements(books, sessions), [books, sessions]);
-  const genreColors = [accent, '#D9CFC0', '#6B675F', '#3A3A3E'];
+  const genreColors = [accent, c.text, c.dim, c.surface3];
 
   const tiles: [string, string, string, string][] = [
     [pagesRead.toLocaleString('pt-BR'), 'páginas', c.text, c.bg],

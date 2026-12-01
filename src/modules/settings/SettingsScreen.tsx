@@ -109,7 +109,7 @@ export function SettingsScreen() {
                 onPress={() => set({ accent: a })}
                 style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: a, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 2 : 0, borderColor: c.text }}
               >
-                {on ? <Icon name="check" size={18} color="#0E0E0F" stroke={2.6} /> : null}
+                {on ? <Icon name="check" size={18} color={c.onAccent} stroke={2.6} /> : null}
               </PressableScale>
             );
           })}
