@@ -8,6 +8,7 @@ import { ToastHost } from '@/ui/Toast';
 import { FloatingTabBar } from './FloatingTabBar';
 import { registry } from './registry';
 import { Slot } from './Slot';
+import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -22,7 +23,9 @@ function Tabs() {
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}
     >
       {tabs.map((tab) => (
-        <Tab.Screen key={tab.name} name={tab.name} component={tab.component} options={{ title: tab.titleKey ? t(tab.titleKey) : tab.title }} />
+        <Tab.Screen key={tab.name} name={tab.name} options={{ title: tab.titleKey ? t(tab.titleKey) : tab.title }}>
+          {(props) => <ScreenErrorBoundary name={tab.name}><tab.component {...props} /></ScreenErrorBoundary>}
+        </Tab.Screen>
       ))}
     </Tab.Navigator>
   );
@@ -49,7 +52,9 @@ export function AppShell() {
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         {screens.map((s) => (
-          <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ animation: s.animation ?? 'slide_from_right' }} />
+          <Stack.Screen key={s.name} name={s.name} options={{ animation: s.animation ?? 'slide_from_right' }}>
+            {(props) => <ScreenErrorBoundary name={s.name}><s.component {...props} /></ScreenErrorBoundary>}
+          </Stack.Screen>
         ))}
       </Stack.Navigator>
       <Slot name="app.background" />
