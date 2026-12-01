@@ -1,4 +1,37 @@
-import type { LocaleDict } from '../../core';
+import type { Dict } from '../../types';
 
 /** Busca na biblioteca. */
-export const searchEs: LocaleDict = {};
+export const searchEs = {
+  'search.title': 'Buscar en la biblioteca',
+  'search.inputLabel': 'Buscar en libros, notas y vocabulario',
+  'search.placeholder': 'Título, pasaje, anotación o palabra',
+  'search.clear': 'Borrar búsqueda',
+  'search.indexTitle': 'Índice de búsqueda',
+  'search.indexError': 'No se pudo actualizar el índice.',
+  'search.indexing': ({ done, total }) => `Indexando ${done} de ${total} libros…`,
+  'search.indexStale': 'Hay una actualización del índice pendiente.',
+  'search.indexChecked': ({ done, total, date }) => `${done} de ${total} con texto en el índice. Comprobado el ${date}.`,
+  'search.indexUnchecked': 'El índice aún no se ha comprobado en esta sesión.',
+  'search.skipped': ({ n }) => `${n} ${Number(n) === 1 ? 'libro sin texto indexado' : 'libros sin texto indexado'}. Los PDF escaneados o solo con imágenes no aparecen en la búsqueda.`,
+  'search.reindex': 'Volver a indexar libros',
+  'search.indexingShort': ({ done, total }) => `Indexando libros · ${done} de ${total}`,
+  'search.indexReady': ({ done, total, skipped }) => `${done} de ${total} en el índice de este dispositivo${Number(skipped) ? ` · ${skipped} sin texto en el índice` : ''}`,
+  'search.indexNow': 'Indexar ahora',
+  'search.empty.query': 'Escribe al menos dos letras para buscar.',
+  'search.empty.searching': 'Buscando…',
+  'search.empty.indexError': 'No se pudo consultar el índice.',
+  'search.empty.running': 'Aún no hay resultados en los libros indexados.',
+  'search.empty.noBooks': 'No hay libros en el índice. Descarga un EPUB, TXT o PDF con texto en este dispositivo.',
+  'search.empty.none': 'No se encontraron resultados.',
+  'search.section.books': 'Libros',
+  'search.section.notes': 'Subrayados y notas',
+  'search.section.vocabulary': 'Vocabulario',
+  'search.footer.indexError': 'No se pudo consultar el índice de libros.',
+  'search.footer.searching': 'Buscando en los libros…',
+  'search.bookA11y': ({ title, author }) => `Abrir ${title}, de ${author}`,
+  'search.removedBook': 'Libro eliminado',
+  'search.wordA11y': ({ word }) => `Vocabulario: ${word}`,
+  'search.noteA11y': ({ title }) => `Nota en ${title}`,
+  'search.passageA11y': ({ label }) => `Pasaje en ${label}`,
+  'search.passageHint': 'Abre el libro en el pasaje encontrado',
+} satisfies Dict;
