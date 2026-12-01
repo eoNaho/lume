@@ -1,6 +1,6 @@
 {
   "name": "lume",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "main": "index.ts",
   "dependencies": {
     "@hzblj/expo-translation": "^0.1.4",

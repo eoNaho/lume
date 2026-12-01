@@ -2,6 +2,23 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.8 · 2026-12-01
+
+### Novidades
+
+- **estatisticas:** Adiciona cartão de resumo anual
+- **fila:** Aprimora apresentação dos livros
+- **notas:** Amplia cartões de citações
+- **explorar:** Amplia recomendações e descoberta
+- **visual:** Aprimora capas e exibição de livros
+- **visual-engine,explorar:** Integrar motor visual Skia, estante física e recomendações com servidor
+- **descobrir:** Adiciona ao motor visual Skia, recomendações e download pelo servidor
+
+### Correções
+
+- **busca:** Explica limite de PDFs sem texto
+- **arquivos:** Mostra formato e tamanho da cópia local
+
 ## 0.1.7 · 2026-12-01
 
 ### Novidades
