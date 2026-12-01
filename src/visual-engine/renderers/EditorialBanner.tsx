@@ -465,12 +465,12 @@ export const EditorialBanner = memo(function EditorialBanner({
           <Text
             weight={700}
             style={{
-              fontSize: 9.5,
-              lineHeight: 13,
-              letterSpacing: 1.4,
+              fontSize: 9,
+              lineHeight: 12,
+              letterSpacing: 1.0,
               textTransform: 'uppercase',
               color: spec.palette.fg,
-              opacity: 0.72,
+              opacity: 0.74,
             }}
             numberOfLines={1}
           >

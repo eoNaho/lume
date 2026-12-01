@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ScrollView, TextInput, View } from 'react-native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { usePrefs } from '@/core/prefs';
-import { useNav } from '@/core/routes';
+import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import {
@@ -27,7 +28,7 @@ import { WorkQueue } from './queue';
 
 declare module '@/core/routes' {
   interface RouteMap {
-    ServerLibrary: Record<string, never> | undefined;
+    ServerLibrary: { query?: string; tab?: 'catalog' | 'sources' } | undefined;
   }
 }
 
@@ -82,8 +83,13 @@ export function ServerLibraryScreen() {
   const myBooks = useDocs<Book>(COLL.books);
   const localByLib = useMemo(() => new Map(myBooks.filter((b) => b.libraryId).map((b) => [b.libraryId as string, b])), [myBooks]);
 
-  const [tab, setTab] = useState(0);
-  const [query, setQuery] = useState('');
+  const params = useRoute<RouteProp<RouteMap, 'ServerLibrary'>>().params;
+  const [tab, setTab] = useState(params?.tab === 'sources' ? 1 : 0);
+  const [query, setQuery] = useState(params?.query ?? '');
+  useEffect(() => {
+    if (params?.tab !== undefined) setTab(params.tab === 'sources' ? 1 : 0);
+    if (params?.query !== undefined) setQuery(params.query);
+  }, [params?.tab, params?.query]);
   const q = useDebounced(query.trim(), 300);
   const steps = useDownloadSteps((s) => s.bySession[session] ?? EMPTY_STEPS);
   const downloadCount = Object.keys(steps).length;

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { CURATED_TOPICS } from '@/data/discover/catalog';
+import type { CuratedTopic } from '@/data/discover/types';
 import { collectionPath } from '@/domain/collections';
 import type { Collection } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
@@ -12,55 +14,36 @@ import {
 
 export interface CuratedCollectionSectionProps {
   collections: readonly Collection[];
-  onOpenCollection: (collectionId?: string) => void;
+  selectedCuratedId?: string | null;
+  onSelectCuratedTopic: (topic: CuratedTopic) => void;
+  onOpenUserCollection: (collectionId: string) => void;
   onSeeAll: () => void;
 }
 
-interface EditorialCuratedItem {
+interface CardItem {
   id: string;
   eyebrow: string;
   title: string;
   description: string;
   meta?: string;
   variant: CuratedCardVariant;
-  collectionId?: string;
+  topic?: CuratedTopic;
+  userCollectionId?: string;
 }
-
-const DEFAULT_EDITORIAL_CURATIONS: readonly EditorialCuratedItem[] = [
-  {
-    id: 'curated-recomecos',
-    eyebrow: 'COLEÇÃO',
-    title: 'Recomeços',
-    description: 'Livros sobre mudanças, novos caminhos e segundas chances.',
-    variant: 'light',
-  },
-  {
-    id: 'curated-vozes-femininas',
-    eyebrow: 'COLEÇÃO',
-    title: 'Vozes Femininas',
-    description: 'Narrativas íntimas, ensaios e clássicos essenciais.',
-    variant: 'wine',
-  },
-  {
-    id: 'curated-noites-silencio',
-    eyebrow: 'COLEÇÃO',
-    title: 'Leituras de Noite',
-    description: 'Poesia, filosofia e capítulos curtos para desacelerar.',
-    variant: 'navy',
-  },
-];
 
 const CARD_WIDTH = 258;
 const CARD_GAP = 12;
 
 /**
- * Seção "Coleções curadas" do Discover (Spec v1.0, Etapa 6 + referência página 2).
- * Exibe as coleções reais do usuário quando existem; caso contrário, apresenta sugestões editoriais
- * que levam à tela de Coleções para montar a biblioteca.
+ * Seção "Coleções curadas" do Descobrir:
+ * sempre oferece as curadorias editoriais reais (que recomendam novos livros do tema),
+ * seguidas das coleções pessoais do usuário quando existirem.
  */
 export function CuratedCollectionSection({
   collections,
-  onOpenCollection,
+  selectedCuratedId,
+  onSelectCuratedTopic,
+  onOpenUserCollection,
   onSeeAll,
 }: CuratedCollectionSectionProps) {
   const { c, accent } = useTheme();
@@ -68,16 +51,25 @@ export function CuratedCollectionSection({
 
   const byId = useMemo(() => new Map(collections.map((item) => [item.id, item])), [collections]);
 
-  const items = useMemo<EditorialCuratedItem[]>(() => {
-    if (!collections.length) return [...DEFAULT_EDITORIAL_CURATIONS];
-    const variants: CuratedCardVariant[] = ['light', 'wine', 'navy', 'dark'];
-    return collections.map((col, idx) => {
+  const items = useMemo<CardItem[]>(() => {
+    const editorialCards: CardItem[] = CURATED_TOPICS.map((topic) => ({
+      id: topic.id,
+      eyebrow: selectedCuratedId === topic.id ? 'EXPLORANDO AGORA' : topic.eyebrow,
+      title: topic.title,
+      description: topic.description,
+      meta: selectedCuratedId === topic.id ? 'Filtro ativo' : 'Novos livros →',
+      variant: topic.variant,
+      topic,
+    }));
+
+    const variants: CuratedCardVariant[] = ['navy', 'dark', 'wine', 'light'];
+    const userCards: CardItem[] = collections.map((col, idx) => {
       const folder = collectionPath(byId, col.id).at(-2)?.name;
       const count = col.bookIds.length;
       const unit = count === 1 ? 'livro' : 'livros';
       return {
         id: col.id,
-        eyebrow: folder ? folder.toUpperCase() : 'COLEÇÃO',
+        eyebrow: folder ? folder.toUpperCase() : 'SUA COLEÇÃO',
         title: col.name,
         description:
           count > 0
@@ -85,10 +77,12 @@ export function CuratedCollectionSection({
             : 'Coleção pronta para receber seus livros favoritos.',
         meta: `${count} ${unit}`,
         variant: variants[idx % variants.length],
-        collectionId: col.id,
+        userCollectionId: col.id,
       };
     });
-  }, [collections, byId]);
+
+    return [...editorialCards, ...userCards];
+  }, [collections, byId, selectedCuratedId]);
 
   return (
     <View style={{ marginTop: 22 }}>
@@ -147,7 +141,10 @@ export function CuratedCollectionSection({
             variant={item.variant}
             width={CARD_WIDTH}
             height={148}
-            onPress={() => onOpenCollection(item.collectionId)}
+            onPress={() => {
+              if (item.topic) onSelectCuratedTopic(item.topic);
+              else if (item.userCollectionId) onOpenUserCollection(item.userCollectionId);
+            }}
           />
         ))}
       </ScrollView>

@@ -1,9 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
-import { fetchLibrary, libraryCoverSource, type LibraryBook } from '@/data/server/library';
+import { fetchDiscoverRecommendations } from '@/data/discover/api';
+import { CURATED_TOPICS } from '@/data/discover/catalog';
+import { buildTasteProfile } from '@/data/discover/profile';
+import type { CuratedTopic, DiscoverFeedMode, RecommendedBook } from '@/data/discover/types';
 import { useServer } from '@/data/server/session';
 import { COLL } from '@/domain/actions';
 import { matchesBookQuery, shelfPredicate } from '@/domain/shelves';
@@ -21,74 +33,26 @@ import { rise, stagger } from '@/ui/motion';
 import { FONT_FAMILY } from '@/visual-engine/fonts';
 import { normalizeGenre } from '@/visual-engine/generators/seed';
 import { VISUAL_TOKENS } from '@/visual-engine/tokens';
-import { toVisualBook, type VisualBook } from '@/visual-engine/types';
 import { CuratedCollectionSection } from './CuratedCollection';
 import { FeaturedBookCarousel, type FeaturedBannerItem } from './FeaturedBook';
 import { GenreShelf } from './GenreShelf';
+import { RecommendedBookSheet, recommendedToVisualBook } from './RecommendedBookSheet';
 import { SmartShelfEditor } from './SmartShelfEditor';
 
-type DiscoverTab = 'forYou' | 'newest' | 'topRated';
-
-const DISCOVER_TABS: readonly { id: DiscoverTab; label: string }[] = [
+const DISCOVER_TABS: readonly { id: DiscoverFeedMode; label: string }[] = [
   { id: 'forYou', label: 'Para você' },
   { id: 'newest', label: 'Novidades' },
   { id: 'topRated', label: 'Mais lidos' },
 ];
 
-const EDITORIAL_SHOWCASE_BOOKS: readonly { book: VisualBook; preset: 'fabric' | 'geometric' | 'arch' | 'minimal' }[] = [
-  {
-    book: {
-      id: 'editorial-dias-azuis',
-      title: 'Os Dias Azuis',
-      author: 'Clara Moura',
-      pageCount: 312,
-      genres: ['Romance'],
-      description: 'Um romance sobre recomeços, silêncio e o que permanece.',
-      fallbackColor: '#172431',
-      fallbackTextColor: '#EAE3D7',
-    },
-    preset: 'fabric',
-  },
-  {
-    book: {
-      id: 'editorial-mente-silencio',
-      title: 'Arquitetura do Silêncio',
-      author: 'Rafael Duarte',
-      pageCount: 280,
-      genres: ['Psicologia'],
-      description: 'Ensaios sobre atenção, memória e o ritmo lento da leitura.',
-      fallbackColor: '#1B2836',
-      fallbackTextColor: '#EAE3D7',
-    },
-    preset: 'geometric',
-  },
-  {
-    book: {
-      id: 'editorial-caderno-vento',
-      title: 'Caderno de Vento',
-      author: 'Helena Viana',
-      pageCount: 148,
-      genres: ['Poesia'],
-      description: 'Poemas breves sobre a passagem das estações e o mar.',
-      fallbackColor: '#431719',
-      fallbackTextColor: '#EAE3D7',
-    },
-    preset: 'arch',
-  },
-  {
-    book: {
-      id: 'editorial-forma-uso',
-      title: 'Forma & Uso',
-      author: 'Laura Nogueira',
-      pageCount: 416,
-      genres: ['Design'],
-      description: 'Tipografia, papel e a beleza silenciosa dos objetos cotidianos.',
-      fallbackColor: '#232427',
-      fallbackTextColor: '#EAE3D7',
-    },
-    preset: 'minimal',
-  },
-];
+function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+}
 
 export function ExploreScreen() {
   const nav = useNav();
@@ -96,152 +60,155 @@ export function ExploreScreen() {
   const books = useDocs<Book>(COLL.books);
   const lists = useDocs<Collection>(COLL.collections);
   const savedShelves = useDocs<SmartShelf>(COLL.shelves);
-  const serverToken = useServer((s) => s.token);
-  const [serverCatalog, setServerCatalog] = useState<LibraryBook[]>([]);
+  const serverConnected = useServer((s) => Boolean(s.token));
 
-  useEffect(() => {
-    if (!serverToken) {
-      setServerCatalog([]);
-      return;
-    }
-    let active = true;
-    void fetchLibrary('', 0)
-      .then((res) => {
-        if (active) setServerCatalog(res.books.slice(0, 12));
-      })
-      .catch(() => {
-        /* offline ou servidor indisponível: segue com livros locais */
-      });
-    return () => {
-      active = false;
-    };
-  }, [serverToken]);
-
-  const [tab, setTab] = useState<DiscoverTab>('forYou');
+  const [tab, setTab] = useState<DiscoverFeedMode>('forYou');
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounced(query.trim(), 320);
+
   const [genreId, setGenreId] = useState<string>();
   const [genreLabel, setGenreLabel] = useState<string>();
+  const [curatedTopic, setCuratedTopic] = useState<CuratedTopic | null>(null);
   const [seriesId, setSeriesId] = useState<string>();
   const [shelfId, setShelfId] = useState<string>();
   const [editor, setEditor] = useState<{ shelf?: SmartShelf } | null>(null);
+  const [selectedRec, setSelectedRec] = useState<RecommendedBook | null>(null);
 
+  // Estado do motor de recomendações de NOVOS livros
+  const [recommendations, setRecommendations] = useState<RecommendedBook[]>([]);
+  const [loadingRecs, setLoadingRecs] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [recsError, setRecsError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const reqIdRef = useRef(0);
+
+  const profile = useMemo(() => buildTasteProfile(books), [books]);
+
+  const loadRecommendations = useCallback(
+    async (opts?: { force?: boolean; signal?: AbortSignal }) => {
+      const myReq = ++reqIdRef.current;
+      if (opts?.force) setRefreshing(true);
+      else setLoadingRecs(true);
+      setRecsError(null);
+
+      try {
+        const items = await fetchDiscoverRecommendations({
+          mode: tab,
+          profile,
+          genreId,
+          curatedId: curatedTopic?.id,
+          query: debouncedQuery,
+          serverConnected,
+          forceRefresh: opts?.force,
+          signal: opts?.signal,
+        });
+        if (myReq !== reqIdRef.current) return;
+        setRecommendations(items);
+      } catch (err) {
+        if (myReq !== reqIdRef.current) return;
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setRecsError('Sem conexão para buscar novos livros agora.');
+      } finally {
+        if (myReq === reqIdRef.current) {
+          setLoadingRecs(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [tab, profile, genreId, curatedTopic?.id, debouncedQuery, serverConnected],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadRecommendations({ signal: controller.signal });
+    return () => controller.abort();
+  }, [loadRecommendations, retryCount]);
+
+  // Filtro local (estante, prateleiras inteligentes, séries)
   const activeShelf = savedShelves.find((shelf) => shelf.id === shelfId);
   const series = useMemo(() => seriesGroups(books), [books]);
   const activeSeries = series.find((group) => group.key === seriesId);
 
-  const rankedBooks = useMemo(() => {
-    const copy = [...books];
-    if (tab === 'newest') {
-      return copy.sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0));
-    }
-    if (tab === 'topRated') {
-      return copy.sort((a, b) => (b.read - a.read) || (b.rating - a.rating));
-    }
-    // "Para você": prioriza em andamento, favoritos e melhor avaliados
-    return copy.sort((a, b) => {
-      const scoreA = (a.favorite ? 2 : 0) + (a.read > 0 && !a.finishedAt ? 1.5 : 0) + a.rating * 0.4;
-      const scoreB = (b.favorite ? 2 : 0) + (b.read > 0 && !b.finishedAt ? 1.5 : 0) + b.rating * 0.4;
-      return scoreB - scoreA;
-    });
-  }, [books, tab]);
-
-  const results = useMemo(() => {
+  const localResults = useMemo(() => {
     const saved = shelfPredicate(activeShelf?.filter);
-    const matches = (activeSeries?.books ?? rankedBooks).filter((book) => {
+    const matches = (activeSeries?.books ?? books).filter((book) => {
       if (!saved(book)) return false;
       if (genreId && normalizeGenre(book.genre) !== genreId) return false;
       return matchesBookQuery(book, query);
     });
-    return matches;
-  }, [rankedBooks, query, genreId, activeShelf, activeSeries]);
+    return activeSeries ? matches : matches.sort((a, b) => b.rating - a.rating);
+  }, [books, query, genreId, activeShelf, activeSeries]);
 
+  // Top 4 recomendações com capa real vão para o EditorialBanner em destaque
   const featuredItems = useMemo<FeaturedBannerItem[]>(() => {
-    if (books.length > 0) {
-      // Prioriza livros que já possuem capa real (`thumb`) para o destaque editorial
-      const basePool = results.length > 0 ? results : rankedBooks;
-      const withCoverFirst = [
-        ...basePool.filter((b) => Boolean(b.thumb)),
-        ...basePool.filter((b) => !b.thumb),
-      ];
-      return withCoverFirst.slice(0, 4).map((b) => ({
-        book: toVisualBook(b),
-        eyebrow:
-          tab === 'newest'
-            ? 'RECÉM-CHEGADO'
-            : tab === 'topRated'
-              ? 'MAIS LIDO'
-              : 'LEITURA EM DESTAQUE',
-        ctaLabel: 'Conhecer livro →',
-        onPress: () => nav.navigate('BookDetail', { bookId: b.id }),
-      }));
-    }
-    if (serverCatalog.length > 0) {
-      const sortedCatalog =
-        tab === 'newest'
-          ? [...serverCatalog].sort((a, b) => b.addedAt - a.addedAt)
-          : serverCatalog;
-      return sortedCatalog.slice(0, 4).map((entry) => {
-        const coverSrc = libraryCoverSource(entry);
-        const visualBook: VisualBook = {
-          id: `srv_${entry.id}`,
-          title: entry.title,
-          author: entry.author,
-          coverUrl: coverSrc?.uri,
-          coverHeaders: coverSrc?.headers,
-          coverRevision: entry.hasCover ? entry.sha256.slice(0, 8) : 'none',
-          genres: entry.genre ? [entry.genre] : ['Ficção'],
-          description: entry.description,
-        };
-        return {
-          book: visualBook,
-          eyebrow: 'NO CATÁLOGO DO SERVIDOR',
-          ctaLabel: 'Ver no catálogo →',
-          onPress: () => nav.navigate('ServerLibrary', {}),
-        };
-      });
-    }
-    // Sem livros locais nem catálogo conectado: apresenta vitrine editorial levando à Estante
-    const rotated =
-      tab === 'newest'
-        ? [EDITORIAL_SHOWCASE_BOOKS[1], EDITORIAL_SHOWCASE_BOOKS[2], EDITORIAL_SHOWCASE_BOOKS[3], EDITORIAL_SHOWCASE_BOOKS[0]]
-        : tab === 'topRated'
-          ? [EDITORIAL_SHOWCASE_BOOKS[2], EDITORIAL_SHOWCASE_BOOKS[0], EDITORIAL_SHOWCASE_BOOKS[3], EDITORIAL_SHOWCASE_BOOKS[1]]
-          : EDITORIAL_SHOWCASE_BOOKS;
-
-    return rotated.map((entry) => ({
-      book: entry.book,
-      preset: entry.preset,
-      eyebrow: 'LEITURA EM DESTAQUE',
+    if (!recommendations.length) return [];
+    const withCover = recommendations.filter((r) => Boolean(r.coverUrl));
+    const pool = (withCover.length >= 2 ? withCover : recommendations).slice(0, 4);
+    return pool.map((rec) => ({
+      book: recommendedToVisualBook(rec),
+      eyebrow: rec.reason.toUpperCase(),
       ctaLabel: 'Conhecer livro →',
-      onPress: () => nav.navigate('Tabs', { screen: 'Library' }),
+      onPress: () => setSelectedRec(rec),
     }));
-  }, [books.length, results, rankedBooks, serverCatalog, tab, nav]);
+  }, [recommendations]);
 
-  const hasActiveFilter = Boolean(query.trim() || genreId || activeShelf || activeSeries);
+  // Restante das recomendações aparece na vitrine horizontal (ou todas quando filtrado por gênero/busca/curadoria)
+  const railRecs = useMemo(() => {
+    if (genreId || curatedTopic || debouncedQuery.length >= 2) return recommendations;
+    const featuredIds = new Set(featuredItems.map((f) => f.book.id));
+    const rest = recommendations.filter((r) => !featuredIds.has(r.id));
+    return rest.length >= 3 ? rest : recommendations;
+  }, [recommendations, featuredItems, genreId, curatedTopic, debouncedQuery]);
 
   const selectShelf = (id?: string) => {
     setShelfId(id);
     setGenreId(undefined);
     setGenreLabel(undefined);
+    setCuratedTopic(null);
     setSeriesId(undefined);
     setQuery('');
   };
 
-  const clearFilters = () => {
+  const clearDiscoverFilter = () => {
     setGenreId(undefined);
     setGenreLabel(undefined);
-    setSeriesId(undefined);
-    setShelfId(undefined);
+    setCuratedTopic(null);
     setQuery('');
   };
 
   const activePillBg = isLight ? VISUAL_TOKENS.colors.ink : VISUAL_TOKENS.colors.cream;
   const activePillFg = isLight ? VISUAL_TOKENS.colors.cream : VISUAL_TOKENS.colors.ink;
 
+  const railTitle = curatedTopic
+    ? curatedTopic.title
+    : debouncedQuery.length >= 2
+      ? `Novos livros para “${debouncedQuery}”`
+      : genreLabel
+        ? `Novos em ${genreLabel}`
+        : tab === 'newest'
+          ? 'Lançamentos e novidades'
+          : tab === 'topRated'
+            ? 'Mais lidos e bem avaliados'
+            : profile.hasHistory
+              ? 'Recomendados para você'
+              : 'Sugestões para começar';
+
+  const hasLocalFilter = Boolean(activeShelf || activeSeries || (books.length > 0 && (debouncedQuery.length >= 2 || genreId)));
+
   return (
-    <Screen tabBar>
-      {/* Cabeçalho editorial (referência página 2) */}
+    <Screen
+      tabBar
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor={accent}
+          colors={[accent]}
+          onRefresh={() => void loadRecommendations({ force: true })}
+        />
+      }
+    >
+      {/* Cabeçalho editorial */}
       <Reveal style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text
@@ -256,12 +223,14 @@ export function ExploreScreen() {
             Descobrir
           </Text>
           <Text variant="small" color="dim" style={{ marginTop: 2 }}>
-            Encontre sua próxima leitura
+            {profile.hasHistory && profile.topGenres[0]
+              ? `Baseado no seu gosto por ${profile.topGenres[0].label}`
+              : 'Encontre sua próxima leitura'}
           </Text>
         </View>
         <IconButton
           icon={searchOpen ? 'close' : 'search'}
-          label={searchOpen ? 'Fechar busca' : 'Buscar livros na biblioteca'}
+          label={searchOpen ? 'Fechar busca' : 'Buscar novos livros'}
           onPress={() => {
             haptic.tap();
             setSearchOpen((open) => {
@@ -285,6 +254,7 @@ export function ExploreScreen() {
               onPress={() => {
                 if (tab !== item.id) haptic.tap();
                 setTab(item.id);
+                setCuratedTopic(null);
               }}
               style={{
                 minHeight: 40,
@@ -306,7 +276,7 @@ export function ExploreScreen() {
         })}
       </Reveal>
 
-      {/* Busca expansível (mantém a tela editorial limpa e 100% funcional em 1 toque) */}
+      {/* Busca expansível (busca novos livros na Open Library + estante local) */}
       {searchOpen || query.length > 0 ? (
         <View style={{ marginTop: 12 }}>
           <View
@@ -326,9 +296,9 @@ export function ExploreScreen() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Título, autor, gênero, série ou tag"
+              placeholder="Buscar novos livros, autores ou temas"
               placeholderTextColor={c.faint}
-              accessibilityLabel="Buscar livros"
+              accessibilityLabel="Buscar novos livros"
               autoFocus={searchOpen}
               returnKeyType="search"
               style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
@@ -347,9 +317,57 @@ export function ExploreScreen() {
         </View>
       ) : null}
 
-      {/* 1. Banner Editorial em destaque (Skia + 4 presets + Book3D + parallax) */}
+      {/* 1. Banner Editorial em destaque com livros NOVOS e capas reais em 2.5D */}
       <Reveal i={2} style={{ marginTop: 14 }}>
-        <FeaturedBookCarousel items={featuredItems} />
+        {loadingRecs && featuredItems.length === 0 ? (
+          <View
+            style={{
+              height: VISUAL_TOKENS.metrics.bannerHeight,
+              borderRadius: VISUAL_TOKENS.radius.banner,
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              padding: 20,
+            }}
+          >
+            <ActivityIndicator color={accent} />
+            <Text variant="small" color="dim">
+              Selecionando novos livros para você…
+            </Text>
+          </View>
+        ) : featuredItems.length > 0 ? (
+          <FeaturedBookCarousel items={featuredItems} />
+        ) : recsError ? (
+          <View
+            style={{
+              minHeight: 160,
+              borderRadius: VISUAL_TOKENS.radius.banner,
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.border,
+              padding: 20,
+              justifyContent: 'center',
+              gap: 10,
+            }}
+          >
+            <Text style={{ fontFamily: FONT_FAMILY.serifMedium, fontSize: 20, color: c.text }}>
+              Recomendações indisponíveis
+            </Text>
+            <Text variant="small" color="dim">
+              {recsError}
+            </Text>
+            <Button
+              label="Tentar novamente"
+              variant="accent"
+              size="sm"
+              style={{ alignSelf: 'flex-start' }}
+              onPress={() => setRetryCount((n) => n + 1)}
+            />
+          </View>
+        ) : null}
       </Reveal>
 
       {/* 2. Explore por gênero — 7 lombadas editoriais táteis na prateleira Skia */}
@@ -358,16 +376,171 @@ export function ExploreScreen() {
           selectedGenreId={genreId}
           onSelectGenre={(id, label) => {
             haptic.tap();
+            setCuratedTopic(null);
             setGenreId(id);
             setGenreLabel(label);
           }}
-          onSeeAll={clearFilters}
+          onSeeAll={clearDiscoverFilter}
         />
       </Reveal>
 
-      {/* Resultados filtrados (aparecem imediatamente logo abaixo da prateleira quando o usuário toca em um gênero/busca ou quando há livros) */}
-      {hasActiveFilter || books.length > 0 ? (
-        <View style={{ marginTop: 18 }}>
+      {/* 3. Vitrine de novos livros recomendados (filtrada por perfil, gênero, busca ou curadoria) */}
+      <View style={{ marginTop: 20 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8 }}>
+          <Text
+            style={{
+              fontFamily: FONT_FAMILY.serifMedium,
+              fontSize: 21,
+              lineHeight: 26,
+              color: c.text,
+              flex: 1,
+            }}
+          >
+            {railTitle}
+          </Text>
+          {curatedTopic || genreId || debouncedQuery.length >= 2 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Limpar filtro de descoberta"
+              onPress={clearDiscoverFilter}
+              hitSlop={10}
+              style={{ minHeight: 36, justifyContent: 'center' }}
+            >
+              <Text variant="small" color="accent" weight={600}>
+                Limpar
+              </Text>
+            </Pressable>
+          ) : loadingRecs ? (
+            <ActivityIndicator size="small" color={accent} />
+          ) : (
+            <Text variant="small" color="dim">
+              {railRecs.length} {railRecs.length === 1 ? 'livro' : 'livros'}
+            </Text>
+          )}
+        </View>
+
+        {loadingRecs && railRecs.length === 0 ? (
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {[0, 1, 2].map((skeleton) => (
+              <View
+                key={skeleton}
+                style={{
+                  width: 112,
+                  height: 168,
+                  borderRadius: 10,
+                  backgroundColor: c.surface2,
+                  borderWidth: 1,
+                  borderColor: c.border,
+                }}
+              />
+            ))}
+          </View>
+        ) : railRecs.length > 0 ? (
+          <FlatList
+            horizontal
+            data={railRecs}
+            keyExtractor={(item) => item.id}
+            showsHorizontalScrollIndicator={false}
+            initialNumToRender={5}
+            windowSize={5}
+            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
+            style={{ marginHorizontal: -22 }}
+            renderItem={({ item, index: k }) => (
+              <Animated.View entering={k < 6 ? rise(60 + stagger(k, 35, 6)) : undefined}>
+                <PressableScale
+                  pressedScale={0.98}
+                  accessibilityLabel={`${item.title}, de ${item.author}. ${item.reason}`}
+                  onPress={() => {
+                    haptic.tap();
+                    setSelectedRec(item);
+                  }}
+                  style={{ width: 112 }}
+                >
+                  {item.coverUrl ? (
+                    <Image
+                      source={
+                        item.coverHeaders
+                          ? { uri: item.coverUrl, headers: item.coverHeaders }
+                          : { uri: item.coverUrl }
+                      }
+                      resizeMode="cover"
+                      style={{
+                        width: 112,
+                        height: 168,
+                        borderRadius: 8,
+                        backgroundColor: c.surface2,
+                        borderWidth: 1,
+                        borderColor: 'rgba(255,255,255,0.08)',
+                      }}
+                    />
+                  ) : (
+                    <Cover
+                      cover={{ bg: '#172431', fg: '#EAE3D7', shape: 'arch' }}
+                      title={item.title}
+                      author={item.author}
+                      width={112}
+                    />
+                  )}
+                  <Text variant="body" weight={700} size={13} style={{ marginTop: 8 }} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text variant="small" color="dim" numberOfLines={1}>
+                    {item.author}
+                  </Text>
+                  <Text variant="caption" color="faint" numberOfLines={1} style={{ marginTop: 1 }}>
+                    {item.rating
+                      ? `★ ${item.rating.toFixed(1)}${item.year ? ` · ${item.year}` : ''}`
+                      : item.year
+                        ? `${item.genre} · ${item.year}`
+                        : item.genre}
+                  </Text>
+                </PressableScale>
+              </Animated.View>
+            )}
+          />
+        ) : (
+          <View
+            style={{
+              padding: 16,
+              borderRadius: 16,
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.border,
+              gap: 10,
+            }}
+          >
+            <Text variant="small" color="dim">
+              {recsError ?? 'Nenhum livro novo encontrado para este filtro.'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button label="Tentar novamente" size="sm" onPress={() => setRetryCount((n) => n + 1)} />
+              {curatedTopic || genreId || debouncedQuery ? (
+                <Button label="Limpar filtro" variant="ghost" size="sm" onPress={clearDiscoverFilter} />
+              ) : null}
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* 4. Coleções curadas (curadorias reais com novos livros + coleções da estante) */}
+      <Reveal i={4}>
+        <CuratedCollectionSection
+          collections={lists}
+          selectedCuratedId={curatedTopic?.id}
+          onSelectCuratedTopic={(topic) => {
+            haptic.tap();
+            setGenreId(undefined);
+            setGenreLabel(undefined);
+            setCuratedTopic((current) => (current?.id === topic.id ? null : topic));
+          }}
+          onOpenUserCollection={(collectionId) => nav.navigate('Collections', { collectionId })}
+          onSeeAll={() => nav.navigate('Collections', { mode: 'collections' })}
+        />
+      </Reveal>
+
+      {/* 5. Na sua estante (aparece quando filtrado por busca, gênero, prateleira ou série local) */}
+      {hasLocalFilter ? (
+        <View style={{ marginTop: 24 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
             <Text
               style={{
@@ -379,88 +552,51 @@ export function ExploreScreen() {
                 marginRight: 12,
               }}
             >
-              {activeSeries?.name ?? activeShelf?.name ?? (genreLabel ? genreLabel : query ? 'Resultados' : 'Na sua estante')}
+              {activeSeries?.name ?? activeShelf?.name ?? 'Já na sua estante'}
             </Text>
             <Text variant="small" color="dim">
-              {results.length} {results.length === 1 ? 'livro' : 'livros'}
+              {localResults.length} {localResults.length === 1 ? 'livro' : 'livros'}
             </Text>
           </View>
 
-          {results.length === 0 ? (
-            <View
-              style={{
-                padding: 16,
-                borderRadius: 16,
-                backgroundColor: c.surface,
-                borderWidth: 1,
-                borderColor: c.border,
-                gap: 10,
-              }}
-            >
-              <Text variant="small" color="dim">
-                {genreLabel
-                  ? `Você ainda não tem livros em ${genreLabel} na sua estante.`
-                  : activeShelf
-                    ? 'Nenhum livro corresponde aos filtros desta prateleira.'
-                    : 'Nenhum livro encontrado para esta busca.'}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {hasActiveFilter ? <Button label="Limpar filtro" size="sm" onPress={clearFilters} /> : null}
-                <Button
-                  label="Ir para a Estante"
-                  variant="accent"
-                  size="sm"
-                  onPress={() => nav.navigate('Tabs', { screen: 'Library' })}
-                />
-              </View>
-            </View>
+          {localResults.length === 0 ? (
+            <Text variant="small" color="dim">
+              Nenhum livro na sua estante corresponde a este filtro.
+            </Text>
           ) : (
             <FlatList
               horizontal
-              data={results}
+              data={localResults}
               keyExtractor={(b) => b.id}
               showsHorizontalScrollIndicator={false}
               initialNumToRender={5}
               windowSize={5}
-              contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 24 }}
+              contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
               style={{ marginHorizontal: -22 }}
-              renderItem={({ item: b, index: k }) => (
-                <Animated.View entering={k < 8 ? rise(80 + stagger(k, 35, 6)) : undefined}>
-                  <PressableScale
-                    pressedScale={0.98}
-                    accessibilityLabel={`${b.title}, de ${b.author}`}
-                    onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
-                    style={{ width: 108 }}
-                  >
-                    <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={108} />
-                    <Text variant="body" weight={700} size={13} style={{ marginTop: 8 }} numberOfLines={1}>
-                      {b.title}
-                    </Text>
-                    <Text variant="small" color="dim" numberOfLines={1}>
-                      {activeSeries && volumeOf(b) !== undefined
-                        ? `Volume ${volumeOf(b)}`
-                        : `${b.author} · ★ ${b.rating.toFixed(1)}`}
-                    </Text>
-                  </PressableScale>
-                </Animated.View>
+              renderItem={({ item: b }) => (
+                <PressableScale
+                  pressedScale={0.98}
+                  accessibilityLabel={`${b.title}, de ${b.author}`}
+                  onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
+                  style={{ width: 104 }}
+                >
+                  <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={104} />
+                  <Text variant="body" weight={700} size={13} style={{ marginTop: 8 }} numberOfLines={1}>
+                    {b.title}
+                  </Text>
+                  <Text variant="small" color="dim" numberOfLines={1}>
+                    {activeSeries && volumeOf(b) !== undefined
+                      ? `Volume ${volumeOf(b)}`
+                      : `${b.author} · ★ ${b.rating.toFixed(1)}`}
+                  </Text>
+                </PressableScale>
               )}
             />
           )}
         </View>
       ) : null}
 
-      {/* 3. Coleções curadas (Skia procedural cards — referência página 2) */}
-      <Reveal i={4}>
-        <CuratedCollectionSection
-          collections={lists}
-          onOpenCollection={(collectionId) =>
-            nav.navigate('Collections', collectionId ? { collectionId } : { mode: 'collections' })
-          }
-          onSeeAll={() => nav.navigate('Collections', { mode: 'collections' })}
-        />
-      </Reveal>
-
-      {/* 4. Prateleiras inteligentes (recurso nativo do Lume preservado com tipografia editorial) */}
+      {/* 6. Prateleiras inteligentes (preservado) */}
       <View style={{ gap: 8, marginTop: 26 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <Text style={{ fontFamily: FONT_FAMILY.serifMedium, fontSize: 21, color: c.text }}>
@@ -509,7 +645,7 @@ export function ExploreScreen() {
         ) : null}
       </View>
 
-      {/* 5. Séries (preservado integralmente) */}
+      {/* 7. Séries (preservado) */}
       {series.length ? (
         <View style={{ gap: 8, marginTop: 20 }}>
           <Text style={{ fontFamily: FONT_FAMILY.serifMedium, fontSize: 21, color: c.text }}>Séries</Text>
@@ -540,6 +676,16 @@ export function ExploreScreen() {
           </ScrollView>
         </View>
       ) : null}
+
+      <RecommendedBookSheet
+        book={selectedRec}
+        onClose={() => setSelectedRec(null)}
+        onOpenSavedBook={(bookId) => nav.navigate('BookDetail', { bookId })}
+        onOpenReader={(bookId) => nav.navigate('Reader', { bookId })}
+        onOpenServerLibrary={(searchQuery, targetTab) =>
+          nav.navigate('ServerLibrary', { query: searchQuery, tab: targetTab })
+        }
+      />
 
       {editor ? (
         <SmartShelfEditor

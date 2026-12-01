@@ -77,6 +77,59 @@ export async function addIsbnBook(input: { isbn: string; title: string; author: 
 }
 
 /**
+ * Salva um livro recomendado do Descobrir na estante do usuário (já na fila "Quero ler"),
+ * evitando duplicatas por ISBN ou título/autor normalizado.
+ */
+export async function addRecommendedBook(input: {
+  title: string;
+  author: string;
+  genre: string;
+  pages?: number;
+  isbn?: string;
+  description?: string;
+  thumb?: string;
+  queue?: boolean;
+}) {
+  const cleanTitle = input.title.trim();
+  const cleanAuthor = input.author.trim() || 'Autor desconhecido';
+  if (!cleanTitle) throw new Error('Título do livro inválido.');
+
+  const isbn = input.isbn ? normalizeIsbn(input.isbn) ?? undefined : undefined;
+  const existing = docStore.snapshot<Book>(COLL.books);
+
+  if (isbn) {
+    const dupByIsbn = findIsbnDuplicate(existing, { isbn, title: cleanTitle, author: cleanAuthor });
+    if (dupByIsbn) return { book: dupByIsbn, created: false };
+  }
+
+  const fold = (s: string) =>
+    s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const key = `${fold(cleanTitle)}|${fold(cleanAuthor)}`;
+  const dupByTitle = existing.find((b) => `${fold(b.title)}|${fold(b.author)}` === key);
+  if (dupByTitle) return { book: dupByTitle, created: false };
+
+  const now = Date.now();
+  const book: Book = {
+    id: uid('bk'),
+    isbn,
+    title: cleanTitle,
+    author: cleanAuthor,
+    genre: input.genre.trim() || 'Ficção',
+    pages: input.pages && input.pages > 0 ? Math.round(input.pages) : 0,
+    read: 0,
+    rating: 0,
+    description: input.description?.trim() ?? '',
+    cover: { bg: '#172431', fg: '#EAE3D7', shape: 'arch' },
+    thumb: input.thumb,
+    format: 'epub',
+    queuedAt: input.queue === false ? undefined : now,
+    addedAt: now,
+  };
+  await docStore.put(COLL.books, book);
+  return { book, created: true };
+}
+
+/**
  * Operações de escrita sobre o domínio. Ficam aqui (e não dentro de uma tela) para qualquer
  * módulo poder usá-las sem importar outro módulo, e para os eventos saírem sempre do mesmo lugar.
  */
