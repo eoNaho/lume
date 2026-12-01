@@ -10,7 +10,6 @@ import { canMoveCollection, collectionPath, collectionsUnder } from '@/domain/co
 import type { Book, Collection, Note } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
-import { Cover } from '@/ui/Cover';
 import { CoverFx } from '@/ui/CoverFx';
 import { PressableScale } from '@/ui/Pressable';
 import { PromptSheet } from '@/ui/PromptSheet';
@@ -19,14 +18,16 @@ import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { FlipIn, slideIn } from '@/ui/motion';
+import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
+import { Book3D } from '@/visual-engine/renderers/Book3D';
+import { BookSpine } from '@/visual-engine/renderers/BookSpine';
+import { toVisualBook } from '@/visual-engine/types';
 
 declare module '@/core/routes' {
   interface RouteMap {
     Collections: { collectionId?: string; mode?: 'collections' };
   }
 }
-
-const hash = (id: string) => Array.from(id).reduce((a, ch) => a + ch.charCodeAt(0), 0);
 
 interface Spine {
   book: Book;
@@ -124,43 +125,14 @@ export function CollectionsScreen() {
       : `${featured.author} · ${n} livros na coleção`;
 
   const renderSpine = (s: Spine, side: -1 | 1) => {
-    const h = 196 + (hash(s.book.id) % 44);
-    const w = 30 + (hash(s.book.id) % 12);
+    const spineSpec = buildBookSpineSpec(toVisualBook(s.book), { minHeight: 190, maxHeight: 232 });
     return (
-      <Animated.View key={s.book.id} entering={slideIn(side * 50, 60 + s.dist * 45)}>
-        <PressableScale
-          pressedScale={0.96}
-          accessibilityLabel={`Trazer ${s.book.title} para o centro`}
+      <Animated.View key={s.book.id} entering={slideIn(side * 50, 50 + s.dist * 45)}>
+        <BookSpine
+          spec={spineSpec}
+          compact
           onPress={() => setFocus(s.pos)}
-          style={{
-            width: w,
-            height: h,
-            borderRadius: 4,
-            backgroundColor: s.book.cover.bg,
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.08)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'visible',
-          }}
-        >
-          <Text
-            numberOfLines={1}
-            style={{
-              width: h - 24,
-              textAlign: 'center',
-              transform: [{ rotate: '-90deg' }],
-              color: s.book.cover.fg,
-              fontSize: 11,
-              letterSpacing: 0.8,
-              textTransform: 'uppercase',
-            }}
-            weight={800}
-          >
-            {s.book.title}
-          </Text>
-          <CoverFx effect={coverEffect} kind="spine" seed={s.book.id} width={w} height={h} radius={4} />
-        </PressableScale>
+        />
       </Animated.View>
     );
   };
@@ -277,7 +249,9 @@ export function CollectionsScreen() {
                 <CoverFx effect={coverEffect} seed={`${featured.id}-back`} width={156} height={234} radius={8} />
               </View>
               <FlipIn>
-                <Cover cover={featured.cover} thumb={featured.thumb} title={featured.title} author={featured.author} width={156} />
+                <View style={{ marginLeft: -18, marginTop: -14 }}>
+                  <Book3D book={toVisualBook(featured)} width={148} rotationDeg={4} />
+                </View>
               </FlipIn>
             </View>
             {right.map((s) => renderSpine(s, 1))}

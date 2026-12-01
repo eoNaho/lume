@@ -4,6 +4,7 @@ import { isLoggedIn, loadServerSession } from '@/data/server/session';
 import { serverAdapter } from '@/data/sync/serverAdapter';
 import { purgeSampleData } from '@/domain/actions';
 import { modules } from '@/modules';
+import { loadEditorialFonts } from '@/visual-engine/fonts';
 import { usePrefs } from './prefs';
 import { registry } from './registry';
 
@@ -18,7 +19,10 @@ import { registry } from './registry';
  */
 export async function boot() {
   registry.register(modules);
-  await docStore.init([...registry.collections(), 'settings']);
+  await Promise.all([
+    docStore.init([...registry.collections(), 'settings']),
+    loadEditorialFonts(),
+  ]);
 
   const firstRun = (await docStore.getMeta('booted')) === null;
   usePrefs.getState().hydrate();

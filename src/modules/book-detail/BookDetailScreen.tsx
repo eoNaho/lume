@@ -9,12 +9,13 @@ import { COLL, toggleFavorite } from '@/domain/actions';
 import { progressOf, statusOf, type Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
-import { Cover } from '@/ui/Cover';
 import { ProgressBar } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { FlipIn } from '@/ui/motion';
 import { haptic } from '@/ui/haptics';
+import { Book3D } from '@/visual-engine/renderers/Book3D';
+import { toVisualBook } from '@/visual-engine/types';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -63,9 +64,9 @@ export function BookDetailScreen() {
         />
       </View>
 
-      <View style={{ alignItems: 'center', marginTop: 8 }}>
+      <View style={{ alignItems: 'center', marginTop: 4 }}>
         <FlipIn delay={40}>
-          <Cover cover={book.cover} thumb={book.thumb} title={book.title} author={book.author} width={150} />
+          <Book3D book={toVisualBook(book)} width={146} rotationDeg={6} />
         </FlipIn>
       </View>
 
