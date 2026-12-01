@@ -47,6 +47,22 @@ export const notesPt = {
   'notes.markdown.highlight': 'grifo',
   'notes.markdown.highlightWith': ({ marker }) => `grifo ${marker}`,
   'notes.markdown.page': ({ n }) => `pág. ${n}`,
+
+  'notes.card.sheetTitle': 'Cartão de citação',
+  'notes.card.styleLabel': 'Estilo',
+  'notes.card.stylePaper': 'Papel',
+  'notes.card.styleDark': 'Editorial',
+  'notes.card.styleCover': 'Capa',
+  'notes.card.styleMinimal': 'Minimal',
+  'notes.card.formatLabel': 'Formato',
+  'notes.card.formatPortrait': 'Retrato 4:5',
+  'notes.card.formatStory': 'Stories 9:16',
+  'notes.card.shareButton': 'Compartilhar imagem',
+  'notes.card.exporting': 'Gerando imagem…',
+  'notes.card.shareDialog': 'Compartilhar citação',
+  'notes.card.sharingUnavailable': 'Compartilhar não está disponível neste aparelho.',
+  'notes.card.exportErrorTitle': 'Não deu para gerar a imagem',
+  'notes.card.sendAsText': 'Enviar como texto',
 } satisfies Dict;
 
 export type NotesKey = keyof typeof notesPt;
