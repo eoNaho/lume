@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useT } from '@/core/i18n';
-import { attachBookFile, deleteFromServer, downloadBook, hasLocalFile, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
+import { attachBookFile, deleteFromServer, downloadBook, hasLocalFile, localFileOf, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
 import { checkLibraryFile, downloadCatalogBook, libraryKey } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import type { Book } from '@/domain/types';
@@ -25,6 +25,11 @@ export function BookFileActions({ book }: { book: Book }) {
   const [tick, setTick] = useState(0); // força reler o disco depois de baixar/remover
 
   const local = hasLocalFile(book);
+  let localSize: number | null = null;
+  if (local) {
+    try { localSize = localFileOf(book).size; } catch { /* O arquivo pode ter sido removido. */ }
+  }
+  const localFormat = (book.uri?.match(/\.([^.]+)$/)?.[1] || book.format).toUpperCase();
   void tick;
   const working = progress !== undefined;
 
@@ -62,6 +67,7 @@ export function BookFileActions({ book }: { book: Book }) {
         <Icon name="cloud" size={18} color={c.dim} />
         <View style={{ flex: 1 }}>
           <Text variant="body" weight={700}>{where}</Text>
+          {local ? <Text variant="caption" color="dim">{localFormat}{localSize !== null ? ` · ${mb(localSize)}` : ''}</Text> : null}
           {remote ? <Text variant="caption" color="dim">{remote.filename} · {mb(remote.size)}</Text> : null}
         </View>
         {working ? <Text variant="small" color="dim">{Math.round((progress ?? 0) * 100)}%</Text> : null}
