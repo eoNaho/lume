@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { weekdayLetter } from '@/core/date';
 import { usePrefs } from '@/core/prefs';
 import { useDocs } from '@/data/hooks';
@@ -14,6 +15,7 @@ import { currentStreak, lastWeek, minutesByDay } from './calc';
 
 /** Encaixado no slot `home.body`: meta do dia e sequência de leitura. */
 export function HomeProgress() {
+  const t = useT();
   const { c, accent } = useTheme();
   const goal = usePrefs((s) => s.prefs.dailyGoalMin);
   const sessions = useDocs<ReadingSession>(COLL.sessions);
@@ -30,8 +32,8 @@ export function HomeProgress() {
             <ProgressBar value={today / goal} height={60} color={accent} track="transparent" delay={450} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18 }}>
-            <Text variant="title" size={16} color={today / goal > 0.35 ? c.onAccent : c.text}>Meta de hoje</Text>
-            <Text variant="small" color="dim">{today}/{goal} min</Text>
+            <Text variant="title" size={16} color={today / goal > 0.35 ? c.onAccent : c.text}>{t('stats.dailyGoal')}</Text>
+            <Text variant="small" color="dim">{t('stats.dailyProgress', { done: today, goal })}</Text>
           </View>
         </View>
       </Reveal>
@@ -40,10 +42,10 @@ export function HomeProgress() {
         <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
-              <Text variant="title" size={17}>Sequência</Text>
-              <Text variant="title" size={17} color="accent">{streak} {streak === 1 ? 'dia' : 'dias'}</Text>
+              <Text variant="title" size={17}>{t('stats.streak')}</Text>
+              <Text variant="title" size={17} color="accent">{t('common.units.day', { n: streak })}</Text>
             </View>
-            <Text variant="small" color="dim">{streak > 0 ? 'Não pare agora!' : 'Leia hoje para começar'}</Text>
+            <Text variant="small" color="dim">{t(streak > 0 ? 'stats.keepGoing' : 'stats.startStreak')}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
             {week.map((d) => {
@@ -51,7 +53,7 @@ export function HomeProgress() {
               return (
                 <View
                   key={d.day}
-                  accessibilityLabel={`${d.day}: ${done ? `${d.minutes} minutos` : 'sem leitura'}`}
+                  accessibilityLabel={done ? t('stats.dayRead', { day: d.day, n: d.minutes }) : t('stats.dayEmpty', { day: d.day })}
                   style={{
                     flex: 1,
                     height: 74,
@@ -65,7 +67,7 @@ export function HomeProgress() {
                   }}
                 >
                   {done ? <Icon name="check" size={16} color={c.onAccent} stroke={2.4} /> : <View style={{ height: 16 }} />}
-                  <Text variant="caption" weight={700} color={done ? c.onAccent : c.faint}>{weekdayLetter(d.day)}</Text>
+                  <Text variant="caption" weight={700} color={done ? c.onAccent : c.faint}>{weekdayLetter(d.day, t('common.weekdays.letters'))}</Text>
                 </View>
               );
             })}
