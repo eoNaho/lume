@@ -50,8 +50,11 @@ O endereço do servidor é opcional. Copie `.env.example` para `.env` para suger
 
 ```bash
 npx tsc --noEmit
+npm run lint
 npm test
 ```
+
+O Biome verifica regras de correção no app e no servidor. Para formatar arquivos específicos, use `npm run format -- caminho/do/arquivo.ts`.
 
 Os testes do servidor são independentes: `cd server && npm test`.
 

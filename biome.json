@@ -1,0 +1,13 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "files": { "includes": ["**", "!**/*.generated.ts", "!!**/node_modules", "!!**/dist", "!!android", "!!ios"] },
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "suspicious": { "noDebugger": "error", "noDuplicateObjectKeys": "error" },
+      "correctness": { "noSelfAssign": "error" }
+    }
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single", "trailingCommas": "all" } }
+}
