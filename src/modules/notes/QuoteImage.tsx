@@ -42,6 +42,7 @@ function QuoteCard({
   format: QuoteCardFormat;
   scale?: number;
 }) {
+  const t = useT();
   const { accent } = useTheme();
   const visualBook = useMemo(() => (book ? toVisualBook(book) : null), [book]);
   const coverPal = useExtractedCoverPalette(
@@ -144,7 +145,7 @@ function QuoteCard({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ width: 22, height: 3, borderRadius: 2, backgroundColor: palette.accent }} />
               <Text variant="caption" weight={700} color={palette.muted} style={{ letterSpacing: 1.4 }}>
-                {book?.genre ? book.genre.toUpperCase() : 'CITAÇÃO'}
+                {book?.genre ? book.genre.toUpperCase() : t('notes.card.quoteLabel')}
               </Text>
             </View>
             <Text

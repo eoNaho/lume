@@ -49,6 +49,7 @@ export const notesEn: LocaleDict = {
   'notes.markdown.page': ({ n }) => `p. ${n}`,
 
   'notes.card.sheetTitle': 'Quote card',
+  'notes.card.quoteLabel': 'QUOTE',
   'notes.card.styleLabel': 'Style',
   'notes.card.stylePaper': 'Paper',
   'notes.card.styleDark': 'Editorial',

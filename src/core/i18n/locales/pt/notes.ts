@@ -49,6 +49,7 @@ export const notesPt = {
   'notes.markdown.page': ({ n }) => `pág. ${n}`,
 
   'notes.card.sheetTitle': 'Cartão de citação',
+  'notes.card.quoteLabel': 'CITAÇÃO',
   'notes.card.styleLabel': 'Estilo',
   'notes.card.stylePaper': 'Papel',
   'notes.card.styleDark': 'Editorial',

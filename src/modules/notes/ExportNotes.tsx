@@ -27,7 +27,7 @@ export function ExportNotes({ book }: { book: Book }) {
           if (!(await Sharing.isAvailableAsync())) throw new Error(t('notes.shareUnavailable'));
           const file = new File(Paths.cache, `${safeFileName(book.title)}-notas.md`);
           file.create({ overwrite: true });
-          file.write(notesToMarkdown(book, notes));
+          file.write(notesToMarkdown(book, notes, t));
           await Sharing.shareAsync(file.uri, { mimeType: 'text/markdown', dialogTitle: t('notes.exportTitle', { title: book.title }), UTI: 'net.daringfireball.markdown' });
         } catch (e) {
           Alert.alert(t('notes.exportError'), e instanceof Error ? e.message : String(e));

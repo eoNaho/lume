@@ -1,5 +1,6 @@
 import type { Book, Note } from '@/domain/types';
 import { highlightPalette } from '../../theme/highlights';
+import type { Translate } from '@/core/i18n/core';
 
 const day = (t: number) => {
   const d = new Date(t);
@@ -15,18 +16,19 @@ const quote = (s: string) =>
     .join('\n');
 
 /** Grifos e anotações de um livro em Markdown (Obsidian, Notion, e-mail...). Ordem: página, depois data. */
-export function notesToMarkdown(book: Pick<Book, 'title' | 'author'>, notes: Note[]): string {
+export function notesToMarkdown(book: Pick<Book, 'title' | 'author'>, notes: Note[], t?: Translate): string {
   const sorted = [...notes].sort((a, b) => a.page - b.page || a.createdAt - b.createdAt);
   const out: string[] = [`# ${book.title}`];
   if (book.author) out.push(`*${book.author}*`);
-  out.push(`${sorted.length} ${sorted.length === 1 ? 'nota' : 'notas'}`);
+  out.push(`${sorted.length} ${t ? t(sorted.length === 1 ? 'notes.markdown.note' : 'notes.markdown.notes') : sorted.length === 1 ? 'nota' : 'notas'}`);
   for (const n of sorted) {
     out.push('');
     if (n.quote.trim()) out.push(quote(n.quote));
     if (n.text?.trim()) out.push('', n.text.trim());
     const color = n.kind === 'highlight' && n.color ? highlightPalette[n.color] : undefined;
-    const kind = n.kind === 'highlight' ? (color ? `grifo ${color.marker}` : 'grifo') : 'nota';
-    out.push('', `— ${kind}${n.page > 0 ? `, pág. ${n.page}` : ''}, ${day(n.createdAt)}`);
+    const kind = n.kind === 'highlight' ? (color ? (t ? t('notes.markdown.highlightWith', { marker: color.marker }) : `grifo ${color.marker}`) : (t ? t('notes.markdown.highlight') : 'grifo')) : (t ? t('notes.markdown.note') : 'nota');
+    const page = n.page > 0 ? `, ${t ? t('notes.markdown.page', { n: n.page }) : `pág. ${n.page}`}` : '';
+    out.push('', `— ${kind}${page}, ${day(n.createdAt)}`);
   }
   return out.join('\n') + '\n';
 }
