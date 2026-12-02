@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useLocale, useT } from '@/core/i18n';
 import { useDocs } from '@/data/hooks';
 import { COLL, createCollection, setBookInCollection } from '@/domain/actions';
 import { collectionPath } from '@/domain/collections';
@@ -14,6 +15,8 @@ import { Text } from '@/ui/Text';
 
 /** Encaixado em `detail.actions`: escolhe em quais coleções o livro está, ou cria uma nova. */
 export function AddToCollection({ book }: { book: Book }) {
+  const t = useT();
+  const locale = useLocale();
   const { c, accent } = useTheme();
   const cols = useDocs<Collection>(COLL.collections);
   const paths = useMemo(() => {
@@ -21,17 +24,17 @@ export function AddToCollection({ book }: { book: Book }) {
     return cols.map((col) => ({
       col,
       path: collectionPath(byId, col.id).map((item) => item.name).join(' / '),
-    })).sort((a, b) => a.path.localeCompare(b.path, 'pt-BR'));
-  }, [cols]);
+    })).sort((a, b) => a.path.localeCompare(b.path, locale));
+  }, [cols, locale]);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const inCount = cols.filter((l) => l.bookIds.includes(book.id)).length;
 
   return (
     <View style={{ marginTop: 10 }}>
-      <Button label={inCount ? `Coleções · ${inCount}` : 'Adicionar a uma coleção'} onPress={() => setOpen(true)} />
+      <Button label={inCount ? t('collections.openWithCount', { n: inCount }) : t('collections.addToCollection')} onPress={() => setOpen(true)} />
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Coleções">
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('collections.collections')}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
           {paths.map(({ col: l, path }) => {
             const on = l.bookIds.includes(book.id);
@@ -51,16 +54,16 @@ export function AddToCollection({ book }: { book: Book }) {
               </PressableScale>
             );
           })}
-          {cols.length === 0 ? <Text variant="small" color="dim">Você ainda não tem coleções.</Text> : null}
+          {cols.length === 0 ? <Text variant="small" color="dim">{t('collections.noCollections')}</Text> : null}
         </ScrollView>
-        <Button label="Nova coleção" icon="plus" variant="accent" onPress={() => setCreating(true)} />
+        <Button label={t('collections.newCollection')} icon="plus" variant="accent" onPress={() => setCreating(true)} />
       </Sheet>
 
       <PromptSheet
         open={creating}
-        title="Nova coleção"
-        placeholder="Nome da coleção"
-        confirmLabel="Criar e adicionar"
+        title={t('collections.newCollection')}
+        placeholder={t('collections.namePlaceholder')}
+        confirmLabel={t('collections.createAndAdd')}
         onClose={() => setCreating(false)}
         onSubmit={(name) => {
           void createCollection(name, [book.id]);
