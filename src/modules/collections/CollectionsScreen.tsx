@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
+import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -44,6 +45,7 @@ interface Spine {
  */
 export function CollectionsScreen() {
   const nav = useNav();
+  const t = useT();
   const { c, accent, isLight } = useTheme();
   const coverEffect = usePrefs((s) => s.prefs.coverEffect);
   const params = useRoute<RouteProp<RouteMap, 'Collections'>>().params;
@@ -69,15 +71,15 @@ export function CollectionsScreen() {
     [books],
   );
   const years = useMemo(
-    () => ['Todos', ...Array.from(new Set(finished.map((b) => String(new Date(b.finishedAt!).getFullYear()))))],
+    () => ['', ...Array.from(new Set(finished.map((b) => String(new Date(b.finishedAt!).getFullYear()))))],
     [finished],
   );
 
-  const chips = mode === 0 ? years : subcollections.map((l) => l.name);
+  const chips = mode === 0 ? years.map((year) => year || t('library.filter.all')) : subcollections.map((l) => l.name);
   const list: Book[] = useMemo(() => {
     if (mode === 0) {
-      const y = years[chip] ?? 'Todos';
-      return y === 'Todos' ? finished : finished.filter((b) => String(new Date(b.finishedAt!).getFullYear()) === y);
+      const y = years[chip] ?? '';
+      return !y ? finished : finished.filter((b) => String(new Date(b.finishedAt!).getFullYear()) === y);
     }
     const ids = selected?.bookIds ?? [];
     return ids.map((id) => books.find((b) => b.id === id)).filter((b): b is Book => !!b);
@@ -110,7 +112,7 @@ export function CollectionsScreen() {
       await moveCollection(selected.id, parentId);
       setMoving(false);
     } catch (e) {
-      Alert.alert('Não foi possível mover', e instanceof Error ? e.message : 'Tente novamente.');
+      Alert.alert(t('collections.moveFailedTitle'), e instanceof Error ? e.message : t('collections.retryHint'));
     }
   };
 
@@ -122,8 +124,8 @@ export function CollectionsScreen() {
   const subtitle2 = !featured
     ? ''
     : mode === 0
-      ? `Lido em ${new Date(featured.finishedAt!).getFullYear()}`
-      : `${featured.author} · ${n} livros na coleção`;
+      ? t('collections.readInYear', { year: new Date(featured.finishedAt!).getFullYear() })
+      : `${featured.author} · ${t('collections.booksInCollection', { n })}`;
 
   const renderSpine = (s: Spine, side: -1 | 1) => {
     const spineSpec = buildBookSpineSpec(toVisualBook(s.book), { minHeight: 190, maxHeight: 232 });
@@ -141,10 +143,10 @@ export function CollectionsScreen() {
   return (
     <Screen glow="right">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
-        <Segmented options={['Lidos', 'Coleções']} index={mode} onChange={(i) => change(i)} />
+        <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Segmented options={[t('collections.mode.read'), t('collections.mode.collections')]} index={mode} onChange={(i) => change(i)} />
         {mode === 1 ? (
-          <IconButton icon="plus" label={selected ? 'Nova subcoleção' : 'Nova coleção'} tone="accent" onPress={() => setPrompt('new')} />
+          <IconButton icon="plus" label={t(selected ? 'collections.newSubcollection' : 'collections.newCollection')} tone="accent" onPress={() => setPrompt('new')} />
         ) : (
           <View style={{ width: 44 }} />
         )}
@@ -153,7 +155,7 @@ export function CollectionsScreen() {
       {mode === 1 && selected ? (
         <View style={{ gap: 4, marginTop: 14 }}>
           <Button
-            label={parent ? `← ${parent.name}` : '← Todas as coleções'}
+            label={parent ? `← ${parent.name}` : t('collections.allCollectionsBack')}
             variant="ghost"
             style={{ alignSelf: 'flex-start' }}
             onPress={() => openCollection(parent?.id)}
@@ -196,22 +198,22 @@ export function CollectionsScreen() {
 
       {mode === 1 && selected ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
-          <Button label="Renomear" size="sm" onPress={() => setPrompt('rename')} />
-          <Button label="Mover" size="sm" onPress={() => setMoving(true)} />
+          <Button label={t('collections.rename')} size="sm" onPress={() => setPrompt('rename')} />
+          <Button label={t('collections.move')} size="sm" onPress={() => setMoving(true)} />
           <Button
-            label="Excluir coleção"
+            label={t('collections.deleteCollection')}
             size="sm"
             variant="ghost"
             onPress={() =>
-              Alert.alert(`Excluir "${selected.name}"?`, 'Os livros continuam na estante e as subcoleções sobem um nível.', [
-                { text: 'Cancelar', style: 'cancel' },
+              Alert.alert(t('collections.deleteTitle', { name: selected.name }), t('collections.deleteMessage'), [
+                { text: t('common.cancel'), style: 'cancel' },
                 {
-                  text: 'Excluir',
+                  text: t('common.delete'),
                   style: 'destructive',
                   onPress: () => {
                     void deleteCollection(selected)
                       .then(() => openCollection(parent?.id))
-                      .catch(() => Alert.alert('Não foi possível excluir a coleção'));
+                      .catch(() => Alert.alert(t('collections.deleteFailed')));
                   },
                 },
               ])
@@ -222,7 +224,7 @@ export function CollectionsScreen() {
 
       {mode === 1 && cols.length === 0 ? (
         <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
-          Nenhuma coleção ainda. Toque em + para criar a primeira.
+          {t('collections.emptyCollections')}
         </Text>
       ) : mode === 1 && !selected && subcollections.length > 0 ? (
         <View style={{ gap: 16, marginTop: 8 }}>
@@ -238,7 +240,7 @@ export function CollectionsScreen() {
                 <PressableScale
                   pressedScale={0.985}
                   accessibilityRole="button"
-                  accessibilityLabel={`${col.name}, ${colBooks.length} ${colBooks.length === 1 ? 'livro' : 'livros'}`}
+                  accessibilityLabel={`${col.name}, ${t('library.group.count', { n: colBooks.length })}`}
                   onPress={() => openCollection(col.id)}
                   style={{
                     backgroundColor: c.surface2,
@@ -254,7 +256,7 @@ export function CollectionsScreen() {
                       {col.name}
                     </Text>
                     <Text variant="small" color="dim">
-                      {colBooks.length} {colBooks.length === 1 ? 'livro' : 'livros'}
+                      {t('library.group.count', { n: colBooks.length })}
                     </Text>
                   </View>
                   {spines.length > 0 ? (
@@ -270,7 +272,7 @@ export function CollectionsScreen() {
                     </View>
                   ) : (
                     <Text variant="small" color="dim">
-                      Toque para abrir e adicionar livros a esta prateleira.
+                      {t('collections.openShelfHint')}
                     </Text>
                   )}
                 </PressableScale>
@@ -280,7 +282,7 @@ export function CollectionsScreen() {
         </View>
       ) : !featured ? (
         <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
-          {mode === 0 ? 'Você ainda não terminou nenhum livro.' : selected ? 'Esta coleção ainda não tem livros.' : 'Abra uma coleção para ver seus livros.'}
+          {t(mode === 0 ? 'collections.emptyFinished' : selected ? 'collections.emptyCollection' : 'collections.emptyOpen')}
         </Text>
       ) : (
         <>
@@ -328,9 +330,9 @@ export function CollectionsScreen() {
             style={{ flexDirection: 'row', marginTop: 20, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.surface3 }}
           >
             {[
-              ['Páginas', String(featured.pages)],
-              ['Nota', `★ ${featured.rating.toFixed(1)}`],
-              ['Notas', String(notes.filter((x) => x.bookId === featured.id).length)],
+              [t('collections.stat.pages'), String(featured.pages)],
+              [t('collections.stat.rating'), `★ ${featured.rating.toFixed(1)}`],
+              [t('collections.stat.notes'), String(notes.filter((x) => x.bookId === featured.id).length)],
             ].map(([k, v], i) => (
               <View key={k} style={{ flex: 1, paddingVertical: 14, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderColor: c.surface3 }}>
                 <Text variant="caption" color="dim">{k}</Text>
@@ -340,34 +342,34 @@ export function CollectionsScreen() {
           </Reveal>
 
           <Reveal i={5} style={{ marginTop: 18 }}>
-            <Button label="Ver livro" variant="accent" size="lg" onPress={() => nav.navigate('BookDetail', { bookId: featured.id })} />
+            <Button label={t('collections.viewBook')} variant="accent" size="lg" onPress={() => nav.navigate('BookDetail', { bookId: featured.id })} />
           </Reveal>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
-            <Button label="← anterior" onPress={() => setFocus((fp - 1 + n) % n)} />
+            <Button label={t('collections.previous')} onPress={() => setFocus((fp - 1 + n) % n)} />
             <Text variant="small" color="faint">{fp + 1} / {n}</Text>
-            <Button label="próximo →" onPress={() => setFocus((fp + 1) % n)} />
+            <Button label={t('collections.next')} onPress={() => setFocus((fp + 1) % n)} />
           </View>
         </>
       )}
 
       <PromptSheet
         open={prompt !== null}
-        title={prompt === 'rename' ? 'Renomear coleção' : selected ? 'Nova subcoleção' : 'Nova coleção'}
+        title={t(prompt === 'rename' ? 'collections.renameTitle' : selected ? 'collections.newSubcollection' : 'collections.newCollection')}
         initial={prompt === 'rename' ? (selected?.name ?? '') : ''}
-        placeholder="Nome da coleção"
-        confirmLabel={prompt === 'rename' ? 'Renomear' : 'Criar'}
+        placeholder={t('collections.namePlaceholder')}
+        confirmLabel={t(prompt === 'rename' ? 'collections.rename' : 'collections.create')}
         onClose={() => setPrompt(null)}
         onSubmit={(name) => {
-          const failed = () => Alert.alert('Não foi possível salvar a coleção');
+          const failed = () => Alert.alert(t('collections.saveFailed'));
           if (prompt === 'rename' && selected) void renameCollection(selected, name).catch(failed);
           if (prompt === 'new') void createCollection(name, [], selected?.id).then((created) => openCollection(created.id)).catch(failed);
           setPrompt(null);
         }}
       />
-      <Sheet open={moving && !!selected} title="Mover coleção" onClose={() => setMoving(false)}>
+      <Sheet open={moving && !!selected} title={t('collections.moveTitle')} onClose={() => setMoving(false)}>
         <ScrollView contentContainerStyle={{ gap: 8 }}>
-          <Button label="Todas as coleções" onPress={() => void moveTo()} />
+          <Button label={t('collections.allCollections')} onPress={() => void moveTo()} />
           {selected ? cols.filter((collection) => canMoveCollection(byId, selected.id, collection.id)).map((collection) => (
             <PressableScale
               key={collection.id}

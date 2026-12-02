@@ -20,6 +20,7 @@ export const collectionsPt = {
   'collections.emptyFinished': 'Você ainda não terminou nenhum livro.',
   'collections.emptyCollection': 'Esta coleção ainda não tem livros.',
   'collections.emptyOpen': 'Abra uma coleção para ver seus livros.',
+  'collections.openShelfHint': 'Toque para abrir e adicionar livros a esta prateleira.',
   'collections.stat.pages': 'Páginas',
   'collections.stat.rating': 'Nota',
   'collections.stat.notes': 'Notas',

@@ -3,6 +3,7 @@ import { Alert, FlatList, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
+import { useT } from '@/core/i18n';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL, removeNote } from '@/domain/actions';
@@ -25,10 +26,11 @@ declare module '@/core/routes' {
   }
 }
 
-const FILTERS = ['Todas', 'Grifos', 'Notas'] as const;
+const FILTERS = ['notes.filter.all', 'notes.filter.highlights', 'notes.filter.notes'] as const;
 
 export function NotesScreen() {
   const { c, accent } = useTheme();
+  const t = useT();
   const route = useRoute<RouteProp<RouteMap, 'Notes'>>();
   const nav = useNav();
   const bookId = route.params?.bookId;
@@ -47,12 +49,12 @@ export function NotesScreen() {
         .sort((a, b) => b.createdAt - a.createdAt),
     [notes, bookId, noteId, filter, color],
   );
-  const bookTitle = (id: string) => books.find((b) => b.id === id)?.title ?? 'Livro removido';
+  const bookTitle = (id: string) => books.find((b) => b.id === id)?.title ?? t('notes.removedBook');
 
   const confirmDelete = (n: Note) =>
-    Alert.alert('Apagar anotação?', n.quote, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: () => void removeNote(n.id) },
+    Alert.alert(t('notes.deleteTitle'), n.quote, [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('notes.delete'), style: 'destructive', onPress: () => void removeNote(n.id) },
     ]);
 
   const quoteImage = useQuoteImage();
@@ -65,13 +67,13 @@ export function NotesScreen() {
   const header = (
     <>
       <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {noteId ? <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} /> : null}
-        <Text variant="display" size={40} style={{ flex: 1 }}>{noteId ? 'Anotação' : 'Minhas notas'}</Text>
-        <Text variant="small" color="dim">{rows.length} {rows.length === 1 ? 'item' : 'itens'}</Text>
+        {noteId ? <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} /> : null}
+        <Text variant="display" size={40} style={{ flex: 1 }}>{t(noteId ? 'notes.singleTitle' : 'notes.title')}</Text>
+        <Text variant="small" color="dim">{t('notes.itemCount', { n: rows.length })}</Text>
       </Reveal>
       {bookId ? (
         <Text variant="small" color="accent" weight={700} style={{ marginTop: 6 }}>
-          Filtrando por: {bookTitle(bookId)}
+          {t('notes.filteringBy', { title: bookTitle(bookId) })}
         </Text>
       ) : null}
 
@@ -88,7 +90,7 @@ export function NotesScreen() {
               }}
               style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
             >
-              <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{f}</Text>
+              <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{t(f)}</Text>
             </PressableScale>
           );
         })}
@@ -104,7 +106,7 @@ export function NotesScreen() {
               style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 22, backgroundColor: color === value ? accent : c.surface2 }}
             >
               <Text variant="small" color={color === value ? c.onAccent : c.text}>
-                {value ? highlightPalette[value].label : 'Todas as cores'}
+                {value ? t(`notes.color.${value}`) : t('notes.allColors')}
               </Text>
             </PressableScale>
           ))}
@@ -121,7 +123,7 @@ export function NotesScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           <Text variant="body" color="dim" style={{ marginTop: 20 }}>
-            {color ? 'Nenhum grifo com essa cor.' : 'Nada por aqui ainda. Durante a leitura, segure um trecho para grifar.'}
+            {t(color ? 'notes.emptyColor' : 'notes.empty')}
           </Text>
         }
         showsVerticalScrollIndicator={false}
@@ -133,14 +135,14 @@ export function NotesScreen() {
             <PressableScale
               pressedScale={0.98}
               onLongPress={() => confirmDelete(n)}
-              accessibilityHint="Segure para apagar"
+              accessibilityHint={t('notes.deleteHint')}
               style={{ backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, borderRadius: 24, padding: 16 }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text variant="label" color="accent">
-                  {n.kind === 'highlight' ? n.color && highlightPalette[n.color] ? `Grifo · ${highlightPalette[n.color].label}` : 'Grifo' : 'Nota'}
+                  {n.kind === 'highlight' ? n.color && highlightPalette[n.color] ? t('notes.kind.highlightColor', { color: t(`notes.color.${n.color}`) }) : t('notes.kind.highlight') : t('notes.kind.note')}
                 </Text>
-                <Text variant="label" color="faint">Pág. {n.page}</Text>
+                <Text variant="label" color="faint">{t('notes.page', { n: n.page })}</Text>
               </View>
               <Text variant="body" size={17} style={{ marginTop: 8, lineHeight: 25 }}>“{n.quote}”</Text>
               {n.text ? (
@@ -151,18 +153,18 @@ export function NotesScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
                 <Text variant="small" weight={600} color="dim" style={{ flex: 1 }} numberOfLines={1}>{bookTitle(n.bookId)}</Text>
                 <PressableScale
-                  accessibilityLabel={`Compartilhar citação de ${bookTitle(n.bookId)} como imagem`}
+                  accessibilityLabel={t('notes.shareImageA11y', { title: bookTitle(n.bookId) })}
                   onPress={() => quoteImage.share(n, books.find((b) => b.id === n.bookId))}
                   style={{ minWidth: 44, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text variant="small" weight={700} color="accent">Imagem</Text>
+                  <Text variant="small" weight={700} color="accent">{t('notes.image')}</Text>
                 </PressableScale>
                 <PressableScale
-                  accessibilityLabel={`Compartilhar citação de ${bookTitle(n.bookId)} como texto`}
+                  accessibilityLabel={t('notes.shareTextA11y', { title: bookTitle(n.bookId) })}
                   onPress={() => share(n)}
                   style={{ minWidth: 44, height: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text variant="small" weight={700} color="accent">Texto</Text>
+                  <Text variant="small" weight={700} color="accent">{t('notes.text')}</Text>
                 </PressableScale>
               </View>
             </PressableScale>

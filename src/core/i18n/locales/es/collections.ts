@@ -20,6 +20,7 @@ export const collectionsEs: LocaleDict = {
   'collections.emptyFinished': 'Todavía no has terminado ningún libro.',
   'collections.emptyCollection': 'Esta colección todavía no tiene libros.',
   'collections.emptyOpen': 'Abre una colección para ver sus libros.',
+  'collections.openShelfHint': 'Toca para abrir y añadir libros a esta estantería.',
   'collections.stat.pages': 'Páginas',
   'collections.stat.rating': 'Nota',
   'collections.stat.notes': 'Notas',
