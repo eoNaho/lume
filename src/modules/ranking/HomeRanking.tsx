@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useServerQuery } from '@/data/server/useQuery';
 import { useServer } from '@/data/server/session';
@@ -12,6 +13,7 @@ import { fetchLeaderboard, formatMinutes } from './api';
 
 /** Encaixado em `home.body`: top da semana. Só aparece com login e pelo menos dois perfis. */
 export function HomeRanking() {
+  const t = useT();
   const { c } = useTheme();
   const nav = useNav();
   const token = useServer((s) => s.token);
@@ -23,16 +25,16 @@ export function HomeRanking() {
   return (
     <Reveal i={4}>
       <PressableScale
-        accessibilityLabel="Abrir placar"
+        accessibilityLabel={t('ranking.openA11y')}
         onPress={() => nav.navigate('Leaderboard', {})}
         style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 16, gap: 12 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="trophy" size={18} color={c.dim} />
-            <Text variant="title" size={17}>Placar da semana</Text>
+            <Text variant="title" size={17}>{t('ranking.weekTitle')}</Text>
           </View>
-          {me ? <Text variant="small" color="dim">você em {me.rank}º</Text> : null}
+          {me ? <Text variant="small" color="dim">{t('ranking.youRank', { rank: me.rank })}</Text> : null}
         </View>
         {entries.slice(0, 3).map((e) => (
           <View key={e.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
