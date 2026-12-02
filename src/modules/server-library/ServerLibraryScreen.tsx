@@ -7,7 +7,7 @@ import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import {
-  downloadFromLibrary, fetchLibrary, fetchLibraryBook, fetchProviders, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, searchProvider, type LibraryBook, type ProviderInfo, type ProviderItem, type ProviderSearchFilters,
+  downloadFromLibrary, fetchLibraryBook, fetchProviders, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, searchProvider, type LibraryBook, type ProviderInfo, type ProviderItem, type ProviderSearchFilters,
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import { COLL } from '@/domain/actions';
@@ -24,6 +24,7 @@ import { toast } from '@/ui/Toast';
 import { BookRow } from './BookRow';
 import { canOfferDownload, mergePage, metaLine, rowState } from './logic';
 import { EMPTY_STEPS, queueOf, setDownloadStep, useDownloadSteps } from './downloadQueue';
+import { useCatalog } from './useCatalog';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -70,42 +71,7 @@ export function ServerLibraryScreen() {
   const downloadCount = Object.keys(steps).length;
   const [formatChoice, setFormatChoice] = useState<{ provider: ProviderInfo; item: ProviderItem } | null>(null);
 
-  // ---- catálogo ----
-  const [books, setBooks] = useState<LibraryBook[]>([]);
-  const [total, setTotal] = useState(0);
-  const [nextOffset, setNextOffset] = useState(0);
-  const [bookState, setBookState] = useState<'idle' | 'loading' | 'more'>('idle');
-  const [bookError, setBookError] = useState<string | null>(null);
-  const bookReq = useRef(0);
-
-  const loadBooks = useCallback(
-    async (offset: number) => {
-      const id = ++bookReq.current;
-      setBookState(offset ? 'more' : 'loading');
-      setBookError(null);
-      if (!offset) {
-        setBooks([]);
-        setTotal(0);
-        setNextOffset(0);
-      }
-      try {
-        const r = await fetchLibrary(q, offset);
-        if (id !== bookReq.current) return;
-        setBooks((prev) => (offset ? mergePage(prev, r.books, (b) => b.id) : r.books));
-        setTotal(r.total);
-        setNextOffset(offset + r.books.length);
-      } catch (e) {
-        if (id === bookReq.current) setBookError(errorText(e));
-      } finally {
-        if (id === bookReq.current) setBookState('idle');
-      }
-    },
-    [q],
-  );
-  useEffect(() => {
-    if (token && tab === 0) void loadBooks(0);
-    return () => { bookReq.current++; };
-  }, [token, tab, loadBooks]);
+  const { books, total, nextOffset, bookState, bookError, bookReq, loadBooks } = useCatalog(q, !!token && tab === 0);
 
   // ---- fontes ----
   const [providers, setProviders] = useState<ProviderInfo[] | null>(null);
