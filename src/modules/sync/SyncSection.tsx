@@ -10,7 +10,7 @@ import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { useT } from '@/core/i18n';
+import { useLocale, useT } from '@/core/i18n';
 import { OpdsAccess } from './OpdsAccess';
 
 const AVATARS = ['#C8372D', '#E0A458', '#9DB3CF', '#D9CFC0', '#7C9A6E', '#A8231C'];
@@ -18,6 +18,7 @@ const AVATARS = ['#C8372D', '#E0A458', '#9DB3CF', '#D9CFC0', '#7C9A6E', '#A8231C
 /** Seção "Conta e servidor" dos Ajustes, encaixada pelo slot `settings.sections`. */
 export function SyncSection() {
   const t = useT();
+  const locale = useLocale();
   const { c } = useTheme();
   const { url: savedUrl, user } = useServer();
   const { status, lastSyncAt, error } = useSyncState();
@@ -64,14 +65,14 @@ export function SyncSection() {
   if (user) {
     return (
       <Reveal i={5} style={{ gap: 10, marginTop: 8 }}>
-        <Text variant="label" color="faint">Conta e servidor</Text>
+        <Text variant="label" color="faint">{t('sync.title')}</Text>
         <View style={{ backgroundColor: c.surface2, borderRadius: 20, padding: 16, gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: user.avatarColor, alignItems: 'center', justifyContent: 'center' }}>
               <Text variant="body" weight={800} color="onAccent">{user.displayName.slice(0, 1).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="body" weight={700}>{user.displayName}{user.isAdmin ? '  · admin' : ''}</Text>
+              <Text variant="body" weight={700}>{user.displayName}{user.isAdmin ? `  · ${t('sync.adminRole')}` : ''}</Text>
               <Text variant="small" color="dim">@{user.username} · {savedUrl.replace(/^https?:\/\//, '')}</Text>
             </View>
           </View>
@@ -79,7 +80,7 @@ export function SyncSection() {
           <View>
             <Text variant="small" color="dim">
               {t(`sync.status.${status}`)}
-              {lastSyncAt ? ` · última vez ${new Date(lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}
+              {lastSyncAt ? ` · ${t('sync.lastSync', { time: new Date(lastSyncAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}` : ''}
             </Text>
             {error ? <Text variant="small" color="accent" style={{ marginTop: 4 }}>{error}</Text> : null}
           </View>
@@ -88,7 +89,7 @@ export function SyncSection() {
             {AVATARS.map((col) => (
               <PressableScale
                 key={col}
-                accessibilityLabel={`Cor do perfil ${col}`}
+                accessibilityLabel={t('sync.avatarColor', { color: col })}
                 onPress={() => void patchMe({ avatarColor: col })}
                 hitSlop={6}
                 style={{
@@ -105,15 +106,15 @@ export function SyncSection() {
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <Text variant="body" weight={700}>Aparecer no placar</Text>
-              <Text variant="small" color="dim">Outros perfis veem suas horas e livros terminados. Seus livros e notas nunca.</Text>
+              <Text variant="body" weight={700}>{t('sync.share.title')}</Text>
+              <Text variant="small" color="dim">{t('sync.share.hint')}</Text>
             </View>
-            <Switch value={user.share} onValueChange={(v) => void patchMe({ share: v })} accessibilityLabel="Aparecer no placar" />
+            <Switch value={user.share} onValueChange={(v) => void patchMe({ share: v })} accessibilityLabel={t('sync.share.title')} />
           </View>
 
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button label="Sincronizar agora" variant="accent" onPress={() => void syncEngine.sync()} />
-            <Button label="Sair" variant="ghost" onPress={() => void run(logout)} />
+            <Button label={t('sync.syncNow')} variant="accent" onPress={() => void syncEngine.sync()} />
+            <Button label={t('sync.logout')} variant="ghost" onPress={() => void run(logout)} />
           </View>
           <OpdsAccess key={`${savedUrl}:${user.id}`} serverUrl={savedUrl} />
         </View>
@@ -126,23 +127,23 @@ export function SyncSection() {
   if (!info) {
     return (
       <Reveal i={5} style={{ gap: 10, marginTop: 8 }}>
-        <Text variant="label" color="faint">Conta e servidor</Text>
+        <Text variant="label" color="faint">{t('sync.title')}</Text>
         <Text variant="small" color="dim" style={{ lineHeight: 19 }}>
-          Seus livros, progresso e horas ficam no seu servidor. Use o endereço do Tailscale, por exemplo https://lume.seu-tailnet.ts.net
+          {t('sync.server.hint')}
         </Text>
         <TextInput
           value={url}
           onChangeText={setUrl}
-          placeholder="Endereço do servidor"
+          placeholder={t('sync.server.address')}
           placeholderTextColor={c.faint}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          accessibilityLabel="Endereço do servidor"
+          accessibilityLabel={t('sync.server.address')}
           style={field}
         />
         <Button
-          label={busy ? 'Conectando...' : 'Conectar'}
+          label={t(busy ? 'sync.connecting' : 'sync.connect')}
           variant="accent"
           onPress={() =>
             void run(async () => {
@@ -164,58 +165,58 @@ export function SyncSection() {
 
   return (
     <Reveal i={5} style={{ gap: 10, marginTop: 8 }}>
-      <Text variant="label" color="faint">Conta e servidor</Text>
+      <Text variant="label" color="faint">{t('sync.title')}</Text>
       <Text variant="small" color="dim">
         {url.replace(/^https?:\/\//, '')}
-        {info.needsFirstUser ? ' · servidor novo: sua conta será a administradora.' : ''}
+        {info.needsFirstUser ? ` · ${t('sync.newServer')}` : ''}
       </Text>
       <TextInput
         value={username}
         onChangeText={setUsername}
-        placeholder="Usuário"
+        placeholder={t('sync.username')}
         placeholderTextColor={c.faint}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="username"
-        accessibilityLabel="Usuário"
+        accessibilityLabel={t('sync.username')}
         style={field}
       />
       {creating ? (
         <TextInput
           value={displayName}
           onChangeText={setDisplayName}
-          placeholder="Seu nome no placar"
+          placeholder={t('sync.displayName.placeholder')}
           placeholderTextColor={c.faint}
-          accessibilityLabel="Nome de exibição"
+          accessibilityLabel={t('sync.displayName')}
           style={field}
         />
       ) : null}
       <TextInput
         value={password}
         onChangeText={setPassword}
-        placeholder={creating ? 'Senha (8 ou mais caracteres)' : 'Senha'}
+        placeholder={t(creating ? 'sync.password.new' : 'sync.password')}
         placeholderTextColor={c.faint}
         secureTextEntry
         autoComplete={creating ? 'new-password' : 'password'}
-        accessibilityLabel="Senha"
+        accessibilityLabel={t('sync.password')}
         style={field}
       />
       {creating && needsInvite ? (
         <TextInput
           value={invite}
           onChangeText={(t) => setInvite(t.toUpperCase())}
-          placeholder="Código de convite"
+          placeholder={t('sync.invite')}
           placeholderTextColor={c.faint}
           autoCapitalize="characters"
           autoCorrect={false}
-          accessibilityLabel="Código de convite"
+          accessibilityLabel={t('sync.invite')}
           style={field}
         />
       ) : null}
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
-          label={busy ? 'Aguarde...' : creating ? 'Criar conta' : 'Entrar'}
+          label={t(busy ? 'sync.wait' : creating ? 'sync.register' : 'sync.login')}
           variant="accent"
           onPress={() =>
             void run(async () => {
@@ -227,9 +228,9 @@ export function SyncSection() {
           }
         />
         {canRegister && !info.needsFirstUser ? (
-          <Button label={creating ? 'Já tenho conta' : 'Criar conta'} variant="ghost" onPress={() => setCreating((v) => !v)} />
+          <Button label={t(creating ? 'sync.haveAccount' : 'sync.register')} variant="ghost" onPress={() => setCreating((v) => !v)} />
         ) : null}
-        <Button label="Trocar servidor" variant="ghost" onPress={() => setInfo(null)} />
+        <Button label={t('sync.changeServer')} variant="ghost" onPress={() => setInfo(null)} />
       </View>
       {message ? <Text variant="small" color="accent">{message}</Text> : null}
     </Reveal>
