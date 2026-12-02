@@ -17,6 +17,8 @@ export const searchPt = {
   'search.reindex': 'Reindexar livros',
   'search.indexingShort': ({ done, total }) => `Indexando livros · ${done} de ${total}`,
   'search.indexReady': ({ done, total, skipped }) => `${done} de ${total} no índice deste aparelho${Number(skipped) ? ` · ${skipped} sem texto no índice` : ''}`,
+  'search.updateError': 'Não consegui atualizar o índice.',
+  'search.pdfHint': 'A busca em PDFs usa o texto do documento. PDFs só com imagens não têm passagens pesquisáveis.',
   'search.indexNow': 'Indexar agora',
 
   'search.empty.query': 'Digite pelo menos duas letras para buscar.',
