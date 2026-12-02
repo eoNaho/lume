@@ -192,15 +192,100 @@
       [
         "react-native-android-widget",
         {
+          "fonts": [
+            "./assets/fonts/Literata-Regular.ttf",
+            "./assets/fonts/Literata-Medium.ttf",
+            "./assets/fonts/Literata-Italic.ttf"
+          ],
           "widgets": [
             {
               "name": "LumeReading",
-              "label": "Lume",
-              "description": "Continue sua leitura e acompanhe a meta diária",
-              "minWidth": "180dp",
+              "label": "Leitura atual",
+              "description": "Continue o livro em andamento com capa e progresso",
+              "minWidth": "250dp",
               "minHeight": "110dp",
-              "targetCellWidth": 3,
+              "minResizeWidth": "180dp",
+              "minResizeHeight": "72dp",
+              "targetCellWidth": 4,
               "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "LumeGoal",
+              "label": "Meta diária",
+              "description": "Acompanhe o anel da sua meta diária de leitura",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "minResizeWidth": "110dp",
+              "minResizeHeight": "64dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "LumeShortcut",
+              "label": "Atalho Lume",
+              "description": "Abra o Lume rapidamente na tela inicial",
+              "minWidth": "56dp",
+              "minHeight": "56dp",
+              "minResizeWidth": "56dp",
+              "minResizeHeight": "56dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 0
+            },
+            {
+              "name": "LumeQueue",
+              "label": "Próximas leituras",
+              "description": "Veja os livros da sua fila Quero ler",
+              "minWidth": "250dp",
+              "minHeight": "64dp",
+              "minResizeWidth": "140dp",
+              "minResizeHeight": "64dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "LumeRecommend",
+              "label": "Recomendações",
+              "description": "Descubra novas sugestões de livros na tela inicial",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "minResizeWidth": "180dp",
+              "minResizeHeight": "72dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 3600000
+            },
+            {
+              "name": "LumeStreak",
+              "label": "Sequência",
+              "description": "Acompanhe seus dias seguidos de leitura",
+              "minWidth": "110dp",
+              "minHeight": "64dp",
+              "minResizeWidth": "110dp",
+              "minResizeHeight": "64dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "LumeMonthStats",
+              "label": "Leituras do mês",
+              "description": "Veja quantos livros você concluiu no mês",
+              "minWidth": "110dp",
+              "minHeight": "64dp",
+              "minResizeWidth": "110dp",
+              "minResizeHeight": "64dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
             }
