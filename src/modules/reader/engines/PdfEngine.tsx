@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
-import { bytesToBase64 } from '@/data/books/base64';
+import { base64Chunks } from '@/data/books/base64';
 import { buildPdfDocument, isPdfHighlightRange } from '@/data/books/pdfHtml';
 import { setPages } from '@/domain/actions';
 import { EngineMessage, MissingFileMessage } from './EngineMessage';
@@ -25,7 +25,8 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const web = useRef<WebViewHandle>(null);
-  const bytes = useRef<string | null>(null);
+  /** Base64 do arquivo em pedaços (PDFs até MAX_INLINE). Mandados um a um para a WebView. */
+  const bytes = useRef<string[] | null>(null);
   const fileUrl = useRef<string | null>(null);
   const currentPage = useRef(Math.max(1, initialPage || 1));
   const sendHighlights = useCallback(() => {
@@ -95,19 +96,29 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
 
   useEffect(() => {
     if (fileState.state !== 'ready') return;
-    try {
-      if (fileState.file.size > MAX_FILE) throw new Error(t('reader.engine.pdfTooBig'));
-      if (fileState.file.size <= MAX_INLINE) {
-        bytes.current = bytesToBase64(fileState.file.bytesSync());
-        fileUrl.current = null;
-      } else {
-        bytes.current = null;
-        fileUrl.current = fileState.file.uri;
+    let cancelled = false;
+    (async () => {
+      try {
+        if (fileState.file.size > MAX_FILE) throw new Error(t('reader.engine.pdfTooBig'));
+        if (fileState.file.size <= MAX_INLINE) {
+          // leitura assíncrona e base64 em pedaços, cedendo a vez: abrir um PDF médio não congela a tela
+          const raw = new Uint8Array(await fileState.file.arrayBuffer());
+          const parts = await base64Chunks(raw, { yieldFn: () => new Promise((r) => setTimeout(r, 0)), isCancelled: () => cancelled });
+          if (!parts || cancelled) return;
+          bytes.current = parts;
+          fileUrl.current = null;
+        } else {
+          bytes.current = null;
+          fileUrl.current = fileState.file.uri;
+        }
+        if (!cancelled) setReady(true);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       }
-      setReady(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [fileState.state, book.id]);
 
   const onMessage = useCallback(
@@ -120,10 +131,21 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
       }
       if (m.t === 'ready' && (bytes.current || fileUrl.current)) {
         sendHighlights();
-        const boot = fileUrl.current
-          ? `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});window.__loadUrl(${JSON.stringify(fileUrl.current)},${currentPage.current});true;`
-          : `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});window.__load(${JSON.stringify(bytes.current)},${currentPage.current});true;`;
-        web.current?.injectJavaScript(boot);
+        const setup = `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});`;
+        if (fileUrl.current) {
+          web.current?.injectJavaScript(`${setup}window.__loadUrl(${JSON.stringify(fileUrl.current)},${currentPage.current});true;`);
+        } else {
+          // vários envios pequenos em vez de uma string de dezenas de MB atravessando a ponte de uma vez
+          const parts = bytes.current ?? [];
+          void (async () => {
+            web.current?.injectJavaScript('window.__parts=[];true;');
+            for (const part of parts) {
+              web.current?.injectJavaScript(`window.__parts.push(${JSON.stringify(part)});true;`);
+              await new Promise((r) => setTimeout(r, 0));
+            }
+            web.current?.injectJavaScript(`${setup}window.__load(window.__parts.join(''),${currentPage.current});window.__parts=null;true;`);
+          })();
+        }
       } else if (m.t === 'pages' && m.n) {
         void setPages(book, m.n);
         publishTools();

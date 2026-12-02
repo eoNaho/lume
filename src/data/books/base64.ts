@@ -21,3 +21,25 @@ export function bytesToBase64(bytes: Uint8Array): string {
   }
   return parts.join('');
 }
+
+/** Tamanho padrão dos pedaços: múltiplo de 3, então os pedaços em base64 se emendam sem padding no meio. */
+export const BASE64_CHUNK_BYTES = 3 * 256 * 1024;
+
+/**
+ * Base64 em pedaços, cedendo a vez entre eles (`yieldFn`) para a tela não congelar com arquivos grandes.
+ * Juntar os pedaços dá exatamente `bytesToBase64(bytes)`. `isCancelled` interrompe no meio (devolve `null`).
+ */
+export async function base64Chunks(
+  bytes: Uint8Array,
+  opts: { chunkBytes?: number; yieldFn?: () => Promise<void>; isCancelled?: () => boolean } = {},
+): Promise<string[] | null> {
+  const size = opts.chunkBytes ?? BASE64_CHUNK_BYTES;
+  if (size <= 0 || size % 3 !== 0) throw new Error('chunkBytes precisa ser múltiplo de 3');
+  const out: string[] = [];
+  for (let o = 0; o < bytes.length; o += size) {
+    if (opts.isCancelled?.()) return null;
+    out.push(bytesToBase64(bytes.subarray(o, Math.min(bytes.length, o + size))));
+    if (opts.yieldFn && o + size < bytes.length) await opts.yieldFn();
+  }
+  return out;
+}
