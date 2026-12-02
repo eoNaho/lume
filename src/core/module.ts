@@ -50,12 +50,14 @@ export interface SlotPropsMap {
 }
 export type SlotName = keyof SlotPropsMap;
 
-export interface SlotSpec {
-  slot: SlotName;
+export type SlotSpec<K extends SlotName = SlotName> = {
+  [P in K]: {
+  slot: P;
   /** Ordem dentro do slot (menor = primeiro). */
   order?: number;
-  component: ComponentType<any>;
-}
+  component: ComponentType<SlotPropsMap[P]>;
+  }
+}[K];
 
 /** Sumário que um motor pode oferecer ao leitor (EPUB). `target` é o que `goTo` entende. */
 export interface ReaderTools {

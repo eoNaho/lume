@@ -53,11 +53,11 @@ class Registry {
     return this.mods.flatMap((m) => m.screens ?? []);
   }
 
-  slot(name: SlotName): SlotSpec[] {
+  slot<K extends SlotName>(name: K): SlotSpec<K>[] {
     return this.mods
       .flatMap((m) => m.slots ?? [])
       .filter((s) => s.slot === name)
-      .sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+      .sort((a, b) => (a.order ?? 100) - (b.order ?? 100)) as unknown as SlotSpec<K>[];
   }
 
   formats(): FormatEngine[] {
