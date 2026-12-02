@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/core/i18n';
@@ -8,7 +8,16 @@ import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import {
-  downloadFromLibrary, fetchLibraryBook, importFromProvider, libraryCoverSource, libraryKey, providerCoverSource, removeFromLibrary, type LibraryBook, type ProviderInfo, type ProviderItem,
+  downloadFromLibrary,
+  fetchLibraryBook,
+  importFromProvider,
+  libraryCoverSource,
+  libraryKey,
+  providerCoverSource,
+  removeFromLibrary,
+  type LibraryBook,
+  type ProviderInfo,
+  type ProviderItem,
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import { COLL } from '@/domain/actions';
@@ -16,15 +25,15 @@ import type { Book, BookFormat } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { PressableScale } from '@/ui/Pressable';
-import { Sheet } from '@/ui/Sheet';
-import { Segmented } from '@/ui/Segmented';
 import { Reveal, Screen } from '@/ui/Screen';
+import { Segmented } from '@/ui/Segmented';
+import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { BookRow } from './BookRow';
-import { metaLine, rowState } from './logic';
+import { ProviderFilterPanel } from './ProviderFilterPanel';
 import { EMPTY_STEPS, queueOf, setDownloadStep, useDownloadSteps } from './downloadQueue';
+import { metaLine, rowState } from './logic';
 import { useCatalog } from './useCatalog';
 import { ALL_PROVIDERS, useProviderSearch } from './useProviderSearch';
 
@@ -58,7 +67,10 @@ export function ServerLibraryScreen() {
   const hideUndownloadable = usePrefs((s) => s.prefs.hideUndownloadable);
   const busy = useRemoteFiles((s) => s.busy);
   const myBooks = useDocs<Book>(COLL.books);
-  const localByLib = useMemo(() => new Map(myBooks.filter((b) => b.libraryId).map((b) => [b.libraryId as string, b])), [myBooks]);
+  const localByLib = useMemo(
+    () => new Map(myBooks.filter((b) => b.libraryId).map((b) => [b.libraryId as string, b])),
+    [myBooks],
+  );
 
   const params = useRoute<RouteProp<RouteMap, 'ServerLibrary'>>().params;
   const [tab, setTab] = useState(params?.tab === 'sources' ? 1 : 0);
@@ -74,16 +86,44 @@ export function ServerLibraryScreen() {
 
   const { books, total, nextOffset, bookState, bookError, bookReq, loadBooks } = useCatalog(q, !!token && tab === 0);
 
-  const { providers, providerError, canImport, provider, filtersOpen, setFiltersOpen, languageFilter, setLanguageFilter,
-    formatFilter, setFormatFilter, fromYearInput, setFromYearInput, toYearInput, setToYearInput, searchFilters, filterCount,
-    items, listedItems, setItems, hasMore, itemState, itemError, setProviderRetry, chooseProvider, loadItems } =
-    useProviderSearch(token, tab, q, hideUndownloadable);
+  const {
+    providers,
+    providerError,
+    canImport,
+    provider,
+    filtersOpen,
+    setFiltersOpen,
+    languageFilter,
+    setLanguageFilter,
+    formatFilter,
+    setFormatFilter,
+    fromYearInput,
+    setFromYearInput,
+    toYearInput,
+    setToYearInput,
+    searchFilters,
+    filterCount,
+    items,
+    listedItems,
+    setItems,
+    hasMore,
+    itemState,
+    itemError,
+    setProviderRetry,
+    chooseProvider,
+    loadItems,
+  } = useProviderSearch(token, tab, q, hideUndownloadable);
 
-  // ---- ações ----
   const openBook = (book: Book) => nav.navigate('BookDetail', { bookId: book.id });
-  const announce = (book: Book) => toast.show(t('serverLibrary.inLibrary', { title: book.title }), { label: t('common.open'), onPress: () => openBook(book) });
+  const announce = (book: Book) =>
+    toast.show(t('serverLibrary.inLibrary', { title: book.title }), { label: t('common.open'), onPress: () => openBook(book) });
 
-  const work = (key: string, title: string, resolve: (onStage: (label: string) => void, signal: AbortSignal) => Promise<LibraryBook>, fromSource = false) => {
+  const work = (
+    key: string,
+    title: string,
+    resolve: (onStage: (label: string) => void, signal: AbortSignal) => Promise<LibraryBook>,
+    fromSource = false,
+  ) => {
     const sameSession = () => {
       const current = useServer.getState();
       return current.token === token && current.url === url;
@@ -123,19 +163,23 @@ export function ServerLibraryScreen() {
     setDownloadStep(session, key, null);
   };
 
-  const downloadEntry = (entry: LibraryBook) =>
-    work(libraryKey(entry.id), entry.title, async () => entry);
+  const downloadEntry = (entry: LibraryBook) => work(libraryKey(entry.id), entry.title, async () => entry);
 
   const downloadItem = (p: ProviderInfo, item: ProviderItem, format?: BookFormat) =>
-    work(`${p.id}:${item.ref}`, item.title, async (onStage, signal) => {
-      const entry = item.libraryId
-        ? await fetchLibraryBook(item.libraryId)
-        : (await importFromProvider(p.id, item.ref, format, onStage, signal)).book;
-      if (useServer.getState().token === token) {
-        setItems((prev) => prev.map((i) => i.ref === item.ref && i.providerId === p.id ? { ...i, libraryId: entry.id } : i));
-      }
-      return entry;
-    }, !item.libraryId);
+    work(
+      `${p.id}:${item.ref}`,
+      item.title,
+      async (onStage, signal) => {
+        const entry = item.libraryId
+          ? await fetchLibraryBook(item.libraryId)
+          : (await importFromProvider(p.id, item.ref, format, onStage, signal)).book;
+        if (useServer.getState().token === token) {
+          setItems((prev) => prev.map((i) => (i.ref === item.ref && i.providerId === p.id ? { ...i, libraryId: entry.id } : i)));
+        }
+        return entry;
+      },
+      !item.libraryId,
+    );
 
   const confirmRemove = (entry: LibraryBook) => {
     const request = bookReq.current;
@@ -154,25 +198,11 @@ export function ServerLibraryScreen() {
     ]);
   };
 
-  // ---- telas ----
   const title = (
     <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
       <Text variant="display" size={34}>{t('serverLibrary.title')}</Text>
     </Reveal>
-  );
-
-  const filterChip = (label: string, selected: boolean, onPress: () => void) => (
-    <PressableScale
-      key={label}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{ paddingHorizontal: 12, minHeight: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: selected ? accent : c.surface2 }}
-    >
-      <Text variant="small" weight={700} color={selected ? c.onAccent : c.text}>{label}</Text>
-    </PressableScale>
   );
 
   const header = (
@@ -206,79 +236,30 @@ export function ServerLibraryScreen() {
       </View>
 
       {tab === 1 && providers && providers.length > 0 ? (
-        <View style={{ gap: 10 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {[
-              <PressableScale
-                key={ALL_PROVIDERS}
-                accessibilityState={{ selected: provider === ALL_PROVIDERS }}
-                accessibilityLabel={t('serverLibrary.sources.allLabel')}
-                onPress={() => chooseProvider(ALL_PROVIDERS)}
-                style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: provider === ALL_PROVIDERS ? accent : c.surface2 }}
-              >
-                <Text variant="body" weight={700} size={13} color={provider === ALL_PROVIDERS ? c.onAccent : c.text}>{t('serverLibrary.sources.all')}</Text>
-              </PressableScale>,
-              ...providers.map((p) => {
-                const on = p.id === provider;
-                return (
-                  <PressableScale
-                    key={p.id}
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={t('serverLibrary.sources.label', { name: p.name })}
-                    onPress={() => chooseProvider(p.id)}
-                    style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
-                  >
-                    <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{p.name}</Text>
-                  </PressableScale>
-                );
-              }),
-            ]}
-          </ScrollView>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Button label={filtersOpen ? t('serverLibrary.filters.hide') : t('serverLibrary.filters.toggle', { n: filterCount })} size="md" onPress={() => setFiltersOpen((open) => !open)} />
-            {filterCount ? <Button label={t('serverLibrary.filters.clear')} variant="ghost" size="md" onPress={() => { setLanguageFilter(undefined); setFormatFilter(undefined); setFromYearInput(''); setToYearInput(''); }} /> : null}
-          </View>
-          {filtersOpen ? (
-            <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: c.surface2 }}>
-              <View style={{ gap: 6 }}>
-                <Text variant="caption" color="dim">{t('serverLibrary.filters.language')}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {([
-                    [t('serverLibrary.filters.all'), undefined], [t('serverLibrary.lang.pt'), 'pt'], ['English', 'en'], ['Español', 'es'], ['Français', 'fr'], ['Deutsch', 'de'], ['Italiano', 'it'],
-                  ] as const).map(([label, value]) => filterChip(label, languageFilter === value, () => setLanguageFilter(value)))}
-                </View>
-              </View>
-              {provider !== ALL_PROVIDERS && provider !== 'openlibrary' ? <View style={{ gap: 6 }}>
-                <Text variant="caption" color="dim">{t('serverLibrary.filters.format')}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {([
-                    [t('serverLibrary.filters.all'), undefined], ['EPUB', 'epub'], ['PDF', 'pdf'], ['CBZ', 'cbz'],
-                  ] as const).map(([label, value]) => filterChip(label, formatFilter === value, () => setFormatFilter(value)))}
-                </View>
-              </View> : null}
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text variant="caption" color="dim">{t('serverLibrary.filters.fromYear')}</Text>
-                  <TextInput accessibilityLabel={t('serverLibrary.filters.fromYear')} value={fromYearInput} onChangeText={(v) => setFromYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 1900" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
-                </View>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text variant="caption" color="dim">{t('serverLibrary.filters.toYear')}</Text>
-                  <TextInput accessibilityLabel={t('serverLibrary.filters.toYear')} value={toYearInput} onChangeText={(v) => setToYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 2025" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
-                </View>
-              </View>
-              <Text variant="caption" color="faint">{t('serverLibrary.filters.missingHint')}</Text>
-              {searchFilters.fromYear && searchFilters.toYear && searchFilters.fromYear > searchFilters.toYear ? (
-                <Text variant="caption" color="accent">{t('serverLibrary.filters.yearOrder')}</Text>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {tab === 1 && providers && canImport === false ? (
-        <Text variant="small" color="dim">{t('serverLibrary.sources.adminOnly')}</Text>
-      ) : null}
-      {tab === 1 && provider && providers ? (
-        <Text variant="caption" color="faint">{provider === ALL_PROVIDERS ? t('serverLibrary.sources.allHint') : providers.find((p) => p.id === provider)?.description}</Text>
+        <ProviderFilterPanel
+          providers={providers}
+          provider={provider}
+          canImport={canImport}
+          filtersOpen={filtersOpen}
+          onToggleFilters={() => setFiltersOpen((open) => !open)}
+          filterCount={filterCount}
+          languageFilter={languageFilter}
+          onLanguageChange={setLanguageFilter}
+          formatFilter={formatFilter}
+          onFormatChange={setFormatFilter}
+          fromYearInput={fromYearInput}
+          onFromYearChange={setFromYearInput}
+          toYearInput={toYearInput}
+          onToYearChange={setToYearInput}
+          searchFilters={searchFilters}
+          onClearFilters={() => {
+            setLanguageFilter(undefined);
+            setFormatFilter(undefined);
+            setFromYearInput('');
+            setToYearInput('');
+          }}
+          onChooseProvider={chooseProvider}
+        />
       ) : null}
     </View>
   );
@@ -364,19 +345,21 @@ export function ServerLibraryScreen() {
                 {!q
                   ? t('serverLibrary.empty.prompt')
                   : q.length < 2
-                  ? t('serverLibrary.empty.minChars')
-                  : listedItems.length === 0 && items.length > 0
-                  ? t('serverLibrary.empty.noDownloads')
-                  : provider === 'openlibrary'
-                  ? t('serverLibrary.empty.openLibrary')
-                  : q || hasMore ? t('serverLibrary.empty.page') : t('serverLibrary.empty.prompt')}
+                    ? t('serverLibrary.empty.minChars')
+                    : listedItems.length === 0 && items.length > 0
+                      ? t('serverLibrary.empty.noDownloads')
+                      : provider === 'openlibrary'
+                        ? t('serverLibrary.empty.openLibrary')
+                        : q || hasMore
+                          ? t('serverLibrary.empty.page')
+                          : t('serverLibrary.empty.prompt')}
               </Text>
             )
           }
           ListFooterComponent={footer(
             itemState !== 'idle' || (!providers && !providerError),
             hasMore,
-            () => providerError ? setProviderRetry((n) => n + 1) : void loadItems(itemError ? 'retry' : 'more'),
+            () => (providerError ? setProviderRetry((n) => n + 1) : void loadItems(itemError ? 'retry' : 'more')),
             providerError ?? itemError,
             () => void loadItems('more'),
           )}

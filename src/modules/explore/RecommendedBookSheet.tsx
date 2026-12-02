@@ -1,18 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useT } from '@/core/i18n';
 import { downloadCoverThumb } from '@/data/discover/coverThumb';
-import {
-  buildServerSearchQuery,
-  formatFileSize,
-  type DownloadOption,
-} from '@/data/discover/matchDownload';
+import { buildServerSearchQuery, type DownloadOption } from '@/data/discover/matchDownload';
 import type { RecommendedBook } from '@/data/discover/types';
-import {
-  downloadFromLibrary,
-  fetchLibraryBook,
-  importFromProvider,
-} from '@/data/server/library';
+import { downloadFromLibrary, fetchLibraryBook, importFromProvider } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
 import {
   addRecommendedBook,
@@ -22,16 +14,16 @@ import {
 import type { Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
-import { PressableScale } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { haptic } from '@/ui/haptics';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import type { VisualBook } from '@/visual-engine/types';
-import { useSynopsis } from './useSynopsis';
+import { RecommendedDownloadSection } from './RecommendedDownloadSection';
+import { RecommendedSynopsisSection } from './RecommendedSynopsisSection';
 import { useDownloadOptions } from './useDownloadOptions';
+import { useSynopsis } from './useSynopsis';
 
 export interface RecommendedBookSheetProps {
   book: RecommendedBook | null;
@@ -72,14 +64,21 @@ export function RecommendedBookSheet({
   onDismissed,
 }: RecommendedBookSheetProps) {
   const t = useT();
-  const { c, accent } = useTheme();
+  const { c } = useTheme();
   const hasServer = useServer((s) => Boolean(s.token));
 
-  const { synopsis, loadingSynopsis, showingTranslated, translating, translateError, displayedSynopsis, handleTranslateSynopsis } = useSynopsis(book);
+  const {
+    synopsis,
+    loadingSynopsis,
+    showingTranslated,
+    translating,
+    translateError,
+    displayedSynopsis,
+    handleTranslateSynopsis,
+  } = useSynopsis(book);
 
   const { checkingServer, canImportFromSources, downloadOptions } = useDownloadOptions(book, hasServer);
 
-  // Ações: salvar "Quero ler" ou baixar arquivo pelo servidor
   const [saving, setSaving] = useState(false);
   const [savedBook, setSavedBook] = useState<Book | null>(null);
   const [downloadedBook, setDownloadedBook] = useState<Book | null>(null);
@@ -87,7 +86,6 @@ export function RecommendedBookSheet({
   const [downloadStage, setDownloadStage] = useState<string | null>(null);
   const downloadAbortRef = useRef<AbortController | null>(null);
 
-  // Carrega sinopse completa sob demanda
   useEffect(() => {
     setSavedBook(null);
     setDownloadedBook(null);
@@ -100,6 +98,11 @@ export function RecommendedBookSheet({
   if (!book) return null;
 
   const serverQuery = buildServerSearchQuery(book);
+  const openSources = () => {
+    onClose();
+    onOpenServerLibrary(serverQuery, 'sources');
+  };
+
   const handleDismiss = async () => {
     const target = book;
     try {
@@ -274,194 +277,38 @@ export function RecommendedBookSheet({
           ))}
         </View>
 
-        {/* Disponibilidade automática no servidor Lume */}
         {hasServer && !downloadedBook ? (
-          <View
-            style={{
-              padding: 12,
-              borderRadius: 16,
-              backgroundColor: c.surface2,
-              borderWidth: 1,
-              borderColor: c.border,
-              gap: 8,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text variant="small" weight={700}>
-                {t('explore.rec.serverDownloadTitle')}
-              </Text>
-              {checkingServer ? <ActivityIndicator size="small" color={accent} /> : null}
-            </View>
-
-            {checkingServer ? (
-              <Text variant="caption" color="dim">
-                {t('explore.rec.serverChecking')}
-              </Text>
-            ) : downloadOptions.length > 0 ? (
-              <View style={{ gap: 8 }}>
-                {downloadOptions.map((opt) => {
-                  const isBusy = downloadingId === opt.id;
-                  const locked = opt.kind === 'provider' && !opt.providerItem?.libraryId && !canImportFromSources;
-                  const sizeLabel = formatFileSize(opt.sizeBytes);
-                  const meta = [
-                    opt.format ? opt.format.toUpperCase() : null,
-                    sizeLabel,
-                    opt.language ? opt.language.toUpperCase() : null,
-                    opt.sourceName,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ');
-
-                  return (
-                    <PressableScale
-                      key={opt.id}
-                      pressedScale={0.98}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t('explore.rec.downloadA11y', { title: opt.title })} (${meta})`}
-                      onPress={() => {
-                        if (locked) {
-                          toast.show(t('explore.rec.adminOnlyImport'));
-                          return;
-                        }
-                        if (!downloadingId) void handleDownloadOption(opt);
-                      }}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        paddingHorizontal: 12,
-                        paddingVertical: 10,
-                        borderRadius: 12,
-                        backgroundColor: c.surface,
-                        borderWidth: 1,
-                        borderColor: isBusy ? accent : c.border,
-                      }}
-                    >
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text variant="small" weight={700} numberOfLines={1}>
-                          {opt.kind === 'catalog' ? t('explore.rec.readyInCatalog') : opt.title}
-                        </Text>
-                        <Text variant="caption" color={isBusy ? 'accent' : 'dim'} numberOfLines={1}>
-                          {isBusy ? (downloadStage ?? t('explore.rec.stageDownloading')) : meta}
-                        </Text>
-                      </View>
-                      {isBusy ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t('common.cancel')}
-                          onPress={handleCancelDownload}
-                          hitSlop={10}
-                          style={{ paddingHorizontal: 8, paddingVertical: 6 }}
-                        >
-                          <Text variant="caption" color="accent" weight={700}>
-                            {t('common.cancel')}
-                          </Text>
-                        </Pressable>
-                      ) : (
-                        <View
-                          style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: 17,
-                            backgroundColor: locked ? c.surface3 : accent,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Icon name="download" size={16} color={locked ? c.dim : c.onAccent} />
-                        </View>
-                      )}
-                    </PressableScale>
-                  );
-                })}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('explore.rec.moreEditions')}
-                  onPress={() => {
-                    onClose();
-                    onOpenServerLibrary(serverQuery, 'sources');
-                  }}
-                  hitSlop={8}
-                  style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
-                >
-                  <Text variant="caption" color="dim" weight={600}>
-                    {t('explore.rec.moreEditions')}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={{ gap: 8 }}>
-                <Text variant="caption" color="dim">
-                  {t('explore.rec.noQuickMatch')}
-                </Text>
-                <Button
-                  label={t('explore.rec.searchSources')}
-                  icon="search"
-                  size="sm"
-                  style={{ alignSelf: 'flex-start' }}
-                  onPress={() => {
-                    onClose();
-                    onOpenServerLibrary(serverQuery, 'sources');
-                  }}
-                />
-              </View>
-            )}
-          </View>
+          <RecommendedDownloadSection
+            checkingServer={checkingServer}
+            canImportFromSources={canImportFromSources}
+            downloadOptions={downloadOptions}
+            downloadingId={downloadingId}
+            downloadStage={downloadStage}
+            onDownload={(opt) => void handleDownloadOption(opt)}
+            onCancelDownload={handleCancelDownload}
+            onOpenSources={openSources}
+          />
         ) : null}
 
-        {/* Sinopse com tradução em 1 toque via @hzblj/expo-translation */}
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text variant="small" weight={700}>
-              {t('explore.rec.aboutWork')}
-            </Text>
-            {synopsis ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={showingTranslated ? t('explore.rec.showOriginal') : t('explore.rec.translate')}
-                onPress={() => void handleTranslateSynopsis()}
-                hitSlop={10}
-                style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}
-              >
-                <Text variant="caption" color="accent" weight={700}>
-                  {translating
-                    ? t('explore.rec.translating')
-                    : showingTranslated
-                      ? t('explore.rec.showOriginal')
-                      : t('explore.rec.translate')}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+        <RecommendedSynopsisSection
+          author={book.author}
+          genre={book.genre}
+          synopsis={synopsis}
+          displayedSynopsis={displayedSynopsis}
+          loadingSynopsis={loadingSynopsis}
+          showingTranslated={showingTranslated}
+          translating={translating}
+          translateError={translateError}
+          onToggleTranslate={() => void handleTranslateSynopsis()}
+        />
 
-          {loadingSynopsis && !displayedSynopsis ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
-              <ActivityIndicator size="small" color={accent} />
-              <Text variant="small" color="dim">
-                {t('explore.rec.loadingSynopsis')}
-              </Text>
-            </View>
-          ) : (
-            <Text variant="small" color="dim" style={{ lineHeight: 20 }}>
-              {displayedSynopsis || t('explore.rec.fallbackSynopsis', { author: book.author, genre: book.genre })}
-            </Text>
-          )}
-          {translateError ? (
-            <Text variant="caption" color="accent">
-              {translateError}
-            </Text>
-          ) : null}
-        </View>
-
-        {/* Feedback negativo discreto */}
         {!savedBook && !downloadedBook ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('explore.rec.notInterested')}
             onPress={() => void handleDismiss()}
             hitSlop={8}
-            style={{ alignSelf: 'center', paddingVertical: 6 }}
+            style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center' }}
           >
             <Text variant="caption" color="faint" weight={600}>
               {t('explore.rec.notInterested')}
@@ -470,7 +317,6 @@ export function RecommendedBookSheet({
         ) : null}
       </ScrollView>
 
-      {/* Ações fixas no rodapé do sheet */}
       <View style={{ gap: 8, paddingTop: 4 }}>
         {downloadedBook ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -518,15 +364,7 @@ export function RecommendedBookSheet({
               onPress={saving ? undefined : () => void handleSaveWantToRead()}
             />
             {hasServer ? (
-              <Button
-                label={t('explore.rec.sourcesButton')}
-                size="lg"
-                icon="search"
-                onPress={() => {
-                  onClose();
-                  onOpenServerLibrary(serverQuery, 'sources');
-                }}
-              />
+              <Button label={t('explore.rec.sourcesButton')} size="lg" icon="search" onPress={openSources} />
             ) : null}
           </View>
         )}
