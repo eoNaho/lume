@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { File } from 'expo-file-system';
+import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { Slot } from '@/core/Slot';
 import { events } from '@/core/events';
@@ -52,16 +53,19 @@ function inventory(books: readonly Book[], collections: readonly Collection[]) {
   return { missing, orphans, duplicates, bytes, orphanLinks };
 }
 
-const formatSize = (size: number) => size >= 1024 * 1024
-  ? `${(size / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+const formatSize = (size: number, locale: string) => size >= 1024 * 1024
+  ? `${(size / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`
   : `${Math.ceil(size / 1024)} KB`;
 
 export function LibraryDiagnosticsSection() {
+  const t = useT();
   const nav = useNav();
-  return <Button label="Diagnóstico da biblioteca" onPress={() => nav.navigate('LibraryDiagnostics')} />;
+  return <Button label={t('diagnostics.title')} onPress={() => nav.navigate('LibraryDiagnostics')} />;
 }
 
 export function DiagnosticsScreen() {
+  const t = useT();
+  const locale = useLocale();
   const nav = useNav();
   const { c } = useTheme();
   const books = useDocs<Book>(COLL.books);
@@ -74,9 +78,9 @@ export function DiagnosticsScreen() {
     try {
       setData(inventory(books, collections));
     } catch {
-      setMessage('Não consegui verificar o armazenamento deste aparelho.');
+      setMessage(t('diagnostics.scanFailed'));
     }
-  }, [books, collections]);
+  }, [books, collections, t]);
 
   useEffect(() => {
     scan();
@@ -87,11 +91,11 @@ export function DiagnosticsScreen() {
   const clean = () => {
     if (!data?.orphans.length || busy) return;
     const selected = new Set(data.orphans.map((file) => file.uri));
-    Alert.alert('Limpar arquivos órfãos?', 'Os arquivos listados sem livro associado serão apagados deste aparelho.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Limpar', style: 'destructive', onPress: () => {
+    Alert.alert(t('diagnostics.cleanTitle'), t('diagnostics.cleanBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('diagnostics.clean'), style: 'destructive', onPress: () => {
         if (Object.keys(useRemoteFiles.getState().busy).length) {
-          setMessage('Aguarde as transferências terminarem.');
+          setMessage(t('diagnostics.waitTransfers'));
           return;
         }
         let removed = 0;
@@ -102,9 +106,9 @@ export function DiagnosticsScreen() {
             file.delete();
             removed++;
           }
-          setMessage(`${removed} arquivo(s) removido(s).`);
+          setMessage(t('diagnostics.removed', { n: removed }));
         } catch {
-          setMessage(`Removi ${removed} arquivo(s). Não consegui concluir a limpeza.`);
+          setMessage(t('diagnostics.removedPartial', { n: removed }));
         }
         scan();
       } },
@@ -115,39 +119,39 @@ export function DiagnosticsScreen() {
   return (
     <Screen contentStyle={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} />
-        <Text variant="title" style={{ flex: 1 }}>Diagnóstico da biblioteca</Text>
+        <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="title" style={{ flex: 1 }}>{t('diagnostics.title')}</Text>
       </View>
-      <Button label="Verificar arquivos" onPress={() => { setMessage(''); scan(); }} />
+      <Button label={t('diagnostics.scan')} onPress={() => { setMessage(''); scan(); }} />
       {message ? <Text variant="small" accessibilityLiveRegion="polite">{message}</Text> : null}
       {data ? <>
         <View style={card}>
-          <Text variant="title">Arquivos ausentes ({data.missing.length})</Text>
+          <Text variant="title">{t('diagnostics.missingTitle', { n: data.missing.length })}</Text>
           {data.missing.map((book) => (
             <Button key={book.id} variant="ghost" label={book.title} onPress={() => nav.navigate('BookDetail', { bookId: book.id })} />
           ))}
-          {data.missing.length ? <Text variant="small" color="dim">Abra os detalhes para baixar uma cópia ou anexar um arquivo.</Text> : null}
+          {data.missing.length ? <Text variant="small" color="dim">{t('diagnostics.missingHint')}</Text> : null}
           {data.missing.some((book) => remote[book.id] || book.libraryId)
-            ? <Text variant="small" color="dim">Há livros com referência a uma cópia no servidor.</Text> : null}
+            ? <Text variant="small" color="dim">{t('diagnostics.serverCopies')}</Text> : null}
         </View>
         <View style={card}>
-          <Text variant="title">Possíveis duplicados ({data.duplicates.length})</Text>
+          <Text variant="title">{t('diagnostics.duplicatesTitle', { n: data.duplicates.length })}</Text>
           {data.duplicates.map((book) => <Button key={book.id} variant="ghost" label={book.title}
             onPress={() => nav.navigate('BookDetail', { bookId: book.id })} />)}
         </View>
         <View style={card}>
-          <Text variant="title">Arquivos órfãos ({data.orphans.length})</Text>
-          {data.orphans.map((file) => <Text key={file.uri} variant="small">{file.name} · {formatSize(file.size)}</Text>)}
-          {data.orphanLinks ? <Text variant="small" color="dim">{data.orphanLinks} referência(s) a livros ausentes nas coleções.</Text> : null}
-          {data.orphans.length ? <Button label="Limpar arquivos órfãos" onPress={busy ? undefined : clean} /> : null}
+          <Text variant="title">{t('diagnostics.orphansTitle', { n: data.orphans.length })}</Text>
+          {data.orphans.map((file) => <Text key={file.uri} variant="small">{file.name} · {formatSize(file.size, locale)}</Text>)}
+          {data.orphanLinks ? <Text variant="small" color="dim">{t('diagnostics.orphanLinks', { n: data.orphanLinks })}</Text> : null}
+          {data.orphans.length ? <Button label={t('diagnostics.cleanOrphans')} onPress={busy ? undefined : clean} /> : null}
         </View>
         <View style={card}>
-          <Text variant="title">Espaço neste aparelho</Text>
-          <Text variant="body">{formatSize([...data.bytes.values()].reduce((total, size) => total + size, 0))} em livros</Text>
+          <Text variant="title">{t('diagnostics.spaceTitle')}</Text>
+          <Text variant="body">{t('diagnostics.spaceBooks', { size: formatSize([...data.bytes.values()].reduce((total, size) => total + size, 0), locale) })}</Text>
           {collections.map((collection) => <Text key={collection.id} variant="small">{collection.name} · {
-            formatSize([...new Set(collection.bookIds)].reduce((total, id) => total + (data.bytes.get(id) ?? 0), 0))
+            formatSize([...new Set(collection.bookIds)].reduce((total, id) => total + (data.bytes.get(id) ?? 0), 0), locale)
           }</Text>)}
-          {collections.length ? <Text variant="caption" color="dim">Um livro pode aparecer em mais de uma coleção.</Text> : null}
+          {collections.length ? <Text variant="caption" color="dim">{t('diagnostics.spaceHint')}</Text> : null}
         </View>
       </> : null}
       <View style={card}><Slot name="diagnostics.index" /></View>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, ScrollView, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useT } from '@/core/i18n';
 import { useNav, type RouteMap } from '@/core/routes';
 import { Slot } from '@/core/Slot';
 import { docStore } from '@/data/docStore';
@@ -26,13 +27,14 @@ declare module '@/core/routes' {
 }
 
 export function BookOptionsScreen() {
+  const t = useT();
   const nav = useNav();
   const { bookId } = useRoute<RouteProp<RouteMap, 'BookOptions'>>().params;
   const book = useDoc<Book>(COLL.books, bookId);
   return (
     <Screen>
       <View style={{ gap: 10 }}>
-        <IconButton icon="arrowLeft" label="Voltar à estante" onPress={() => nav.goBack()} />
+        <IconButton icon="arrowLeft" label={t('bookManage.backToShelf')} onPress={() => nav.goBack()} />
         {book ? (
           <>
             <Text variant="title">{book.title}</Text>
@@ -40,7 +42,7 @@ export function BookOptionsScreen() {
             <BookManage key={book.id} book={book} />
           </>
         ) : (
-          <Text variant="body" color="dim">Este livro saiu da estante.</Text>
+          <Text variant="body" color="dim">{t('bookManage.gone')}</Text>
         )}
       </View>
     </Screen>
@@ -49,6 +51,7 @@ export function BookOptionsScreen() {
 
 /** Encaixado em `detail.actions`: nota, marcar como lido, editar e apagar. */
 export function BookManage({ book }: { book: Book }) {
+  const t = useT();
   const { c, accent } = useTheme();
   const nav = useNav();
   const [editing, setEditing] = useState(false);
@@ -56,10 +59,10 @@ export function BookManage({ book }: { book: Book }) {
   const rounded = Math.round(book.rating);
 
   const confirmDelete = () =>
-    Alert.alert(`Apagar "${book.title}"?`, 'O livro sai da estante e das coleções. As notas, o lembrete e o arquivo deste aparelho também são removidos. Dá para desfazer logo depois.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('bookManage.deleteTitle', { title: book.title }), t('bookManage.deleteMessage'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Apagar',
+        text: t('bookManage.deleteConfirm'),
         style: 'destructive',
         onPress: () => {
           haptic.success();
@@ -75,15 +78,15 @@ export function BookManage({ book }: { book: Book }) {
                 /* arquivo já não existe */
               }
             }, 5500);
-            toast.show(`"${book.title}" apagado`, {
-              label: 'Desfazer',
+            toast.show(t('bookManage.deleted', { title: book.title }), {
+              label: t('library.batch.undo'),
               onPress: () => {
                 undone = true;
                 haptic.success();
-                void restoreBook(deleted).catch(() => toast.show('Não foi possível restaurar o livro.'));
+                void restoreBook(deleted).catch(() => toast.show(t('bookManage.restoreFailed')));
               },
             });
-          }).catch(() => toast.show('Não foi possível apagar o livro.'));
+          }).catch(() => toast.show(t('bookManage.deleteFailed')));
         },
       },
     ]);
@@ -91,13 +94,13 @@ export function BookManage({ book }: { book: Book }) {
   return (
     <View style={{ gap: 12, marginTop: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="body" weight={700}>Sua nota</Text>
+        <Text variant="body" weight={700}>{t('bookManage.yourRating')}</Text>
         <View style={{ flexDirection: 'row' }}>
           {[1, 2, 3, 4, 5].map((n) => (
             <PressableScale
               key={n}
               pressedScale={0.85}
-              accessibilityLabel={`Dar ${n} ${n === 1 ? 'estrela' : 'estrelas'}`}
+              accessibilityLabel={t('bookManage.rateStars', { n })}
               accessibilityState={{ selected: n === rounded }}
               onPress={() => {
                 haptic.tap();
@@ -113,7 +116,7 @@ export function BookManage({ book }: { book: Book }) {
 
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Button
-          label={finished ? 'Marcar como não lido' : 'Marcar como lido'}
+          label={t(finished ? 'bookManage.markUnread' : 'bookManage.markRead')}
           icon="check"
           size="sm"
           onPress={() => {
@@ -121,8 +124,8 @@ export function BookManage({ book }: { book: Book }) {
             void setFinished(book, !finished);
           }}
         />
-        <Button label="Editar dados" size="sm" onPress={() => setEditing(true)} />
-        <Button label="Apagar livro" variant="ghost" size="sm" onPress={confirmDelete} />
+        <Button label={t('bookManage.editData')} size="sm" onPress={() => setEditing(true)} />
+        <Button label={t('bookManage.deleteBook')} variant="ghost" size="sm" onPress={confirmDelete} />
       </View>
 
       <EditSheet book={book} open={editing} onClose={() => setEditing(false)} accent={accent} bg={c.surface2} text={c.text} faint={c.faint} />
@@ -131,6 +134,7 @@ export function BookManage({ book }: { book: Book }) {
 }
 
 function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open: boolean; onClose: () => void; accent: string; bg: string; text: string; faint: string }) {
+  const t = useT();
   const [title, setTitle] = useState(book.title);
   const [author, setAuthor] = useState(book.author);
   const [genre, setGenre] = useState(book.genre);
@@ -154,20 +158,20 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
   );
 
   return (
-    <Sheet open={open} onClose={onClose} title="Editar livro">
+    <Sheet open={open} onClose={onClose} title={t('bookManage.editTitle')}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 330 }} contentContainerStyle={{ gap: 12 }}>
-      {field('Título', title, setTitle)}
-      {field('Autor', author, setAuthor)}
-      {field('Gênero', genre, setGenre)}
-      {field('Páginas', pages, setPages, 'number-pad')}
-      {field('Série (opcional)', series, setSeries)}
-      {field('Número na série', seriesIndex, setSeriesIndex, 'decimal-pad')}
-      {invalidVolume ? <Text variant="small" accessibilityLiveRegion="polite">Informe um número maior que zero ou deixe em branco.</Text> : null}
-      {field('Tags separadas por vírgula', tags, setTags)}
+      {field(t('library.sort.title'), title, setTitle)}
+      {field(t('library.sort.author'), author, setAuthor)}
+      {field(t('bookManage.field.genre'), genre, setGenre)}
+      {field(t('bookManage.field.pages'), pages, setPages, 'number-pad')}
+      {field(t('bookManage.field.series'), series, setSeries)}
+      {field(t('bookManage.field.seriesIndex'), seriesIndex, setSeriesIndex, 'decimal-pad')}
+      {invalidVolume ? <Text variant="small" accessibilityLiveRegion="polite">{t('bookManage.invalidVolume')}</Text> : null}
+      {field(t('bookManage.field.tags'), tags, setTags)}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
-          label="Salvar"
+          label={t('common.save')}
           variant="accent"
           onPress={invalidVolume ? undefined : () => {
             void updateBookInfo(book, {
@@ -182,7 +186,7 @@ function EditSheet({ book, open, onClose, bg, text, faint }: { book: Book; open:
             onClose();
           }}
         />
-        <Button label="Cancelar" variant="ghost" onPress={onClose} />
+        <Button label={t('common.cancel')} variant="ghost" onPress={onClose} />
       </View>
     </Sheet>
   );
