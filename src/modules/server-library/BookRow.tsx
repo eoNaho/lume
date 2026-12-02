@@ -1,4 +1,5 @@
 import { Image, View, type ImageSourcePropType } from 'react-native';
+import { useT } from '@/core/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Text } from '@/ui/Text';
@@ -23,6 +24,7 @@ interface Props {
 /** Uma linha de livro nas listas do servidor: capa, dados e o botão de baixar / abrir. */
 export function BookRow({ cover, title, subtitle, meta, state, locked, unavailable, onDownload, onOpen, onCancel, onRemove }: Props) {
   const { c } = useTheme();
+  const t = useT();
   return (
     <View
       accessible={false}
@@ -49,18 +51,18 @@ export function BookRow({ cover, title, subtitle, meta, state, locked, unavailab
 
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
         {state.kind === 'busy' ? (
-          onCancel ? <Button label="Cancelar" accessibilityLabel={`Cancelar download de ${title}`} variant="ghost" size="sm" onPress={onCancel} /> : null
+          onCancel ? <Button label={t('common.cancel')} accessibilityLabel={t('serverLibrary.a11y.cancelDownload', { title })} variant="ghost" size="sm" onPress={onCancel} /> : null
         ) : state.kind === 'open' ? (
-          <Button label="Abrir" accessibilityLabel={`Abrir ${title}`} variant="ghost" size="sm" onPress={onOpen} />
+          <Button label={t('common.open')} accessibilityLabel={t('serverLibrary.a11y.openBook', { title })} variant="ghost" size="sm" onPress={onOpen} />
         ) : locked ? (
-          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 72 }}>Só admin</Text>
+          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 72 }}>{t('serverLibrary.adminOnly')}</Text>
         ) : unavailable ? (
-          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 88 }}>Sem download público</Text>
+          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 88 }}>{t('serverLibrary.noPublicDownload')}</Text>
         ) : (
-          <Button label="Baixar" accessibilityLabel={`Baixar ${title}`} icon="download" variant="accent" size="sm" onPress={onDownload} />
+          <Button label={t('serverLibrary.download')} accessibilityLabel={t('serverLibrary.a11y.downloadBook', { title })} icon="download" variant="accent" size="sm" onPress={onDownload} />
         )}
         {onRemove && state.kind !== 'busy' ? (
-          <IconButton icon="more" label={`Opções de ${title} no catálogo`} tone="ghost" onPress={onRemove} />
+          <IconButton icon="more" label={t('serverLibrary.a11y.catalogOptions', { title })} tone="ghost" onPress={onRemove} />
         ) : null}
       </View>
     </View>

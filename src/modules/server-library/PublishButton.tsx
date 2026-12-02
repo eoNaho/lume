@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import { publishToLibrary } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
@@ -10,6 +11,7 @@ import { toast } from '@/ui/Toast';
 
 /** Encaixado em `detail.actions`: publica um livro seu no catálogo, para todas as pessoas do servidor baixarem. */
 export function PublishButton({ book }: { book: Book }) {
+  const t = useT();
   const token = useServer((s) => s.token);
   const remote = useRemoteFiles((s) => s.files[book.id]);
   const [busy, setBusy] = useState(false);
@@ -20,9 +22,9 @@ export function PublishButton({ book }: { book: Book }) {
     try {
       await publishToLibrary(book);
       haptic.success();
-      toast.show(`"${book.title}" está no catálogo do servidor`);
+      toast.show(t('serverLibrary.published', { title: book.title }));
     } catch (e) {
-      Alert.alert('Não deu para publicar', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('serverLibrary.publishFailed'), e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -31,13 +33,13 @@ export function PublishButton({ book }: { book: Book }) {
   return (
     <View style={{ marginTop: 10 }}>
       <Button
-        label={busy ? 'Publicando…' : 'Publicar no catálogo do servidor'}
+        label={t(busy ? 'serverLibrary.publishing' : 'serverLibrary.publish')}
         icon="upload"
         onPress={() => {
           if (busy) return;
-          Alert.alert('Publicar no catálogo?', 'Todas as pessoas deste servidor poderão baixar este livro. Publique só o que você pode compartilhar.', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Publicar', onPress: () => void publish() },
+          Alert.alert(t('serverLibrary.publishConfirmTitle'), t('serverLibrary.publishConfirmBody'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('serverLibrary.publishAction'), onPress: () => void publish() },
           ]);
         }}
       />

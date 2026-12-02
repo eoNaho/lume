@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ScrollView, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -33,7 +34,6 @@ declare module '@/core/routes' {
   }
 }
 
-const TABS = ['Catálogo', 'Fontes'];
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -48,6 +48,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Baixar livros do servidor: o catálogo compartilhado e as fontes permitidas (que o servidor baixa para o catálogo). */
 export function ServerLibraryScreen() {
   const nav = useNav();
+  const t = useT();
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
   const token = useServer((s) => s.token);
@@ -80,7 +81,7 @@ export function ServerLibraryScreen() {
 
   // ---- ações ----
   const openBook = (book: Book) => nav.navigate('BookDetail', { bookId: book.id });
-  const announce = (book: Book) => toast.show(`"${book.title}" está na sua estante`, { label: 'Abrir', onPress: () => openBook(book) });
+  const announce = (book: Book) => toast.show(t('serverLibrary.inLibrary', { title: book.title }), { label: t('common.open'), onPress: () => openBook(book) });
 
   const work = (key: string, title: string, resolve: (onStage: (label: string) => void, signal: AbortSignal) => Promise<LibraryBook>, fromSource = false) => {
     const sameSession = () => {
@@ -90,26 +91,26 @@ export function ServerLibraryScreen() {
     const jobs = queueOf(session);
     if (!token || !sameSession() || jobs.has(key)) return;
     const setStep = (label: string | null) => setDownloadStep(session, key, label);
-    setStep('Na fila');
+    setStep(t('serverLibrary.step.queued'));
     let entry: LibraryBook | undefined;
 
     jobs.enqueue(key, async (signal) => {
       let importing = fromSource && !entry;
       try {
         if (!sameSession() || signal.aborted) return;
-        setStep(importing ? 'Consultando a fonte' : 'Preparando download');
+        setStep(t(importing ? 'serverLibrary.step.querying' : 'serverLibrary.step.preparing'));
         entry ??= await resolve(setStep, signal);
         if (!sameSession() || signal.aborted) return;
         importing = false;
-        setStep('Baixando para o aparelho');
-        const book = await downloadFromLibrary(entry, () => setStep('Salvando na estante'), signal);
+        setStep(t('serverLibrary.step.downloading'));
+        const book = await downloadFromLibrary(entry, () => setStep(t('serverLibrary.step.saving')), signal);
         if (sameSession() && !signal.aborted) announce(book);
       } catch (e) {
         if (!sameSession() || signal.aborted || errorText(e) === 'Download cancelado.' || errorText(e) === 'Pedido cancelado.') return;
         const retry = entry;
-        Alert.alert(importing ? 'Falha ao importar no servidor' : 'Falha ao baixar para o aparelho', `${title}\n\n${errorText(e)}`, [
-          { text: 'Fechar', style: 'cancel' },
-          { text: 'Tentar novamente', onPress: () => work(key, title, retry ? async () => retry : resolve, importing) },
+        Alert.alert(t(importing ? 'serverLibrary.failImport' : 'serverLibrary.failDownload'), `${title}\n\n${errorText(e)}`, [
+          { text: t('common.close'), style: 'cancel' },
+          { text: t('serverLibrary.retry'), onPress: () => work(key, title, retry ? async () => retry : resolve, importing) },
         ]);
       } finally {
         setStep(null);
@@ -138,17 +139,17 @@ export function ServerLibraryScreen() {
 
   const confirmRemove = (entry: LibraryBook) => {
     const request = bookReq.current;
-    Alert.alert(`Remover "${entry.title}" do catálogo?`, 'Sai para todas as pessoas do servidor. Quem já baixou continua com o próprio exemplar.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('serverLibrary.removeConfirmTitle', { title: entry.title }), t('serverLibrary.removeConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Remover',
+        text: t('common.remove'),
         style: 'destructive',
         onPress: () =>
           void removeFromLibrary(entry.id)
             .then(() => {
               if (request === bookReq.current) void loadBooks(0);
             })
-            .catch((e) => Alert.alert('Não deu para remover', errorText(e))),
+            .catch((e) => Alert.alert(t('serverLibrary.removeFailed'), errorText(e))),
       },
     ]);
   };
@@ -156,8 +157,8 @@ export function ServerLibraryScreen() {
   // ---- telas ----
   const title = (
     <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
-      <Text variant="display" size={34}>Baixar livros</Text>
+      <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
+      <Text variant="display" size={34}>{t('serverLibrary.title')}</Text>
     </Reveal>
   );
 
@@ -178,12 +179,11 @@ export function ServerLibraryScreen() {
     <View style={{ gap: 12, paddingBottom: 12 }}>
       {title}
       <View style={{ alignItems: 'center' }}>
-        <Segmented options={TABS} index={tab} onChange={setTab} width={260} />
+        <Segmented options={[t('serverLibrary.tab.catalog'), t('serverLibrary.tab.sources')]} index={tab} onChange={setTab} width={260} />
       </View>
       {downloadCount > 0 ? (
         <Text variant="caption" color="dim" accessibilityLiveRegion="polite">
-          {downloadCount === 1 ? '1 download em andamento ou na fila' : `${downloadCount} downloads em andamento ou na fila`}
-          . Dois livros baixam ao mesmo tempo.
+          {t('serverLibrary.queue', { n: downloadCount })}
         </Text>
       ) : null}
 
@@ -193,16 +193,16 @@ export function ServerLibraryScreen() {
           value={query}
           onChangeText={setQuery}
           maxLength={200}
-          placeholder={tab === 0 ? 'Título, autor ou trecho no catálogo' : 'Título ou autor nas fontes'}
+          placeholder={t(tab === 0 ? 'serverLibrary.search.catalogPlaceholder' : 'serverLibrary.search.sourcesPlaceholder')}
           placeholderTextColor={c.faint}
           accessibilityRole="search"
-          accessibilityLabel={tab === 0 ? 'Buscar no catálogo do servidor' : 'Buscar nas fontes de livros'}
+          accessibilityLabel={t(tab === 0 ? 'serverLibrary.search.catalogLabel' : 'serverLibrary.search.sourcesLabel')}
           returnKeyType="search"
           autoCorrect={false}
           autoCapitalize="none"
           style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 16, minHeight: 44 }}
         />
-        {query ? <IconButton icon="close" tone="ghost" size={44} label="Limpar busca" onPress={() => setQuery('')} /> : null}
+        {query ? <IconButton icon="close" tone="ghost" size={44} label={t('serverLibrary.search.clear')} onPress={() => setQuery('')} /> : null}
       </View>
 
       {tab === 1 && providers && providers.length > 0 ? (
@@ -212,11 +212,11 @@ export function ServerLibraryScreen() {
               <PressableScale
                 key={ALL_PROVIDERS}
                 accessibilityState={{ selected: provider === ALL_PROVIDERS }}
-                accessibilityLabel="Buscar em todas as fontes"
+                accessibilityLabel={t('serverLibrary.sources.allLabel')}
                 onPress={() => chooseProvider(ALL_PROVIDERS)}
                 style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: provider === ALL_PROVIDERS ? accent : c.surface2 }}
               >
-                <Text variant="body" weight={700} size={13} color={provider === ALL_PROVIDERS ? c.onAccent : c.text}>Todas as fontes</Text>
+                <Text variant="body" weight={700} size={13} color={provider === ALL_PROVIDERS ? c.onAccent : c.text}>{t('serverLibrary.sources.all')}</Text>
               </PressableScale>,
               ...providers.map((p) => {
                 const on = p.id === provider;
@@ -224,7 +224,7 @@ export function ServerLibraryScreen() {
                   <PressableScale
                     key={p.id}
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={`Fonte ${p.name}`}
+                    accessibilityLabel={t('serverLibrary.sources.label', { name: p.name })}
                     onPress={() => chooseProvider(p.id)}
                     style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
                   >
@@ -235,50 +235,50 @@ export function ServerLibraryScreen() {
             ]}
           </ScrollView>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Button label={filtersOpen ? 'Ocultar filtros' : `Filtros${filterCount ? ` · ${filterCount}` : ''}`} size="md" onPress={() => setFiltersOpen((open) => !open)} />
-            {filterCount ? <Button label="Limpar" variant="ghost" size="md" onPress={() => { setLanguageFilter(undefined); setFormatFilter(undefined); setFromYearInput(''); setToYearInput(''); }} /> : null}
+            <Button label={filtersOpen ? t('serverLibrary.filters.hide') : t('serverLibrary.filters.toggle', { n: filterCount })} size="md" onPress={() => setFiltersOpen((open) => !open)} />
+            {filterCount ? <Button label={t('serverLibrary.filters.clear')} variant="ghost" size="md" onPress={() => { setLanguageFilter(undefined); setFormatFilter(undefined); setFromYearInput(''); setToYearInput(''); }} /> : null}
           </View>
           {filtersOpen ? (
             <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: c.surface2 }}>
               <View style={{ gap: 6 }}>
-                <Text variant="caption" color="dim">Idioma</Text>
+                <Text variant="caption" color="dim">{t('serverLibrary.filters.language')}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {([
-                    ['Todos', undefined], ['Português', 'pt'], ['English', 'en'], ['Español', 'es'], ['Français', 'fr'], ['Deutsch', 'de'], ['Italiano', 'it'],
+                    [t('serverLibrary.filters.all'), undefined], [t('serverLibrary.lang.pt'), 'pt'], ['English', 'en'], ['Español', 'es'], ['Français', 'fr'], ['Deutsch', 'de'], ['Italiano', 'it'],
                   ] as const).map(([label, value]) => filterChip(label, languageFilter === value, () => setLanguageFilter(value)))}
                 </View>
               </View>
               {provider !== ALL_PROVIDERS && provider !== 'openlibrary' ? <View style={{ gap: 6 }}>
-                <Text variant="caption" color="dim">Formato</Text>
+                <Text variant="caption" color="dim">{t('serverLibrary.filters.format')}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {([
-                    ['Todos', undefined], ['EPUB', 'epub'], ['PDF', 'pdf'], ['CBZ', 'cbz'],
+                    [t('serverLibrary.filters.all'), undefined], ['EPUB', 'epub'], ['PDF', 'pdf'], ['CBZ', 'cbz'],
                   ] as const).map(([label, value]) => filterChip(label, formatFilter === value, () => setFormatFilter(value)))}
                 </View>
               </View> : null}
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1, gap: 6 }}>
-                  <Text variant="caption" color="dim">Ano inicial</Text>
-                  <TextInput accessibilityLabel="Ano inicial" value={fromYearInput} onChangeText={(v) => setFromYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 1900" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
+                  <Text variant="caption" color="dim">{t('serverLibrary.filters.fromYear')}</Text>
+                  <TextInput accessibilityLabel={t('serverLibrary.filters.fromYear')} value={fromYearInput} onChangeText={(v) => setFromYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 1900" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
                 </View>
                 <View style={{ flex: 1, gap: 6 }}>
-                  <Text variant="caption" color="dim">Ano final</Text>
-                  <TextInput accessibilityLabel="Ano final" value={toYearInput} onChangeText={(v) => setToYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 2025" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
+                  <Text variant="caption" color="dim">{t('serverLibrary.filters.toYear')}</Text>
+                  <TextInput accessibilityLabel={t('serverLibrary.filters.toYear')} value={toYearInput} onChangeText={(v) => setToYearInput(v.replace(/\D/g, '').slice(0, 4))} placeholder="Ex.: 2025" placeholderTextColor={c.faint} keyboardType="number-pad" maxLength={4} style={{ height: 44, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.bg, fontSize: 16 }} />
                 </View>
               </View>
-              <Text variant="caption" color="faint">Livros sem idioma ou ano informado pela fonte continuam na lista.</Text>
+              <Text variant="caption" color="faint">{t('serverLibrary.filters.missingHint')}</Text>
               {searchFilters.fromYear && searchFilters.toYear && searchFilters.fromYear > searchFilters.toYear ? (
-                <Text variant="caption" color="accent">O ano inicial deve ser menor ou igual ao ano final.</Text>
+                <Text variant="caption" color="accent">{t('serverLibrary.filters.yearOrder')}</Text>
               ) : null}
             </View>
           ) : null}
         </View>
       ) : null}
       {tab === 1 && providers && canImport === false ? (
-        <Text variant="small" color="dim">Neste servidor só administradores trazem livros das fontes. Você ainda baixa o que já está no catálogo.</Text>
+        <Text variant="small" color="dim">{t('serverLibrary.sources.adminOnly')}</Text>
       ) : null}
       {tab === 1 && provider && providers ? (
-        <Text variant="caption" color="faint">{provider === ALL_PROVIDERS ? 'A busca consulta todas as fontes habilitadas e identifica de qual delas veio cada livro.' : providers.find((p) => p.id === provider)?.description}</Text>
+        <Text variant="caption" color="faint">{provider === ALL_PROVIDERS ? t('serverLibrary.sources.allHint') : providers.find((p) => p.id === provider)?.description}</Text>
       ) : null}
     </View>
   );
@@ -287,8 +287,8 @@ export function ServerLibraryScreen() {
     <View style={{ paddingTop: 8, gap: 10, alignItems: 'center' }}>
       {loading ? <ActivityIndicator color={accent} /> : null}
       {error ? <Text variant="small" color="accent" align="center">{error}</Text> : null}
-      {(error || more) && !loading ? <Button label={error ? 'Tentar novamente' : 'Carregar mais'} size="sm" onPress={load} /> : null}
-      {error && more && !loading && loadMore ? <Button label="Carregar mais" size="sm" onPress={loadMore} /> : null}
+      {(error || more) && !loading ? <Button label={t(error ? 'serverLibrary.retry' : 'serverLibrary.loadMore')} size="sm" onPress={load} /> : null}
+      {error && more && !loading && loadMore ? <Button label={t('serverLibrary.loadMore')} size="sm" onPress={loadMore} /> : null}
     </View>
   );
 
@@ -299,9 +299,9 @@ export function ServerLibraryScreen() {
       <Screen glow="right">
         {title}
         <Text variant="body" color="dim" style={{ marginTop: 12 }}>
-          Entre em Ajustes para ver o catálogo do seu servidor e baixar livros.
+          {t('serverLibrary.signIn')}
         </Text>
-        <Button label="Abrir Ajustes" variant="accent" style={{ marginTop: 14, alignSelf: 'flex-start' }} onPress={() => nav.navigate('Settings', {})} />
+        <Button label={t('serverLibrary.openSettings')} variant="accent" style={{ marginTop: 14, alignSelf: 'flex-start' }} onPress={() => nav.navigate('Settings', {})} />
       </Screen>
     );
   }
@@ -322,9 +322,9 @@ export function ServerLibraryScreen() {
             bookState === 'loading' || bookError ? undefined : (
               <View>
                 <Text variant="body" color="dim">
-                  {q ? 'Nada no catálogo com essa busca.' : 'O catálogo do servidor ainda está vazio. Traga livros pela aba Fontes, ou publique um livro seu pela tela dele.'}
+                  {q ? t('serverLibrary.empty.search') : t('serverLibrary.empty.catalog')}
                 </Text>
-                {q ? <Button label="Buscar nas fontes" variant="accent" size="sm" style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => setTab(1)} /> : null}
+                {q ? <Button label={t('serverLibrary.empty.goSources')} variant="accent" size="sm" style={{ marginTop: 12, alignSelf: 'flex-start' }} onPress={() => setTab(1)} /> : null}
               </View>
             )
           }
@@ -358,18 +358,18 @@ export function ServerLibraryScreen() {
           windowSize={7}
           ListEmptyComponent={
             itemState === 'loading' || itemError || providerError || !providers ? undefined : providers.length === 0 ? (
-              <Text variant="body" color="dim">Nenhuma fonte foi habilitada neste servidor.</Text>
+              <Text variant="body" color="dim">{t('serverLibrary.empty.noSources')}</Text>
             ) : (
               <Text variant="body" color="dim">
                 {!q
-                  ? 'Busque um título ou autor nesta fonte.'
+                  ? t('serverLibrary.empty.prompt')
                   : q.length < 2
-                  ? 'Digite pelo menos 2 caracteres para buscar.'
+                  ? t('serverLibrary.empty.minChars')
                   : listedItems.length === 0 && items.length > 0
-                  ? 'Nada com download público nesta página. Desligue “Ocultar livros sem download” nos Ajustes para ver o restante.'
+                  ? t('serverLibrary.empty.noDownloads')
                   : provider === 'openlibrary'
-                  ? 'Nenhuma obra correspondente encontrada nesta página.'
-                  : q || hasMore ? 'Nenhum resultado nesta página.' : 'Busque um título ou autor nesta fonte.'}
+                  ? t('serverLibrary.empty.openLibrary')
+                  : q || hasMore ? t('serverLibrary.empty.page') : t('serverLibrary.empty.prompt')}
               </Text>
             )
           }
@@ -408,7 +408,7 @@ export function ServerLibraryScreen() {
           }}
         />
       )}
-      <Sheet open={!!formatChoice} onClose={() => setFormatChoice(null)} title="Escolher formato">
+      <Sheet open={!!formatChoice} onClose={() => setFormatChoice(null)} title={t('serverLibrary.formatChoice')}>
         {formatChoice?.item.formats.map(({ format, size }) => (
           <Button
             key={format}
