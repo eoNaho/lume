@@ -2,6 +2,72 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.1.9 · 2026-12-02
+
+### Novidades
+
+- **widgets:** Adiciona galeria ao vivo em Ajustes com prévia adaptiva e fixação
+- **widgets:** Implementa 7 widgets Android adaptivos com Literata e arte 2.5D
+- **idiomas:** Traduz leitor, dicionário, admin, metadados online e folhas base
+- **idiomas:** Traduz editor de prateleiras inteligentes
+- **idiomas:** Traduz busca global e diagnóstico do índice
+- **idiomas:** Traduz placar e atividade recente
+- **idiomas:** Traduz placar semanal no início
+- **idiomas:** Traduz metas e sequência no início
+- **idiomas:** Traduz erros conhecidos de atualização
+- **idiomas:** Traduz atualizações e suporte
+- **idiomas:** Traduz avisos de conflito entre aparelhos
+- **idiomas:** Traduz citações e notas exportadas
+- **idiomas:** Traduz acesso OPDS e conflitos
+- **idiomas:** Traduz formulários de conta e servidor
+- **idiomas:** Traduz ações de coleções e exportação
+- **idiomas:** Traduz séries e estado de sincronização
+- **idiomas:** Traduz edição em lote da estante
+- **idiomas:** Traduz catálogo e downloads do servidor
+- **idiomas:** Traduz editor e ajustes de temas
+- **idiomas:** Traduz operações de backup
+- **idiomas:** Traduz importação por ISBN
+- **idiomas:** Traduz edição de livros e diagnóstico
+- **idiomas:** Traduz leitura em voz alta e detalhes
+- **idiomas:** Traduz primeiros passos e lembretes
+- **idiomas:** Traduz telas de notas e coleções
+- **idiomas:** Traduz estante e estatísticas
+- **arquitetura:** Protege módulos, WebView e cores de tela
+- **navegacao:** Permite recuperar falhas nas telas
+- **descobrir:** Guarda recomendações para acesso offline
+
+### Correções
+
+- **diagnostico:** Falhas em segundo plano deixam de sumir
+- **sincronizacao:** Progresso de leitura em documento próprio
+- **idiomas:** Respeita idioma na ordenação e nos números
+- **descobrir:** Preserva cache em gravações simultâneas
+- **servidor:** Atualiza controle de logs do Fastify
+
+### Desempenho
+
+- **pdf:** Abrir PDF médio sem congelar a tela
+- **estante:** Virtualiza prateleiras e limita lombadas
+
+### Outras mudanças
+
+- **deps:** Fixa @hzblj/expo-translation em 0.1.4
+- **servidor:** Remove usos restantes de any nas rotas, backup e CLI
+- **explorar,servidor:** Extrai seções de RecommendedBookSheet e filtros de ServerLibraryScreen
+- **descobrir:** Verifica cache offline e privacidade
+- **catalogo:** Separa busca e paginação das fontes
+- **catalogo:** Separa carregamento dos livros
+- **modulos:** Tipa propriedades dos pontos de extensão
+- **tipos:** Restringe eventos e respostas do servidor
+- **qualidade:** Adiciona Biome ao fluxo de verificação
+- **catalogo:** Separa estado da fila de downloads
+- **descobrir:** Separa busca de opções de download
+- **descobrir:** Separa consulta e tradução da sinopse
+- **descobrir:** Reutiliza trilho de recomendações
+- **descobrir:** Separa carregamento das recomendações
+- **descobrir:** Separa cartões e recomendações ocultas
+- **servidor:** Executa compilação e testes no fluxo de integração
+
 ## 0.1.8 · 2026-12-01
 
 ### Novidades
