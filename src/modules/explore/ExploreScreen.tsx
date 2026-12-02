@@ -33,7 +33,7 @@ import { FeaturedBookCarousel, type FeaturedBannerItem } from './FeaturedBook';
 import { GenreShelf } from './GenreShelf';
 import { RecommendedBookSheet, recommendedToVisualBook } from './RecommendedBookSheet';
 import { SmartShelfEditor } from './SmartShelfEditor';
-import { RecommendationCard } from './RecommendationCard';
+import { RecommendationRail } from './RecommendationRail';
 import { DismissedSheet } from './DismissedSheet';
 import { useDiscoverFeed } from './useDiscoverFeed';
 
@@ -370,26 +370,7 @@ export function ExploreScreen() {
             ))}
           </View>
         ) : railRecs.length > 0 ? (
-          <FlatList
-            horizontal
-            data={railRecs}
-            keyExtractor={(item) => item.id}
-            showsHorizontalScrollIndicator={false}
-            initialNumToRender={5}
-            windowSize={5}
-            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
-            style={{ marginHorizontal: -22 }}
-            renderItem={({ item, index: k }) => (
-              <RecommendationCard
-                item={item}
-                index={k}
-                onPress={() => {
-                  haptic.tap();
-                  setSelectedRec(item);
-                }}
-              />
-            )}
-          />
+          <RecommendationRail items={railRecs} onSelect={setSelectedRec} />
         ) : (
           <View
             style={{
@@ -425,26 +406,7 @@ export function ExploreScreen() {
               {t('explore.booksCount', { n: becauseYouRead.length })}
             </Text>
           </View>
-          <FlatList
-            horizontal
-            data={becauseYouRead}
-            keyExtractor={(item) => `byr:${item.id}`}
-            showsHorizontalScrollIndicator={false}
-            initialNumToRender={5}
-            windowSize={5}
-            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
-            style={{ marginHorizontal: -22 }}
-            renderItem={({ item, index: k }) => (
-              <RecommendationCard
-                item={item}
-                index={k}
-                onPress={() => {
-                  haptic.tap();
-                  setSelectedRec(item);
-                }}
-              />
-            )}
-          />
+          <RecommendationRail items={becauseYouRead} onSelect={setSelectedRec} />
         </View>
       ) : null}
 
@@ -459,26 +421,7 @@ export function ExploreScreen() {
               {t('explore.booksCount', { n: visibleMoreByAuthor.length })}
             </Text>
           </View>
-          <FlatList
-            horizontal
-            data={visibleMoreByAuthor}
-            keyExtractor={(item) => `author:${item.id}`}
-            showsHorizontalScrollIndicator={false}
-            initialNumToRender={5}
-            windowSize={5}
-            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
-            style={{ marginHorizontal: -22 }}
-            renderItem={({ item, index: k }) => (
-              <RecommendationCard
-                item={item}
-                index={k}
-                onPress={() => {
-                  haptic.tap();
-                  setSelectedRec(item);
-                }}
-              />
-            )}
-          />
+          <RecommendationRail items={visibleMoreByAuthor} onSelect={setSelectedRec} />
         </View>
       ) : null}
 
@@ -493,26 +436,7 @@ export function ExploreScreen() {
               {t('explore.booksCount', { n: seriesNext.length })}
             </Text>
           </View>
-          <FlatList
-            horizontal
-            data={seriesNext}
-            keyExtractor={(item) => `series:${item.id}`}
-            showsHorizontalScrollIndicator={false}
-            initialNumToRender={5}
-            windowSize={5}
-            contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
-            style={{ marginHorizontal: -22 }}
-            renderItem={({ item, index: k }) => (
-              <RecommendationCard
-                item={item}
-                index={k}
-                onPress={() => {
-                  haptic.tap();
-                  setSelectedRec(item);
-                }}
-              />
-            )}
-          />
+          <RecommendationRail items={seriesNext} onSelect={setSelectedRec} />
         </View>
       ) : null}
 
