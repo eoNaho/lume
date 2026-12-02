@@ -2,14 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
   TextInput,
   View,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -27,7 +25,7 @@ import {
 } from '@/data/discover/profile';
 import type { CuratedTopic, DiscoverFeedMode, RecommendedBook } from '@/data/discover/types';
 import { useServer } from '@/data/server/session';
-import { COLL, restoreDismissedRecommendation, type DismissedRecommendation } from '@/domain/actions';
+import { COLL, type DismissedRecommendation } from '@/domain/actions';
 import { matchesBookQuery, shelfPredicate } from '@/domain/shelves';
 import { seriesGroups, volumeOf } from '@/domain/series';
 import type { Book, Collection, SmartShelf } from '@/domain/types';
@@ -37,11 +35,9 @@ import { Cover } from '@/ui/Cover';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
-import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { haptic } from '@/ui/haptics';
-import { rise, stagger } from '@/ui/motion';
 import { normalizeGenre } from '@/visual-engine/generators/seed';
 import { VISUAL_TOKENS } from '@/visual-engine/tokens';
 import { CuratedCollectionSection } from './CuratedCollection';
@@ -49,6 +45,8 @@ import { FeaturedBookCarousel, type FeaturedBannerItem } from './FeaturedBook';
 import { GenreShelf } from './GenreShelf';
 import { RecommendedBookSheet, recommendedToVisualBook } from './RecommendedBookSheet';
 import { SmartShelfEditor } from './SmartShelfEditor';
+import { RecommendationCard } from './RecommendationCard';
+import { DismissedSheet } from './DismissedSheet';
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -57,88 +55,6 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t);
   }, [value, ms]);
   return debounced;
-}
-
-function RecommendationCard({
-  item,
-  index,
-  onPress,
-}: {
-  item: RecommendedBook;
-  index: number;
-  onPress: () => void;
-}) {
-  const t = useT();
-  const { c, accent } = useTheme();
-  return (
-    <Animated.View entering={index < 6 ? rise(60 + stagger(index, 35, 6)) : undefined}>
-      <PressableScale
-        pressedScale={0.98}
-        accessibilityLabel={`${item.title}, ${item.author}. ${item.reason}`}
-        onPress={onPress}
-        style={{ width: 112 }}
-      >
-        <View style={{ width: 112, height: 168 }}>
-          {item.coverUrl ? (
-            <Image
-              source={
-                item.coverHeaders
-                  ? { uri: item.coverUrl, headers: item.coverHeaders }
-                  : { uri: item.coverUrl }
-              }
-              resizeMode="cover"
-              style={{
-                width: 112,
-                height: 168,
-                borderRadius: 8,
-                backgroundColor: c.surface2,
-                borderWidth: 1,
-                borderColor: c.border,
-              }}
-            />
-          ) : (
-            <Cover
-              cover={{ bg: '#172431', fg: '#EAE3D7', shape: 'arch' }}
-              title={item.title}
-              author={item.author}
-              width={112}
-            />
-          )}
-          {item.source === 'server' ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: 6,
-                left: 6,
-                paddingHorizontal: 7,
-                paddingVertical: 3,
-                borderRadius: 999,
-                backgroundColor: accent,
-              }}
-            >
-              <Text variant="caption" weight={700} size={10} color="onAccent">
-                {t('explore.rec.onServerBadge')}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <Text variant="body" weight={700} size={13} style={{ marginTop: 8 }} numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text variant="small" color="dim" numberOfLines={1}>
-          {item.author}
-        </Text>
-        <Text variant="caption" color="faint" numberOfLines={1} style={{ marginTop: 1 }}>
-          {item.rating
-            ? `★ ${item.rating.toFixed(1)}${item.year ? ` · ${item.year}` : ''}`
-            : item.year
-              ? `${item.genre} · ${item.year}`
-              : item.genre}
-        </Text>
-      </PressableScale>
-    </Animated.View>
-  );
 }
 
 export function ExploreScreen() {
@@ -913,55 +829,12 @@ export function ExploreScreen() {
         }}
       />
 
-      <Sheet
+      <DismissedSheet
         open={dismissedOpen}
-        title={t('explore.discover.dismissedSheetTitle')}
+        items={dismissed}
         onClose={() => setDismissedOpen(false)}
-      >
-        <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
-          {dismissed.length === 0 ? (
-            <Text variant="small" color="dim">
-              {t('explore.discover.dismissedEmpty')}
-            </Text>
-          ) : (
-            dismissed.map((item) => (
-              <View
-                key={item.id}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: 12,
-                  borderRadius: 14,
-                  backgroundColor: c.surface2,
-                  borderWidth: 1,
-                  borderColor: c.border,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text variant="body" weight={700} size={14} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text variant="caption" color="dim" numberOfLines={1}>
-                    {item.author}
-                  </Text>
-                </View>
-                <Button
-                  label={t('explore.discover.restoreButton')}
-                  size="sm"
-                  variant="light"
-                  onPress={() => {
-                    void restoreDismissedRecommendation(item.id).then(() => {
-                      toast.show(t('explore.discover.restoredToast', { title: item.title }));
-                      setRetryCount((n) => n + 1);
-                    });
-                  }}
-                />
-              </View>
-            ))
-          )}
-        </ScrollView>
-      </Sheet>
+        onRestored={() => setRetryCount((n) => n + 1)}
+      />
 
       {editor ? (
         <SmartShelfEditor

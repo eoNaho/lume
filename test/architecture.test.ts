@@ -41,7 +41,7 @@ const colorData: Record<string, readonly string[]> = {
   'themes/ThemesSection.tsx': ['#C8372D'],
   'settings/SettingsScreen.tsx': ['#1E2633', '#C8372D'],
   'sync/SyncSection.tsx': ['#C8372D', '#E0A458', '#9DB3CF', '#D9CFC0', '#7C9A6E', '#A8231C'],
-  'explore/ExploreScreen.tsx': ['#172431', '#EAE3D7'],
+  'explore/RecommendationCard.tsx': ['#172431', '#EAE3D7'],
   'stats/YearWrapCard.tsx': ['#151417', '#F3EEE5', '#A8A196'],
 };
 
