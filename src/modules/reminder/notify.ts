@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { tNow } from '@/core/i18n';
 import { dayKey } from '@/core/date';
 import { usePrefs } from '@/core/prefs';
 import { docStore } from '@/data/docStore';
@@ -23,7 +24,7 @@ function ensureHandler() {
 export async function ensurePermission(): Promise<boolean> {
   ensureHandler();
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Lembrete de leitura', importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: tNow('reminder.channel'), importance: Notifications.AndroidImportance.DEFAULT });
   }
   const cur = await Notifications.getPermissionsAsync();
   if (cur.granted) return true;
@@ -59,7 +60,7 @@ async function replanOnce() {
   if (enabled) {
     const minutesToday = sessions.filter((s) => s.day === today).reduce((sum, s) => sum + s.minutes, 0);
     for (const date of planReminders({ now, hour, minute, doneToday: minutesToday >= prefs.dailyGoalMin })) {
-      await schedule(date, 'Hora de ler', `Sua meta de hoje é de ${prefs.dailyGoalMin} min. Que tal abrir o livro?`);
+      await schedule(date, tNow('reminder.notif.title'), tNow('reminder.notif.body', { n: prefs.dailyGoalMin }));
     }
   }
 
@@ -84,7 +85,7 @@ async function replanOnce() {
           alert.setHours(hour, minute, 0, 0);
           if (alert <= now) alert.setDate(alert.getDate() + 1);
         }
-        await schedule(alert, 'Que tal retomar a leitura?', `Você está há pelo menos 7 dias sem ler “${selected.title}”.`);
+        await schedule(alert, tNow('reminder.inactive.title'), tNow('reminder.inactive.body', { title: selected.title }));
         await docStore.setMeta(LAST_INACTIVE, `${key}|${+alert}`);
       }
     }
@@ -101,9 +102,9 @@ async function replanOnce() {
     const end = dayKey(sunday);
     const total = sessions.filter((s) => s.day >= start && s.day <= end).reduce((sum, s) => sum + s.minutes, 0);
     const body = start <= today
-      ? `Você registrou ${total} de ${prefs.weeklyGoalMin} min nesta semana. Abra o Lume para ver seu progresso.`
-      : `Sua meta semanal é de ${prefs.weeklyGoalMin} min. Abra o Lume para ver seu progresso.`;
-    await schedule(sunday, 'Fechamento da meta semanal', body);
+      ? tNow('reminder.weekly.bodyDone', { total, goal: prefs.weeklyGoalMin })
+      : tNow('reminder.weekly.body', { goal: prefs.weeklyGoalMin });
+    await schedule(sunday, tNow('reminder.weekly.title'), body);
   }
 }
 
