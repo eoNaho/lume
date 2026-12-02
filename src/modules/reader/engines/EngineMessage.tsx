@@ -1,4 +1,5 @@
 import { ActivityIndicator, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import type { ReaderTheme } from '@/theme/tokens';
 import { Text } from '@/ui/Text';
 
@@ -13,7 +14,8 @@ export function EngineMessage({ theme, title, body, busy }: { theme: ReaderTheme
   );
 }
 
-export const MISSING_FILE = {
-  title: 'Arquivo não está neste aparelho',
-  body: 'Abra a tela do livro e toque em "Baixar para este aparelho".',
-};
+/** Mensagem traduzida quando o arquivo ainda não foi baixado para este aparelho. */
+export function MissingFileMessage({ theme }: { theme: ReaderTheme }) {
+  const t = useT();
+  return <EngineMessage theme={theme} title={t('reader.missing.title')} body={t('reader.missing.body')} />;
+}

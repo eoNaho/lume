@@ -55,6 +55,8 @@ export const readerPt = {
   // Ajustes de leitura
   'reader.settings.title': 'Ajustes de leitura',
   'reader.settings.font': 'Fonte',
+  'reader.settings.paragraph': 'Parágrafo',
+  'reader.settings.layout': 'Layout',
   'reader.settings.font.sans': 'Padrão',
   'reader.settings.font.serif': 'Serifa',
   'reader.settings.font.palatino': 'Palatino',

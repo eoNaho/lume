@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
+import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
 import { openPassageScript, renderChapter, syncHighlightsScript } from '@/data/books/epubRender';
@@ -12,7 +13,7 @@ import { findSnippets, htmlToText } from '@/data/books/search';
 import { readToc } from '@/data/books/toc';
 import type { ZipFile } from '@/data/books/zip';
 import { setPages } from '@/domain/actions';
-import { EngineMessage, MISSING_FILE } from './EngineMessage';
+import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
 import { useReaderFont } from './readerFont';
@@ -31,6 +32,7 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
 export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, onFootnote, highlights, highlightColors, onTools, onReferenceReturn, pageMode, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
+  const t = useT();
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -264,9 +266,9 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
 
-  if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
-  if (error) return <EngineMessage theme={theme} title="Não consegui abrir este EPUB" body={error} />;
-  if (!source) return <EngineMessage theme={theme} title="Abrindo…" busy />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} />;
+  if (error) return <EngineMessage theme={theme} title={t('reader.engine.epubError')} body={error} />;
+  if (!source) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>

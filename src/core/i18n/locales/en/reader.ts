@@ -55,6 +55,8 @@ export const readerEn: LocaleDict = {
   // Reading settings
   'reader.settings.title': 'Reading settings',
   'reader.settings.font': 'Font',
+  'reader.settings.paragraph': 'Paragraph',
+  'reader.settings.layout': 'Layout',
   'reader.settings.font.sans': 'Default',
   'reader.settings.font.serif': 'Serif',
   'reader.settings.font.palatino': 'Palatino',

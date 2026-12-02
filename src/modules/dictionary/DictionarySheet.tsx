@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { events } from '@/core/events';
+import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useDocs } from '@/data/hooks';
 import { cleanLookup } from '@/data/dictionary/words';
@@ -20,6 +21,7 @@ interface Picked {
 
 /** Encaixado em `reader.overlay`: ao tocar numa palavra no leitor, mostra a definição e deixa guardá-la. */
 export function DictionarySheet({ book }: { book: Book }) {
+  const t = useT();
   const { c } = useTheme();
   const online = usePrefs((s) => s.prefs.dictionaryOnline);
   const edition = usePrefs((s) => s.prefs.dictionaryEdition);
@@ -39,14 +41,14 @@ export function DictionarySheet({ book }: { book: Book }) {
 
   useEffect(() => {
     const off = events.on('reader:word', ({ bookId, word, context }) => {
-        if (bookId !== book.id) return;
-        const clean = cleanLookup(word);
-        if (!clean) return;
-        haptic.success();
-        const p = { word: clean, context };
-        setPicked(p);
-        setAsking(false);
-        run(p, online);
+      if (bookId !== book.id) return;
+      const clean = cleanLookup(word);
+      if (!clean) return;
+      haptic.success();
+      const p = { word: clean, context };
+      setPicked(p);
+      setAsking(false);
+      run(p, online);
     });
     return () => {
       off();
@@ -62,7 +64,7 @@ export function DictionarySheet({ book }: { book: Book }) {
 
   const key = picked?.word.toLowerCase();
   const found = outcome?.kind === 'found' ? outcome.result : null;
-  const saved = found ? vocab.find((w) => w.word.toLowerCase() === (found.word.toLowerCase())) : undefined;
+  const saved = found ? vocab.find((w) => w.word.toLowerCase() === found.word.toLowerCase()) : undefined;
 
   return (
     <Sheet open={!!picked} onClose={close} title={found?.word ?? picked?.word ?? ''}>
@@ -70,7 +72,7 @@ export function DictionarySheet({ book }: { book: Book }) {
         {!outcome ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <ActivityIndicator color={c.dim} />
-            <Text variant="small" color="dim">Procurando…</Text>
+            <Text variant="small" color="dim">{t('dictionary.searching')}</Text>
           </View>
         ) : null}
 
@@ -84,13 +86,13 @@ export function DictionarySheet({ book }: { book: Book }) {
               </View>
             ))
           : null}
-        {found ? <Text variant="caption" color="faint">Fonte: {found.from}</Text> : null}
+        {found ? <Text variant="caption" color="faint">{t('dictionary.source', { name: found.from })}</Text> : null}
 
         {outcome?.kind === 'none' ? (
           <View style={{ gap: 6 }}>
-            <Text variant="body">Não achei "{key}".</Text>
+            <Text variant="body">{t('dictionary.notFound', { word: key ?? '' })}</Text>
             <Text variant="small" color="dim">
-              {online ? 'Nenhum dicionário importado nem as fontes online têm esta palavra.' : 'Nenhum dicionário offline tem esta palavra. Importe um nos Ajustes ou consulte online.'}
+              {online ? t('dictionary.notFound.online') : t('dictionary.notFound.offline')}
             </Text>
           </View>
         ) : null}
@@ -99,7 +101,7 @@ export function DictionarySheet({ book }: { book: Book }) {
 
       {outcome && !found && !online && picked ? (
         <Button
-          label={asking ? 'Consultando…' : 'Consultar online'}
+          label={asking ? t('dictionary.consulting') : t('dictionary.consultOnline')}
           icon="cloud"
           variant="surface"
           onPress={() => {
@@ -111,7 +113,7 @@ export function DictionarySheet({ book }: { book: Book }) {
       ) : null}
       {found && picked ? (
         <Button
-          label={saved ? 'Guardada no vocabulário' : 'Guardar no vocabulário'}
+          label={saved ? t('dictionary.savedInVocab') : t('dictionary.saveToVocab')}
           icon="bookmark"
           variant={saved ? 'accent' : 'light'}
           onPress={() => {

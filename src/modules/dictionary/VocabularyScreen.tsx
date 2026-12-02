@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useT } from '@/core/i18n';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { COLL, removeWord } from '@/domain/actions';
@@ -19,6 +20,7 @@ declare module '@/core/routes' {
 /** Palavras guardadas na consulta do dicionário, da mais recente para a mais antiga. */
 export function VocabularyScreen() {
   const nav = useNav();
+  const t = useT();
   const { wordId } = useRoute<RouteProp<RouteMap, 'Vocabulary'>>().params ?? {};
   const { c } = useTheme();
   const words = useDocs<VocabWord>(COLL.vocabulary);
@@ -29,12 +31,12 @@ export function VocabularyScreen() {
   return (
     <Screen glow="right" contentStyle={{ gap: 12 }}>
       <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} />
-        <Text variant="display" size={34}>Vocabulário</Text>
+        <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="display" size={34}>{t('dictionary.vocabTitle')}</Text>
       </Reveal>
       {list.length === 0 ? (
         <Text variant="body" color="dim" style={{ marginTop: 16 }}>
-          {wordId ? 'Esta palavra não está mais no vocabulário.' : 'Nada guardado ainda. Selecione uma palavra no leitor e toque em “Guardar no vocabulário”.'}
+          {wordId ? t('dictionary.vocabGone') : t('dictionary.vocabEmpty')}
         </Text>
       ) : null}
       {list.map((w, i) => (
@@ -42,7 +44,7 @@ export function VocabularyScreen() {
           <View style={{ backgroundColor: c.surface2, borderRadius: 20, padding: 14, gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Text variant="title" size={20} style={{ flex: 1 }}>{w.word}</Text>
-              <IconButton icon="close" label={`Remover ${w.word}`} tone="ghost" size={44} onPress={() => void removeWord(w.id)} />
+              <IconButton icon="close" label={t('dictionary.a11y.removeWord', { word: w.word })} tone="ghost" size={44} onPress={() => void removeWord(w.id)} />
             </View>
             <Text variant="body" color="dim">{w.definition}</Text>
             {w.context ? <Text variant="small" color="faint" numberOfLines={3}>“{w.context}”</Text> : null}

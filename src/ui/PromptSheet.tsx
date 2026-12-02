@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
@@ -10,7 +11,7 @@ export function PromptSheet({
   title,
   initial = '',
   placeholder,
-  confirmLabel = 'Salvar',
+  confirmLabel,
   onSubmit,
   onClose,
 }: {
@@ -22,6 +23,7 @@ export function PromptSheet({
   onSubmit: (value: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const { c } = useTheme();
   const [value, setValue] = useState(initial);
   useEffect(() => {
@@ -42,8 +44,8 @@ export function PromptSheet({
         style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '500', fontSize: 15 }}
       />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button label={confirmLabel} variant="accent" onPress={() => ok && onSubmit(value.trim())} />
-        <Button label="Cancelar" variant="ghost" onPress={onClose} />
+        <Button label={confirmLabel ?? t('common.save')} variant="accent" onPress={() => ok && onSubmit(value.trim())} />
+        <Button label={t('common.cancel')} variant="ghost" onPress={onClose} />
       </View>
     </Sheet>
   );

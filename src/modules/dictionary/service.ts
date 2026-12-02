@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { uid } from '@/core/date';
+import { tNow } from '@/core/i18n';
 import { docStore, type Doc } from '@/data/docStore';
 import { findOffline, parseDictionary, type OfflineDict } from '@/data/dictionary/offline';
 import type { DefSection, LookupResult } from '@/data/dictionary/types';
@@ -47,7 +48,7 @@ async function load(m: DictMeta): Promise<OfflineDict | null> {
 async function saveDictionary(text: string, filename: string): Promise<DictMeta> {
   const dict = parseDictionary(text, filename);
   const ext = /\.json$/i.test(filename) ? 'json' : 'tsv';
-  const meta: DictMeta = { id: uid('dic_'), name: filename.replace(/\.[^.]+$/, '') || 'Dicionário', words: dict.size, ext, addedAt: Date.now() };
+  const meta: DictMeta = { id: uid('dic_'), name: filename.replace(/\.[^.]+$/, '') || tNow('dictionary.section'), words: dict.size, ext, addedAt: Date.now() };
   const file = fileOf(meta);
   file.create({ overwrite: true });
   file.write(text);
@@ -66,14 +67,14 @@ export async function importDictionaryFromUrl(input: string): Promise<DictMeta> 
   const timer = setTimeout(() => ctl.abort(), 90_000);
   try {
     const res = await fetch(url, { signal: ctl.signal });
-    if (!res.ok) throw new Error(res.status === 404 ? 'O link não existe (404). Confira o endereço.' : `O servidor respondeu ${res.status}.`);
+    if (!res.ok) throw new Error(res.status === 404 ? tNow('dictionary.error.link404') : tNow('dictionary.error.http', { status: res.status }));
     const size = Number(res.headers.get('content-length'));
-    if (size > MAX_DICTIONARY_BYTES) throw new Error(`O arquivo tem ${Math.round(size / 1048576)} MB; o limite é ${MAX_DICTIONARY_BYTES / 1048576} MB.`);
+    if (size > MAX_DICTIONARY_BYTES) throw new Error(tNow('dictionary.error.size', { mb: Math.round(size / 1048576), max: MAX_DICTIONARY_BYTES / 1048576 }));
     const text = await res.text();
-    if (text.length > MAX_DICTIONARY_BYTES) throw new Error('O arquivo é grande demais para importar.');
+    if (text.length > MAX_DICTIONARY_BYTES) throw new Error(tNow('dictionary.error.tooBig'));
     return await saveDictionary(text, filename);
   } catch (e) {
-    if (e instanceof Error && e.name === 'AbortError') throw new Error('O download demorou demais.');
+    if (e instanceof Error && e.name === 'AbortError') throw new Error(tNow('dictionary.error.timeout'));
     throw e;
   } finally {
     clearTimeout(timer);
@@ -117,10 +118,10 @@ async function fetchJson(url: string, who: string, ms = 8000): Promise<unknown> 
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
     const res = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`${who} respondeu ${res.status}.`);
+    if (!res.ok) throw new Error(tNow('dictionary.error.source', { who, status: res.status }));
     return await res.json();
   } catch (e) {
-    if (e instanceof Error && e.name === 'AbortError') throw new Error(`${who} demorou demais para responder.`);
+    if (e instanceof Error && e.name === 'AbortError') throw new Error(tNow('dictionary.error.sourceTimeout', { who }));
     throw e;
   } finally {
     clearTimeout(timer);
@@ -130,7 +131,7 @@ async function fetchJson(url: string, who: string, ms = 8000): Promise<unknown> 
 /** Dicionário Aberto: a API não deriva plural nem flexão, então tenta também a forma base. */
 async function lookupDicionarioAberto(word: string): Promise<LookupResult | null> {
   for (const key of lookupKeys(word).slice(0, 3)) {
-    const sections = parseDicionarioAberto(await fetchJson(dicionarioAbertoUrl(key), 'O Dicionário Aberto'));
+    const sections = parseDicionarioAberto(await fetchJson(dicionarioAbertoUrl(key), tNow('dictionary.who.dicionarioAberto')));
     if (sections) return { word: key, source: 'dicionario-aberto', from: DICIONARIO_ABERTO_NAME, sections };
   }
   return null;
@@ -148,7 +149,7 @@ async function lookupOnline(word: string, edition: string): Promise<LookupResult
   }
   // a edição escolhida primeiro; o inglês cobre bem palavras que a outra edição não tem
   for (const ed of edition === 'en' ? ['en'] : [edition, 'en']) {
-    const sections: DefSection[] | null = parseWiktionary(await fetchJson(wiktionaryUrl(word, ed), 'O Wiktionary'));
+    const sections: DefSection[] | null = parseWiktionary(await fetchJson(wiktionaryUrl(word, ed), tNow('dictionary.who.wiktionary')));
     if (sections) return { word, source: 'wiktionary', from: `Wiktionary (${ed})`, sections };
   }
   return null;
@@ -172,7 +173,7 @@ export async function lookupWord(raw: string, opts: { online: boolean; edition: 
     const result = await lookupOnline(word, opts.edition);
     return result ? { kind: 'found', result } : { kind: 'none' };
   } catch (e) {
-    return { kind: 'error', message: e instanceof Error ? e.message : 'Não consegui consultar o Wiktionary.' };
+    return { kind: 'error', message: e instanceof Error ? e.message : tNow('dictionary.error.lookup') };
   }
 }
 

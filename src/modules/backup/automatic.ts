@@ -3,6 +3,7 @@ import { Directory } from 'expo-file-system';
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { create } from 'zustand';
+import { tNow } from '@/core/i18n';
 import { buildBackup, type BackupData } from '@/data/backup';
 import { docStore, withLocalDocuments, type Doc } from '@/data/docStore';
 import { COLL } from '@/domain/actions';
@@ -81,7 +82,7 @@ async function saveIfDue(store: typeof docStore, force: boolean) {
   if (!raw || !config.uri || (!force && config.lastBackup && Date.now() - config.lastBackup < config.days * DAY)) return config;
 
   const directory = new Directory(config.uri);
-  if (!directory.exists) throw new Error('Pasta indisponível');
+  if (!directory.exists) throw new Error(tNow('backup.auto.folderMissing'));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = directory.createFile(`lume-backup-${stamp}.json`, 'application/json');
   try {
@@ -101,7 +102,7 @@ async function runBackup(task: () => Promise<Configuration>) {
     useAutomaticBackup.setState(await task());
     return true;
   } catch {
-    useAutomaticBackup.setState({ error: 'Não consegui salvar o backup. Verifique o espaço e o acesso à pasta escolhida.' });
+    useAutomaticBackup.setState({ error: tNow('backup.auto.saveError') });
     return false;
   } finally {
     useAutomaticBackup.setState({ running: false });
@@ -130,7 +131,7 @@ export function startAutomaticBackup() {
     if (!active || configuring || useAutomaticBackup.getState().uri) return;
     const saved = parseConfig(raw);
     useAutomaticBackup.setState(saved);
-    if (saved.uri) void syncSchedule(true).catch(() => useAutomaticBackup.setState({ error: 'O Android não aceitou o agendamento. O Lume verifica a pasta ao abrir.' }));
+    if (saved.uri) void syncSchedule(true).catch(() => useAutomaticBackup.setState({ error: tNow('backup.auto.scheduleError') }));
     check();
   }).catch(() => {});
   const sub = AppState.addEventListener('change', check);

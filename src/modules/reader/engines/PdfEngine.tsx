@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
+import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { bytesToBase64 } from '@/data/books/base64';
 import { buildPdfDocument, isPdfHighlightRange } from '@/data/books/pdfHtml';
 import { setPages } from '@/domain/actions';
-import { EngineMessage, MISSING_FILE } from './EngineMessage';
+import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
 /** Base64 no JS da WebView. Acima disto o arquivo entra por URL (`file://`), até o teto. */
@@ -19,6 +20,7 @@ const isDark = (hex: string) => {
 
 /** Leitor de PDF com pdf.js embutido (offline). Uma página do PDF = uma página do leitor; pinça para ampliar. */
 export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, onHighlight, onChrome, onTools, pdfHighlights, pdfZoom = 1, pdfScroll, pdfCrop }: ReaderEngineProps) {
+  const t = useT();
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -94,7 +96,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   useEffect(() => {
     if (fileState.state !== 'ready') return;
     try {
-      if (fileState.file.size > MAX_FILE) throw new Error('PDF maior que 200 MB. Divida o arquivo para ler aqui.');
+      if (fileState.file.size > MAX_FILE) throw new Error(t('reader.engine.pdfTooBig'));
       if (fileState.file.size <= MAX_INLINE) {
         bytes.current = bytesToBase64(fileState.file.bytesSync());
         fileUrl.current = null;
@@ -131,7 +133,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
       } else if (m.t === 'search' && m.id !== undefined) {
         const done = searches.current.get(m.id);
         searches.current.delete(m.id);
-        done?.((m.hits ?? []).map((h) => ({ target: h.p, snippet: h.s, where: `Página ${h.p}` })));
+        done?.((m.hits ?? []).map((h) => ({ target: h.p, snippet: h.s, where: t('reader.place.page', { n: h.p }) })));
       } else if (m.t === 'speech') {
         speechWaiter.current?.(m.text ?? '');
         speechWaiter.current = null;
@@ -147,15 +149,15 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
         currentPage.current = m.p;
         onPage(m.p, book.pages, { rebase: m.rebase === true });
       }
-      else if (m.t === 'error') setError(m.m ?? 'Erro ao ler o PDF.');
+      else if (m.t === 'error') setError(m.m ?? t('reader.engine.pdfReadError'));
     },
-    [book, onHighlight, onPage, onWord, onSelect, onChrome, pdfZoom, pdfCrop, pdfScroll, publishTools, sendHighlights],
+    [book, onHighlight, onPage, onWord, onSelect, onChrome, pdfZoom, pdfCrop, pdfScroll, publishTools, sendHighlights, t],
   );
   const source = useMemo(() => ({ html, baseUrl: 'about:blank' }), [html]);
 
-  if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
-  if (error) return <EngineMessage theme={theme} title="Não consegui abrir este PDF" body={error} />;
-  if (!ready) return <EngineMessage theme={theme} title="Abrindo…" busy />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} />;
+  if (error) return <EngineMessage theme={theme} title={t('reader.engine.pdfError')} body={error} />;
+  if (!ready) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>

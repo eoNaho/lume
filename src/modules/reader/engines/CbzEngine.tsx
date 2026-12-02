@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, useWindowDimensions, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
+import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { cbzPages } from '@/data/books/cbz';
 import { rarImagePages } from '@/data/books/rar';
@@ -10,13 +11,14 @@ import { setPages } from '@/domain/actions';
 import { PressableScale } from '@/ui/Pressable';
 import { ZoomView } from '@/ui/ZoomView';
 import { Text } from '@/ui/Text';
-import { EngineMessage, MISSING_FILE } from './EngineMessage';
+import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
 const RTL_KEY = 'reader.cbz.rtl';
 
 /** Leitor de quadrinhos e mangá (CBZ). Lê as imagens do zip sob demanda, com as duas seguintes já preparadas. */
 export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools }: ReaderEngineProps) {
+  const t = useT();
   const fileState = useBookFile(book);
   const [names, setNames] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
           close = h.close;
           zip.current = h.zip;
           const list = cbzPages(h.zip);
-          if (list.length === 0) throw new Error('Nenhuma imagem encontrada neste arquivo.');
+          if (list.length === 0) throw new Error(t('reader.engine.noImages'));
           if (cancelled) return;
           void setPages(book, list.length);
           setNames(list);
@@ -55,7 +57,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
           close = h.close;
           zip.current = h.rar;
           const list = rarImagePages(h.rar);
-          if (list.length === 0) throw zipErr instanceof Error ? zipErr : new Error('Nenhuma imagem encontrada neste arquivo.');
+          if (list.length === 0) throw zipErr instanceof Error ? zipErr : new Error(t('reader.engine.noImages'));
           if (cancelled) return;
           void setPages(book, list.length);
           setNames(list);
@@ -63,7 +65,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (!cancelled) setError(/inválido|diretório/i.test(msg) ? 'Não consegui abrir este quadrinho. Se for CBR comprimido, converta para CBZ.' : msg);
+        if (!cancelled) setError(/inválido|diretório/i.test(msg) ? t('reader.engine.cbzInvalid') : msg);
       }
     })();
     return () => {
@@ -152,18 +154,18 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     go(x < 0.4 !== rtl ? -1 : 1);
   };
 
-  if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
-  if (error) return <EngineMessage theme={theme} title="Não consegui abrir este arquivo" body={error} />;
-  if (!names) return <EngineMessage theme={theme} title="Abrindo…" busy />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} />;
+  if (error) return <EngineMessage theme={theme} title={t('reader.engine.cbzError')} body={error} />;
+  if (!names) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <ZoomView key={index} onTap={onTap}>
         {uri ? (
           <View style={{ flex: 1, flexDirection: rtl ? 'row-reverse' : 'row' }}>
-            <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 1} de ${names.length}`} />
+            <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={t('reader.comic.pageOfTotal', { page: index + 1, total: names.length })} />
             {spread && index + 1 < names.length ? <View style={{ flex: 1 }}>
-              {nextUri ? <Image source={{ uri: nextUri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={`Página ${index + 2} de ${names.length}`} /> : <ActivityIndicator color={theme.sub} />}
+              {nextUri ? <Image source={{ uri: nextUri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={t('reader.comic.pageOfTotal', { page: index + 2, total: names.length })} /> : <ActivityIndicator color={theme.sub} />}
             </View> : null}
           </View>
         ) : (
@@ -173,7 +175,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         )}
       </ZoomView>
       <PressableScale
-        accessibilityLabel={rtl ? 'Modo mangá: direita para esquerda. Tocar para trocar' : 'Modo quadrinho: esquerda para direita. Tocar para trocar'}
+        accessibilityLabel={t(rtl ? 'reader.comic.a11y.manga' : 'reader.comic.a11y.comic')}
         onPress={() => {
           setRtl((v) => {
             void docStore.setMeta(RTL_KEY, v ? '0' : '1');
@@ -182,7 +184,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         }}
         style={{ position: 'absolute', top: 6, right: 12, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: theme.chip, justifyContent: 'center' }}
       >
-        <Text variant="caption" color={theme.fg}>{rtl ? 'Mangá ← ' : 'Quadrinho →'}</Text>
+        <Text variant="caption" color={theme.fg}>{t(rtl ? 'reader.comic.manga' : 'reader.comic.comic')}</Text>
       </PressableScale>
     </View>
   );

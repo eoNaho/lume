@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, RefreshControl, Share, View } from 'react-native';
+import { formatDate, useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useServer } from '@/data/server/session';
 import { useServerQuery } from '@/data/server/useQuery';
@@ -15,12 +16,11 @@ declare module '@/core/routes' {
   }
 }
 
-const when = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const hours = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h` : `${min} min`);
-
 /** Administração do servidor pelo celular: convites, pessoas, espaço e backups. Só para quem é admin. */
 export function AdminScreen() {
   const nav = useNav();
+  const t = useT();
+  const locale = useLocale();
   const { c, accent } = useTheme();
   const me = useServer((s) => s.user);
   const users = useServerQuery(listUsers, []);
@@ -29,6 +29,11 @@ export function AdminScreen() {
   const space = useServerQuery(storage, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  const when = (ts: number) =>
+    formatDate(ts, locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const hours = (min: number) =>
+    min >= 60 ? t('admin.time.hours', { n: Math.floor(min / 60) }) : t('admin.time.minutes', { n: min });
 
   const reloadAll = () => {
     void users.reload();
@@ -54,8 +59,8 @@ export function AdminScreen() {
   if (!me?.isAdmin) {
     return (
       <Screen glow="right">
-        <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
-        <Text variant="body" color="dim" style={{ marginTop: 24 }}>Só administradores do servidor veem esta tela.</Text>
+        <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="body" color="dim" style={{ marginTop: 24 }}>{t('admin.notAllowed')}</Text>
       </Screen>
     );
   }
@@ -63,37 +68,37 @@ export function AdminScreen() {
   return (
     <Screen glow="right" contentStyle={{ gap: 14 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reloadAll} tintColor={accent} />}>
       <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
-        <Text variant="display" size={38}>Servidor</Text>
+        <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="display" size={38}>{t('admin.title')}</Text>
       </Reveal>
       {message ? <Text variant="small" color="accent">{message}</Text> : null}
 
       {/* espaço */}
       <Reveal i={1} style={card}>
-        <Text variant="label" color="faint">Espaço usado</Text>
+        <Text variant="label" color="faint">{t('admin.storage')}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <View>
             <Text variant="title" size={22}>{space.data ? fmtBytes(space.data.files) : '—'}</Text>
-            <Text variant="caption" color="dim">livros</Text>
+            <Text variant="caption" color="dim">{t('admin.storage.files')}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text variant="title" size={22}>{space.data ? fmtBytes(space.data.backups) : '—'}</Text>
-            <Text variant="caption" color="dim">backups</Text>
+            <Text variant="caption" color="dim">{t('admin.storage.backups')}</Text>
           </View>
         </View>
       </Reveal>
 
       {/* convites */}
       <Reveal i={2} style={card}>
-        <Text variant="label" color="faint">Convites</Text>
+        <Text variant="label" color="faint">{t('admin.invites')}</Text>
         <Button
-          label={busy === 'invite' ? 'Criando…' : 'Gerar convite (vale 7 dias)'}
+          label={busy === 'invite' ? t('admin.invite.creating') : t('admin.invite.create')}
           variant="accent"
           onPress={() =>
             void run('invite', async () => {
               const inv = await createInvite(7);
               await invites.reload();
-              await Share.share({ message: `Convite para o Lume: ${inv.code}` });
+              await Share.share({ message: t('admin.invite.share', { code: inv.code }) });
             })
           }
         />
@@ -103,9 +108,17 @@ export function AdminScreen() {
           return (
             <View key={i.code} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text variant="body" weight={800} style={{ flex: 1, letterSpacing: 2, opacity: used || expired ? 0.45 : 1 }}>{i.code}</Text>
-              <Text variant="caption" color="dim">{used ? 'usado' : expired ? 'expirou' : `até ${when(i.expiresAt)}`}</Text>
+              <Text variant="caption" color="dim">
+                {used ? t('admin.invite.used') : expired ? t('admin.invite.expired') : t('admin.invite.until', { date: when(i.expiresAt) })}
+              </Text>
               {!used ? (
-                <IconButton icon="close" label={`Apagar convite ${i.code}`} tone="ghost" size={36} onPress={() => void run('del', async () => { await deleteInvite(i.code); await invites.reload(); })} />
+                <IconButton
+                  icon="close"
+                  label={t('admin.invite.delete', { code: i.code })}
+                  tone="ghost"
+                  size={44}
+                  onPress={() => void run('del', async () => { await deleteInvite(i.code); await invites.reload(); })}
+                />
               ) : null}
             </View>
           );
@@ -114,26 +127,30 @@ export function AdminScreen() {
 
       {/* pessoas */}
       <Reveal i={3} style={card}>
-        <Text variant="label" color="faint">Pessoas</Text>
+        <Text variant="label" color="faint">{t('admin.people')}</Text>
         {(users.data?.users ?? []).map((u) => (
           <View key={u.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Text variant="body" weight={700} style={{ opacity: u.disabled ? 0.45 : 1 }}>
-                {u.displayName}{u.isAdmin ? ' · admin' : ''}{u.disabled ? ' · desativado' : ''}
+                {u.displayName}
+                {u.isAdmin ? ` · ${t('admin.role.admin')}` : ''}
+                {u.disabled ? ` · ${t('admin.user.disabledTag')}` : ''}
               </Text>
-              <Text variant="caption" color="dim">@{u.username} · {hours(u.totalMinutes)} lidas · {fmtBytes(u.storageBytes)}</Text>
+              <Text variant="caption" color="dim">
+                {t('admin.people.line', { username: u.username, time: hours(u.totalMinutes), size: fmtBytes(u.storageBytes) })}
+              </Text>
             </View>
             {u.id !== me.id ? (
               <Button
                 size="sm"
                 variant="ghost"
-                label={u.disabled ? 'Reativar' : 'Desativar'}
+                label={u.disabled ? t('admin.user.enable') : t('admin.user.disable')}
                 onPress={() =>
                   u.disabled
                     ? void run('user', async () => { await patchUser(u.id, { disabled: false }); await users.reload(); })
-                    : Alert.alert(`Desativar ${u.displayName}?`, 'A pessoa é desconectada de todos os aparelhos. Os dados ficam guardados.', [
-                        { text: 'Cancelar', style: 'cancel' },
-                        { text: 'Desativar', style: 'destructive', onPress: () => void run('user', async () => { await patchUser(u.id, { disabled: true }); await users.reload(); }) },
+                    : Alert.alert(t('admin.user.disableTitle', { name: u.displayName }), t('admin.user.disableBody'), [
+                        { text: t('common.cancel'), style: 'cancel' },
+                        { text: t('admin.user.disable'), style: 'destructive', onPress: () => void run('user', async () => { await patchUser(u.id, { disabled: true }); await users.reload(); }) },
                       ])
                 }
               />
@@ -144,9 +161,9 @@ export function AdminScreen() {
 
       {/* backups */}
       <Reveal i={4} style={card}>
-        <Text variant="label" color="faint">Backups</Text>
+        <Text variant="label" color="faint">{t('admin.backups')}</Text>
         <Button
-          label={busy === 'backup' ? 'Fazendo backup…' : 'Fazer backup agora'}
+          label={busy === 'backup' ? t('admin.backup.running') : t('admin.backup.run')}
           onPress={() =>
             void run('backup', async () => {
               await runBackup();
@@ -157,10 +174,10 @@ export function AdminScreen() {
         {(backups.data?.backups ?? []).slice(0, 5).map((b) => (
           <View key={b.name} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="small">{when(b.createdAt)}</Text>
-            <Text variant="small" color="dim">banco {fmtBytes(b.dbBytes)}</Text>
+            <Text variant="small" color="dim">{t('admin.backup.size', { size: fmtBytes(b.dbBytes) })}</Text>
           </View>
         ))}
-        {backups.data && backups.data.backups.length === 0 ? <Text variant="small" color="dim">Nenhum backup ainda. O automático roda de madrugada.</Text> : null}
+        {backups.data && backups.data.backups.length === 0 ? <Text variant="small" color="dim">{t('admin.backup.empty')}</Text> : null}
       </Reveal>
     </Screen>
   );

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
+import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { buildDocument, openPassageScript, syncHighlightsScript } from '@/data/books/epubRender';
 import { decodeText, estimateTxtPages, textToHtml } from '@/data/books/txt';
 import { setPages } from '@/domain/actions';
-import { EngineMessage, MISSING_FILE } from './EngineMessage';
+import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
 import { useReaderFont } from './readerFont';
@@ -15,6 +16,7 @@ import { useReaderFont } from './readerFont';
  * grifo, voz alta), como se o livro tivesse um capítulo só. A página é estimada pelo tamanho do texto.
  */
 export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, highlights, highlightColors, onTools, pageMode, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
+  const t = useT();
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
   const [text, setText] = useState<{ body: string; pages: number } | null>(null);
@@ -139,9 +141,9 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
 
-  if (fileState.state === 'missing') return <EngineMessage theme={theme} {...MISSING_FILE} />;
-  if (error) return <EngineMessage theme={theme} title="Não consegui abrir este texto" body={error} />;
-  if (!source) return <EngineMessage theme={theme} title="Abrindo…" busy />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} />;
+  if (error) return <EngineMessage theme={theme} title={t('reader.engine.txtError')} body={error} />;
+  if (!source) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>

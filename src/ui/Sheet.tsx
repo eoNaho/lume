@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, View } 
 import { useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useT } from '@/core/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from './Button';
 import { edgePad } from './layout';
@@ -10,6 +11,7 @@ import { Text } from './Text';
 
 /** Folha que sobe de baixo (Modal nativo). Fecha tocando fora ou no botão voltar do Android. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const t = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -44,7 +46,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text variant="headline" accessibilityRole="header" size={24} maxFontSizeMultiplier={0} style={{ flex: 1 }}>{title}</Text>
-            <IconButton icon="close" label="Fechar" tone="ghost" onPress={onClose} />
+            <IconButton icon="close" label={t('common.a11y.close')} tone="ghost" onPress={onClose} />
           </View>
           {children}
         </View>

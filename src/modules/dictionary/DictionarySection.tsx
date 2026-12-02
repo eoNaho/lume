@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Switch, TextInput, View } from 'react-native';
+import { formatNumber, useLocale, useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -17,6 +18,8 @@ import { DICT_COLLECTION, importDictionary, importDictionaryFromUrl, removeDicti
 
 /** Seção "Dicionário" dos Ajustes (slot `settings.sections`). */
 export function DictionarySection() {
+  const t = useT();
+  const locale = useLocale();
   const { c } = useTheme();
   const nav = useNav();
   const prefs = usePrefs((s) => s.prefs);
@@ -33,9 +36,9 @@ export function DictionarySection() {
     setBusy(true);
     try {
       const m = await importDictionary();
-      if (m) toast.show(`${m.name}: ${m.words.toLocaleString('pt-BR')} palavras`);
+      if (m) toast.show(t('dictionary.toast.imported', { name: m.name, n: formatNumber(m.words, locale) }));
     } catch (e) {
-      Alert.alert('Não deu para importar o dicionário', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('dictionary.error.import'), e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -48,9 +51,9 @@ export function DictionarySection() {
       const m = await importDictionaryFromUrl(link);
       setLinkOpen(false);
       setLink('');
-      toast.show(`${m.name}: ${m.words.toLocaleString('pt-BR')} palavras`);
+      toast.show(t('dictionary.toast.imported', { name: m.name, n: formatNumber(m.words, locale) }));
     } catch (e) {
-      Alert.alert('Não deu para importar do link', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('dictionary.error.link'), e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -58,37 +61,37 @@ export function DictionarySection() {
 
   return (
     <Reveal i={6} style={{ gap: 10, marginTop: 8 }}>
-      <Text variant="label" color="faint">Dicionário</Text>
+      <Text variant="label" color="faint">{t('dictionary.section')}</Text>
       <View style={{ backgroundColor: c.surface2, borderRadius: 20, padding: 14, gap: 14 }}>
-        <Text variant="small" color="dim">Selecione uma palavra no leitor para ver a definição. Dicionários offline funcionam sem internet e nada sai do aparelho.</Text>
+        <Text variant="small" color="dim">{t('dictionary.intro')}</Text>
 
         <View style={{ gap: 8 }}>
-          <Text variant="body" weight={700}>Dicionários offline</Text>
-          {dicts.length === 0 ? <Text variant="small" color="dim">Nenhum importado. Aceita JSON ({'{"palavra": "definição"}'}) ou texto com palavra, TAB e definição.</Text> : null}
+          <Text variant="body" weight={700}>{t('dictionary.offline')}</Text>
+          {dicts.length === 0 ? <Text variant="small" color="dim">{t('dictionary.empty')}</Text> : null}
           {dicts.map((d) => (
             <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Text variant="body" numberOfLines={1}>{d.name}</Text>
-                <Text variant="caption" color="dim">{d.words.toLocaleString('pt-BR')} palavras</Text>
+                <Text variant="caption" color="dim">{t('dictionary.words', { n: formatNumber(d.words, locale) })}</Text>
               </View>
-              <IconButton icon="close" label={`Remover o dicionário ${d.name}`} tone="ghost" onPress={() => void removeDictionary(d)} />
+              <IconButton icon="close" label={t('dictionary.a11y.remove', { name: d.name })} tone="ghost" onPress={() => void removeDictionary(d)} />
             </View>
           ))}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <Button label={busy ? 'Importando…' : 'Importar arquivo'} icon="plus" size="sm" onPress={() => void add()} />
-            <Button label="Importar de um link" icon="download" size="sm" onPress={() => setLinkOpen(true)} />
+            <Button label={busy ? t('dictionary.importing') : t('dictionary.importFile')} icon="plus" size="sm" onPress={() => void add()} />
+            <Button label={t('dictionary.importLink')} icon="download" size="sm" onPress={() => setLinkOpen(true)} />
           </View>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <Text variant="body" weight={700}>Consultar online</Text>
-            <Text variant="small" color="dim">A palavra selecionada é enviada ao Dicionário Aberto (português) e ao wiktionary.org. Desligado, só quando você pedir na folha.</Text>
+            <Text variant="body" weight={700}>{t('dictionary.online')}</Text>
+            <Text variant="small" color="dim">{t('dictionary.onlineHint')}</Text>
           </View>
-          <Switch value={prefs.dictionaryOnline} onValueChange={(v) => set({ dictionaryOnline: v })} accessibilityLabel="Consultar dicionários online automaticamente" />
+          <Switch value={prefs.dictionaryOnline} onValueChange={(v) => set({ dictionaryOnline: v })} accessibilityLabel={t('dictionary.a11y.online')} />
         </View>
         <View style={{ gap: 8 }}>
-          <Text variant="small" color="dim">Idioma das definições</Text>
+          <Text variant="small" color="dim">{t('dictionary.edition')}</Text>
           <Segmented
             options={WIKTIONARY_EDITIONS.map((e) => e.id.toUpperCase())}
             index={edition}
@@ -97,7 +100,7 @@ export function DictionarySection() {
         </View>
 
         <Button
-          label={`Vocabulário · ${vocab.length} ${vocab.length === 1 ? 'palavra' : 'palavras'}`}
+          label={t('dictionary.vocabulary', { n: vocab.length })}
           icon="bookmark"
           size="sm"
           style={{ alignSelf: 'flex-start' }}
@@ -105,10 +108,8 @@ export function DictionarySection() {
         />
       </View>
 
-      <Sheet open={linkOpen} onClose={() => setLinkOpen(false)} title="Importar de um link">
-        <Text variant="small" color="dim">
-          Cole o link de um arquivo JSON ou de texto (palavra, TAB, definição). Links do GitHub funcionam: abra o arquivo no GitHub e copie o endereço.
-        </Text>
+      <Sheet open={linkOpen} onClose={() => setLinkOpen(false)} title={t('dictionary.sheet.title')}>
+        <Text variant="small" color="dim">{t('dictionary.sheet.body')}</Text>
         <TextInput
           value={link}
           onChangeText={setLink}
@@ -116,15 +117,15 @@ export function DictionarySection() {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          placeholder="https://github.com/…/dicionario.json"
+          placeholder={t('dictionary.sheet.placeholder')}
           placeholderTextColor={c.faint}
-          accessibilityLabel="Link do dicionário"
+          accessibilityLabel={t('dictionary.sheet.a11y')}
           onSubmitEditing={() => void fromLink()}
           style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontSize: 15 }}
         />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label={busy ? 'Baixando…' : 'Importar'} variant="accent" onPress={() => void fromLink()} />
-          <Button label="Cancelar" variant="ghost" onPress={() => setLinkOpen(false)} />
+          <Button label={busy ? t('dictionary.downloading') : t('dictionary.import')} variant="accent" onPress={() => void fromLink()} />
+          <Button label={t('common.cancel')} variant="ghost" onPress={() => setLinkOpen(false)} />
         </View>
       </Sheet>
     </Reveal>

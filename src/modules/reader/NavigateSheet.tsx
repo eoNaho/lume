@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import type { ReaderTools } from '@/core/module';
 import type { Bookmark } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
@@ -25,15 +26,17 @@ interface Props {
 }
 
 type Hit = { target: number; snippet: string; where?: string };
-const TABS = ['Sumário', 'Busca', 'Marcadores'];
 
 /** Folha do leitor: pular de capítulo, procurar um trecho e voltar a páginas marcadas. */
 export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, totalPages, onAddBookmark, onRemoveBookmark, onJumpPage, initialQuery, onInitialQueryConsumed }: Props) {
+  const t = useT();
   const { c } = useTheme();
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [searching, setSearching] = useState(false);
+
+  const tabs = [t('reader.nav.toc'), t('reader.nav.search'), t('reader.nav.bookmarks')];
 
   const runSearch = async (text = query) => {
     if (!tools?.search || searching) return;
@@ -69,31 +72,31 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
   const empty = (msg: string) => <Text variant="small" color="dim">{msg}</Text>;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Navegar">
+    <Sheet open={open} onClose={onClose} title={t('reader.nav.title')}>
       <View style={{ alignItems: 'center' }}>
-        <Segmented options={TABS} index={tab} onChange={setTab} width={320} />
+        <Segmented options={tabs} index={tab} onChange={setTab} width={320} />
       </View>
 
       {tab === 0 ? (
         tools && tools.toc.length > 0 ? (
           <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 2 }}>
-            {tools.toc.map((t, i) => (
+            {tools.toc.map((entry, i) => (
               <PressableScale
-                key={`${t.target}-${i}`}
-                accessibilityLabel={t.label}
+                key={`${entry.target}-${i}`}
+                accessibilityLabel={entry.label}
                 pressedScale={0.98}
                 onPress={() => {
                   onClose();
-                  tools.goTo(t.target);
+                  tools.goTo(entry.target);
                 }}
-                style={{ ...row, paddingLeft: t.depth * 16 }}
+                style={{ ...row, paddingLeft: entry.depth * 16 }}
               >
-                <Text variant="body" weight={t.depth === 0 ? 700 : 500}>{t.label}</Text>
+                <Text variant="body" weight={entry.depth === 0 ? 700 : 500}>{entry.label}</Text>
               </PressableScale>
             ))}
           </ScrollView>
         ) : (
-          empty('Este livro não tem sumário.')
+          empty(t('reader.nav.noToc'))
         )
       ) : null}
 
@@ -106,49 +109,52 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
                 setQuery(v);
                 setHits(null);
               }}
-              placeholder="Procurar no livro"
+              placeholder={t('reader.nav.searchPlaceholder')}
               placeholderTextColor={c.faint}
-              accessibilityLabel="Procurar no livro"
+              accessibilityLabel={t('reader.nav.searchPlaceholder')}
               returnKeyType="search"
               onSubmitEditing={() => void runSearch()}
               style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '500', fontSize: 15 }}
             />
-            <Button label={searching ? 'Procurando…' : 'Procurar'} variant="accent" size="sm" onPress={() => void runSearch()} />
-            {hits && hits.length === 0 ? empty('Nada encontrado.') : null}
+            <Button label={searching ? t('reader.nav.searching') : t('reader.nav.searchAction')} variant="accent" size="sm" onPress={() => void runSearch()} />
+            {hits && hits.length === 0 ? empty(t('reader.nav.noResults')) : null}
             {hits && hits.length > 0 ? (
               <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 2 }}>
-                {hits.map((h, i) => (
-                  <PressableScale
-                    key={`${h.target}-${i}`}
-                    accessibilityLabel={`${h.where ?? `Capítulo ${h.target + 1}`}: ${h.snippet}`}
-                    pressedScale={0.98}
-                    onPress={() => {
-                      onClose();
-                      tools.goTo(h.target, query.trim());
-                    }}
-                    style={row}
-                  >
-                    <Text variant="caption" color="faint">{h.where ?? `Capítulo ${h.target + 1}`}</Text>
-                    <Text variant="small" numberOfLines={2}>{h.snippet}</Text>
-                  </PressableScale>
-                ))}
+                {hits.map((h, i) => {
+                  const where = h.where ?? t('reader.nav.chapter', { n: h.target + 1 });
+                  return (
+                    <PressableScale
+                      key={`${h.target}-${i}`}
+                      accessibilityLabel={`${where}: ${h.snippet}`}
+                      pressedScale={0.98}
+                      onPress={() => {
+                        onClose();
+                        tools.goTo(h.target, query.trim());
+                      }}
+                      style={row}
+                    >
+                      <Text variant="caption" color="faint">{where}</Text>
+                      <Text variant="small" numberOfLines={2}>{h.snippet}</Text>
+                    </PressableScale>
+                  );
+                })}
               </ScrollView>
             ) : null}
           </View>
         ) : (
-          empty('A busca no texto ainda não está disponível para este formato.')
+          empty(t('reader.nav.noSearch'))
         )
       ) : null}
 
       {tab === 2 ? (
         <View style={{ gap: 10 }}>
-          <Button label={`Marcar página ${currentPage}`} icon="bookmark" variant="accent" size="sm" onPress={onAddBookmark} />
-          {bookmarks.length === 0 ? empty('Nenhuma página marcada.') : null}
+          <Button label={t('reader.nav.addBookmark', { n: currentPage })} icon="bookmark" variant="accent" size="sm" onPress={onAddBookmark} />
+          {bookmarks.length === 0 ? empty(t('reader.nav.noBookmarks')) : null}
           <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 2 }}>
             {[...bookmarks].sort((a, b) => a.page - b.page).map((m) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <PressableScale
-                  accessibilityLabel={`Ir para a página ${m.page}`}
+                  accessibilityLabel={t('reader.nav.goToPage', { n: m.page })}
                   pressedScale={0.98}
                   onPress={() => {
                     onClose();
@@ -156,17 +162,17 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
                   }}
                   style={{ ...row, flex: 1 }}
                 >
-                  <Text variant="body" weight={700}>Página {m.page}</Text>
+                  <Text variant="body" weight={700}>{t('reader.place.page', { n: m.page })}</Text>
                   <Text variant="caption" color="dim">
-                    {totalPages > 0 ? `${Math.round((m.page / totalPages) * 100)}% do livro` : ''}
+                    {totalPages > 0 ? t('reader.nav.percentOfBook', { n: Math.round((m.page / totalPages) * 100) }) : ''}
                   </Text>
                 </PressableScale>
                 <PressableScale
-                  accessibilityLabel={`Remover marcador da página ${m.page}`}
+                  accessibilityLabel={t('reader.nav.removeBookmark', { n: m.page })}
                   onPress={() => onRemoveBookmark(m.id)}
                   style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text variant="small" color="dim">Remover</Text>
+                  <Text variant="small" color="dim">{t('common.remove')}</Text>
                 </PressableScale>
               </View>
             ))}
