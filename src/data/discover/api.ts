@@ -5,6 +5,7 @@ import { LruAssetCache } from '@/visual-engine/cache/assetCache';
 import { normalizeGenre, resolveGenreStyle } from '@/visual-engine/generators/seed';
 import { CURATED_TOPICS, GENRE_SUBJECT_MAP } from './catalog';
 import { rankRecommendations } from './profile';
+import { createOfflineFeedCache } from './offlineCache';
 import type { DiscoverFeedMode, RecommendedBook, TasteProfile } from './types';
 
 interface OpenLibraryDoc {
@@ -26,39 +27,7 @@ const FIELDS =
 const FEED_CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutos em memória
 const feedCache = new LruAssetCache<{ at: number; items: RecommendedBook[] }>(4 * 1024 * 1024);
 const synopsisCache = new Map<string, string>();
-const PERSISTED_FEED = 'discover.feed.v1';
-let offlineWrite = Promise.resolve();
-
-async function readOfflineFeed(key: string, freshOnly = false): Promise<RecommendedBook[]> {
-  try {
-    const saved = JSON.parse((await docStore.getMeta(PERSISTED_FEED)) ?? '{}') as Record<string, { at: number; items: RecommendedBook[] }>;
-    const entry = saved[key];
-    if (freshOnly && (!entry || Date.now() - entry.at >= FEED_CACHE_TTL_MS)) return [];
-    const items = entry?.items;
-    return Array.isArray(items) ? items.filter((item) => item && typeof item.title === 'string' && typeof item.author === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-async function saveOfflineFeed(key: string, items: RecommendedBook[]) {
-  const task = offlineWrite.then(() => writeOfflineFeed(key, items));
-  offlineWrite = task.catch(() => {});
-  return task;
-}
-
-async function writeOfflineFeed(key: string, items: RecommendedBook[]) {
-  try {
-    // Capas privadas podem conter credenciais; guarde apenas recomendações públicas.
-    const publicItems = items.filter((item) => item.source === 'openlibrary').map(({ coverHeaders, ...item }) => item);
-    if (!publicItems.length) return;
-    const current = JSON.parse((await docStore.getMeta(PERSISTED_FEED)) ?? '{}') as Record<string, { at: number; items: RecommendedBook[] }>;
-    const entries = Object.entries(current).filter(([k]) => k !== key).slice(-11);
-    await docStore.setMeta(PERSISTED_FEED, JSON.stringify(Object.fromEntries([...entries, [key, { at: Date.now(), items: publicItems }]])));
-  } catch {
-    // A recomendação obtida pela rede continua utilizável se o disco falhar.
-  }
-}
+const offlineFeed = createOfflineFeedCache(docStore, FEED_CACHE_TTL_MS);
 
 type RawCandidate = Omit<RecommendedBook, 'score' | 'reason'> & { reason?: string };
 
@@ -171,7 +140,7 @@ export async function fetchDiscoverRecommendations(
     if (cached && Date.now() - cached.at < FEED_CACHE_TTL_MS) {
       return rankRecommendations(cached.items, profile, mode, 18);
     }
-    const offline = await readOfflineFeed(offlineKey, true);
+    const offline = await offlineFeed.read(offlineKey, true);
     if (offline.length && !serverConnected) return rankRecommendations(offline, profile, mode, 18);
   }
 
@@ -330,7 +299,7 @@ export async function fetchDiscoverRecommendations(
   }
 
   if ((!succeededCount || !allCandidates.length) && lastError && !signal?.aborted) {
-    const offline = await readOfflineFeed(offlineKey);
+    const offline = await offlineFeed.read(offlineKey);
     if (offline.length) return rankRecommendations(offline, profile, mode, 18);
   }
   if (succeededCount === 0 && lastError) {
@@ -339,7 +308,7 @@ export async function fetchDiscoverRecommendations(
 
   const ranked = rankRecommendations(allCandidates, profile, mode, 18);
   feedCache.set(cacheKey, { at: Date.now(), items: ranked }, Math.max(1024, ranked.length * 512));
-  await saveOfflineFeed(offlineKey, ranked);
+  await offlineFeed.write(offlineKey, ranked);
   return ranked;
 }
 
