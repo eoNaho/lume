@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ScrollView, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { create } from 'zustand';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -24,7 +23,7 @@ import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { BookRow } from './BookRow';
 import { canOfferDownload, mergePage, metaLine, rowState } from './logic';
-import { WorkQueue } from './queue';
+import { EMPTY_STEPS, queueOf, setDownloadStep, useDownloadSteps } from './downloadQueue';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -34,30 +33,6 @@ declare module '@/core/routes' {
 
 const TABS = ['Catálogo', 'Fontes'];
 const ALL_PROVIDERS = '__all_sources__';
-const EMPTY_STEPS: Record<string, string> = {};
-const useDownloadSteps = create<{ bySession: Record<string, Record<string, string>> }>(() => ({ bySession: {} }));
-const queues = new Map<string, WorkQueue>();
-
-function queueOf(session: string) {
-  const existing = queues.get(session);
-  if (existing) return existing;
-  const created = new WorkQueue(2);
-  queues.set(session, created);
-  return created;
-}
-
-function setDownloadStep(session: string, key: string, label: string | null) {
-  useDownloadSteps.setState(({ bySession }) => {
-    const steps = { ...bySession[session] };
-    if (label === null) delete steps[key];
-    else steps[key] = label;
-    const next = { ...bySession };
-    if (Object.keys(steps).length) next[session] = steps;
-    else delete next[session];
-    return { bySession: next };
-  });
-}
-
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
