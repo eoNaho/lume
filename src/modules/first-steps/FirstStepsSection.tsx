@@ -9,6 +9,7 @@ import type { ThemeMode } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { logFailure } from '@/core/diagnostics';
 
 const KEY = 'firstSteps';
 type Step = 'import' | 'theme' | 'goal' | 'done';
@@ -26,7 +27,7 @@ export function startFirstSteps(isFirstRun: boolean) {
     } else if (isFirstRun && saved === null) {
       return moveTo('import');
     }
-  }).catch(() => {});
+  }).catch(logFailure('primeiros passos'));
 }
 
 export function FirstStepsSection() {

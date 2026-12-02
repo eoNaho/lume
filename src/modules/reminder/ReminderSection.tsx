@@ -8,6 +8,7 @@ import { Text } from '@/ui/Text';
 import { ensurePermission, replan } from './notify';
 import { pad2 } from './plan';
 import { useReminder } from './store';
+import { logFailure } from '@/core/diagnostics';
 
 /** Seção "Lembrete" dos Ajustes (slot `settings.sections`). */
 export function ReminderSection() {
@@ -18,7 +19,7 @@ export function ReminderSection() {
 
   const apply = (patch: Parameters<typeof set>[0]) => {
     set(patch);
-    void replan().catch(() => {});
+    void replan().catch(logFailure('lembrete diário'));
   };
 
   const toggle = async (key: 'enabled' | 'inactiveBooks' | 'weeklySummary', on: boolean) => {

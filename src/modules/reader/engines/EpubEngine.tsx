@@ -17,6 +17,7 @@ import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
 import { useReaderFont } from './readerFont';
+import { logFailure } from '@/core/diagnostics';
 
 interface Loaded {
   zip: ZipFile;
@@ -240,7 +241,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
               const next = target.kind === 'anchor' ? index : target.index;
               open({ index: next, position: { ratio: next === index ? origin.ratio : 0, anchor: target.anchor } });
             }
-          }).catch(() => {});
+          }).catch(logFailure('link interno do EPUB'));
         } else {
           const origin = m.p ?? live.current.place.position;
           references.current.follow({ index, position: origin });

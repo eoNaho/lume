@@ -8,6 +8,7 @@ import { buildBackup, type BackupData } from '@/data/backup';
 import { docStore, withLocalDocuments, type Doc } from '@/data/docStore';
 import { COLL } from '@/domain/actions';
 import { THEMES_COLLECTION } from '@/theme/custom';
+import { logFailure } from '@/core/diagnostics';
 
 const KEY = 'backup:auto';
 const TASK = 'lume:auto-backup';
@@ -133,7 +134,7 @@ export function startAutomaticBackup() {
     useAutomaticBackup.setState(saved);
     if (saved.uri) void syncSchedule(true).catch(() => useAutomaticBackup.setState({ error: tNow('backup.auto.scheduleError') }));
     check();
-  }).catch(() => {});
+  }).catch(logFailure('backup automático'));
   const sub = AppState.addEventListener('change', check);
   const timer = setInterval(check, 60 * 60 * 1000);
   return () => { active = false; sub.remove(); clearInterval(timer); };

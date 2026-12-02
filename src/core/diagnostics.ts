@@ -92,3 +92,13 @@ export function startDiagnosticCapture() {
     });
   }
 }
+
+/**
+ * Para o `.catch` de tarefas em segundo plano (agendar lembrete, backup automático, widget...):
+ * a falha não interrompe nada nem incomoda a pessoa, mas fica registrada no diagnóstico em vez de sumir.
+ *
+ *   void replan().catch(logFailure('lembrete diário'));
+ */
+export const logFailure = (area: string) => (error: unknown) => {
+  void recordDiagnostic(area, error);
+};

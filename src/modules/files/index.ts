@@ -4,6 +4,7 @@ import { useServer } from '@/data/server/session';
 import { BookFileActions } from './BookFileActions';
 import { ImportButton } from './ImportButton';
 import { listenIncomingFiles } from './incoming';
+import { logFailure } from '@/core/diagnostics';
 
 /**
  * Arquivos dos livros: importar do aparelho e guardar/baixar no servidor.
@@ -23,7 +24,7 @@ export default defineModule({
     const check = (token: string | null) => {
       if (token === last) return;
       last = token;
-      void refreshRemoteFiles().catch(() => {});
+      void refreshRemoteFiles().catch(logFailure('arquivos no servidor'));
     };
     useServer.subscribe((s) => check(s.token));
   },
