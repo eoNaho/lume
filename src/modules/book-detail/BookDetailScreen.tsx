@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useT } from '@/core/i18n';
 import { Slot } from '@/core/Slot';
 import { events } from '@/core/events';
 import { useNav, type RouteMap } from '@/core/routes';
@@ -25,10 +26,10 @@ declare module '@/core/routes' {
   }
 }
 
-const STATUS_LABEL = { unread: 'Quero ler', reading: 'Lendo', finished: 'Lido' } as const;
 
 export function BookDetailScreen() {
   const nav = useNav();
+  const t = useT();
   const { c, accent, isLight } = useTheme();
   const { bookId } = useRoute<RouteProp<RouteMap, 'BookDetail'>>().params;
   const book = useDoc<Book>(COLL.books, bookId);
@@ -46,24 +47,24 @@ export function BookDetailScreen() {
   if (!book || !visualBook) {
     return (
       <Screen>
-        <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
-        <Text variant="body" color="dim" style={{ marginTop: 24 }}>Este livro não está mais na biblioteca.</Text>
+        <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="body" color="dim" style={{ marginTop: 24 }}>{t('bookDetail.missing')}</Text>
       </Screen>
     );
   }
 
   const status = statusOf(book);
   const pct = Math.round(progressOf(book) * 100);
-  const cta = status === 'finished' ? 'Ler de novo' : status === 'reading' ? 'Continuar leitura' : 'Começar a ler';
+  const cta = t(status === 'finished' ? 'bookDetail.readAgain' : status === 'reading' ? 'bookDetail.continueReading' : 'bookDetail.start');
   const haloHex = coverPal?.dominant ?? book.cover.bg;
 
   return (
     <Screen glow="left">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <IconButton icon="arrowLeft" label="Voltar" onPress={() => nav.goBack()} />
+        <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
         <IconButton
           icon="heart"
-          label={book.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+          label={t(book.favorite ? 'bookDetail.removeFavorite' : 'bookDetail.addFavorite')}
           filled={!!book.favorite}
           color={book.favorite ? accent : c.text}
           onPress={() => {
@@ -107,9 +108,9 @@ export function BookDetailScreen() {
 
       <Reveal i={3} style={{ flexDirection: 'row', marginTop: 18 }}>
         {[
-          ['Páginas', String(book.pages)],
-          ['Status', STATUS_LABEL[status]],
-          ['Nota', `★ ${book.rating.toFixed(1)}`],
+          [t('bookDetail.pages'), String(book.pages)],
+          [t('bookDetail.status'), t(`bookDetail.status.${status}`)],
+          [t('bookDetail.rating'), `★ ${book.rating.toFixed(1)}`],
         ].map(([k, v]) => (
           <View key={k} style={{ flex: 1, alignItems: 'center' }}>
             <Text variant="small" color="dim">{k}</Text>
@@ -133,16 +134,16 @@ export function BookDetailScreen() {
           borderTopRightRadius: 30,
         }}
       >
-        <Text variant="title">Sobre o livro</Text>
+        <Text variant="title">{t('bookDetail.about')}</Text>
         <Text variant="body" color="dim" style={{ marginTop: 8, lineHeight: 22 }}>{book.description}</Text>
 
         <View style={{ marginTop: 20, gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="body" weight={700}>Progresso</Text>
+            <Text variant="body" weight={700}>{t('bookDetail.progress')}</Text>
             <Text variant="body" weight={700}>{pct}%</Text>
           </View>
           <ProgressBar value={progressOf(book)} height={10} delay={250} />
-          <Text variant="small" color="dim">p. {book.read} de {book.pages}</Text>
+          <Text variant="small" color="dim">{t('bookDetail.pagesOf', { read: book.read, total: book.pages })}</Text>
         </View>
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
@@ -156,7 +157,7 @@ export function BookDetailScreen() {
           />
           <IconButton
             icon="note"
-            label="Ver minhas notas deste livro"
+            label={t('bookDetail.notes')}
             size={54}
             onPress={() => nav.navigate('Tabs', { screen: 'Notes', params: { bookId: book.id } })}
           />

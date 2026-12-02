@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { events } from '@/core/events';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { edgePad, FLOAT_MARGIN } from '@/ui/layout';
@@ -27,6 +28,7 @@ const indexOf = <T,>(list: T[], v: T) => Math.max(0, list.indexOf(v));
 
 /** Encaixado em `reader.overlay`: botão e folha de controles da leitura em voz alta. Só aparece se o motor sabe entregar texto. */
 export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | null }) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const rate = usePrefs((s) => s.prefs.ttsRate);
   const language = usePrefs((s) => s.prefs.ttsLanguage);
@@ -59,13 +61,13 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
     try {
       const chunks = chunkSpeech(await readAloud());
       if (!chunks.length) {
-        toast.show('Não achei texto para ler aqui. PDFs escaneados não têm texto.');
+        toast.show(t('readAloud.noText'));
         return;
       }
       setOpen(false);
       startSpeaking(chunks, { language, rate, sleepMin: timer || undefined });
     } catch {
-      toast.show('Não consegui preparar o texto para leitura em voz alta.');
+      toast.show(t('readAloud.failed'));
     } finally {
       setBusy(false);
     }
@@ -76,34 +78,34 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
       <View style={{ position: 'absolute', right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 }}>
         <IconButton
           icon={speaking ? 'close' : 'play'}
-          label={speaking ? 'Leitura em voz alta ativa, abrir controles' : 'Ler em voz alta'}
+          label={t(speaking ? 'readAloud.a11y.active' : 'readAloud.a11y.start')}
           tone={speaking ? 'accent' : 'surface'}
           onPress={() => setOpen(true)}
         />
       </View>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Ler em voz alta">
-        <Text variant="small" color="dim">Começa de onde você está e continua pelos próximos capítulos no EPUB ou até o fim da página no PDF.</Text>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('readAloud.title')}>
+        <Text variant="small" color="dim">{t('readAloud.body')}</Text>
 
         <View style={{ gap: 8 }}>
-          <Text variant="label" color="faint">Velocidade</Text>
+          <Text variant="label" color="faint">{t('readAloud.speed')}</Text>
           <Segmented width={288} options={RATES.map((r) => `${r}×`)} index={indexOf(RATES, rate)} onChange={(i) => set({ ttsRate: RATES[i] })} />
         </View>
         <View style={{ gap: 8 }}>
-          <Text variant="label" color="faint">Idioma da voz</Text>
+          <Text variant="label" color="faint">{t('readAloud.voiceLanguage')}</Text>
           <Segmented width={288} options={LANGS.map((l) => l.label)} index={Math.max(0, LANGS.findIndex((l) => l.id === language))} onChange={(i) => set({ ttsLanguage: LANGS[i].id })} />
         </View>
         <View style={{ gap: 8 }}>
-          <Text variant="label" color="faint">Desligar sozinho</Text>
-          <Segmented width={288} options={TIMERS.map((m) => (m ? `${m} min` : 'Não'))} index={indexOf(TIMERS, timer)} onChange={(i) => setTimer(TIMERS[i])} />
+          <Text variant="label" color="faint">{t('readAloud.autoOff')}</Text>
+          <Segmented width={288} options={TIMERS.map((m) => (m ? t('readAloud.minutes', { n: m }) : t('readAloud.off')))} index={indexOf(TIMERS, timer)} onChange={(i) => setTimer(TIMERS[i])} />
         </View>
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label={busy ? 'Preparando…' : speaking ? 'Recomeçar daqui' : 'Ler daqui'} variant="accent" icon="play" onPress={() => void start()} />
-          {speaking ? <Button label="Parar" variant="surface" onPress={() => { stopSpeaking(); setOpen(false); }} /> : null}
+          <Button label={t(busy ? 'readAloud.preparing' : speaking ? 'readAloud.restart' : 'readAloud.fromHere')} variant="accent" icon="play" onPress={() => void start()} />
+          {speaking ? <Button label={t('readAloud.stop')} variant="surface" onPress={() => { stopSpeaking(); setOpen(false); }} /> : null}
         </View>
         <Text variant="caption" color="faint">
-          A voz é a do sistema. Se o idioma não soar certo, instale a voz nas configurações de texto para fala do aparelho.
+          {t('readAloud.footnote')}
         </Text>
       </Sheet>
     </>
