@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import { useLocale, useT } from '@/core/i18n';
-import { fetchWorkSynopsis } from '@/data/discover/api';
+import { useT } from '@/core/i18n';
 import { downloadCoverThumb } from '@/data/discover/coverThumb';
 import {
   buildServerSearchQuery,
@@ -36,6 +35,7 @@ import { toast } from '@/ui/Toast';
 import { haptic } from '@/ui/haptics';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import type { VisualBook } from '@/visual-engine/types';
+import { useSynopsis } from './useSynopsis';
 
 export interface RecommendedBookSheetProps {
   book: RecommendedBook | null;
@@ -76,16 +76,10 @@ export function RecommendedBookSheet({
   onDismissed,
 }: RecommendedBookSheetProps) {
   const t = useT();
-  const locale = useLocale();
   const { c, accent } = useTheme();
   const hasServer = useServer((s) => Boolean(s.token));
 
-  const [synopsis, setSynopsis] = useState<string | null>(null);
-  const [loadingSynopsis, setLoadingSynopsis] = useState(false);
-  const [translatedSynopsis, setTranslatedSynopsis] = useState<string | null>(null);
-  const [showingTranslated, setShowingTranslated] = useState(false);
-  const [translating, setTranslating] = useState(false);
-  const [translateError, setTranslateError] = useState<string | null>(null);
+  const { synopsis, loadingSynopsis, showingTranslated, translating, translateError, displayedSynopsis, handleTranslateSynopsis } = useSynopsis(book);
 
   // Busca automática no servidor (catálogo + fontes)
   const [checkingServer, setCheckingServer] = useState(false);
@@ -106,33 +100,9 @@ export function RecommendedBookSheet({
     setDownloadedBook(null);
     setDownloadingId(null);
     setDownloadStage(null);
-    setTranslatedSynopsis(null);
-    setShowingTranslated(false);
-    setTranslating(false);
-    setTranslateError(null);
     downloadAbortRef.current?.abort();
     downloadAbortRef.current = null;
-
-    setSynopsis(book?.description ?? null);
-    if (!book?.workKey) {
-      setLoadingSynopsis(false);
-      return;
-    }
-    let active = true;
-    const controller = new AbortController();
-    setLoadingSynopsis(true);
-    void fetchWorkSynopsis(book.workKey, controller.signal)
-      .then((text) => {
-        if (active && text) setSynopsis(text);
-      })
-      .finally(() => {
-        if (active) setLoadingSynopsis(false);
-      });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [book?.id, book?.workKey, book?.description]);
+  }, [book?.id]);
 
   // Verifica automaticamente disponibilidade no catálogo e nas fontes do servidor
   useEffect(() => {
@@ -227,30 +197,6 @@ export function RecommendedBookSheet({
   if (!book) return null;
 
   const serverQuery = buildServerSearchQuery(book);
-  const displayedSynopsis = showingTranslated && translatedSynopsis ? translatedSynopsis : synopsis;
-
-  const handleTranslateSynopsis = async () => {
-    if (!synopsis || translating) return;
-    if (translatedSynopsis) {
-      setShowingTranslated((v) => !v);
-      return;
-    }
-    setTranslateError(null);
-    setTranslating(true);
-    try {
-      const { Translation } = await import('@hzblj/expo-translation');
-      const result = await Translation.translateAsync(synopsis, { to: locale });
-      if (result?.text) {
-        setTranslatedSynopsis(result.text);
-        setShowingTranslated(true);
-      }
-    } catch {
-      setTranslateError(t('explore.rec.translateError'));
-    } finally {
-      setTranslating(false);
-    }
-  };
-
   const handleDismiss = async () => {
     const target = book;
     try {
