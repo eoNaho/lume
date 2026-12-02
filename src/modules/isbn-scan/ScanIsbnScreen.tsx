@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { CameraView, useCameraPermissions, type BarcodeSettings } from 'expo-camera';
 import { Linking, TextInput, View } from 'react-native';
+import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
 import { normalizeIsbn } from '@/data/books/isbn';
@@ -31,11 +32,13 @@ type Lookup =
   | { kind: 'duplicate'; book: Book };
 
 export function IsbnScanButton() {
+  const t = useT();
   const nav = useNav();
-  return <IconButton icon="barcode" label="Adicionar livro por ISBN" onPress={() => nav.navigate('ScanIsbn')} />;
+  return <IconButton icon="barcode" label={t('isbn.add')} onPress={() => nav.navigate('ScanIsbn')} />;
 }
 
 export function ScanIsbnScreen() {
+  const t = useT();
   const nav = useNav();
   const focused = useIsFocused();
   const { c, accent } = useTheme();
@@ -59,7 +62,7 @@ export function ScanIsbnScreen() {
     if (!isbn) {
       if (fromCamera && lastInvalid.current === value) return;
       if (fromCamera) lastInvalid.current = value;
-      setLookup({ kind: 'error', message: 'Este código não é um ISBN válido. Aponte para o código do livro ou digite o ISBN.' });
+      setLookup({ kind: 'error', message: t('isbn.invalidCode') });
       return;
     }
     acceptingBarcodes.current = false;
@@ -78,7 +81,7 @@ export function ScanIsbnScreen() {
     setLookup({ kind: 'loading' });
     try {
       const response = await fetch(isbnEditionUrl(isbn), { signal: controller.signal });
-      if (!response.ok) throw new Error('A Open Library está indisponível. Tente novamente.');
+      if (!response.ok) throw new Error(t('isbn.unavailable'));
       const edition = parseIsbnEdition(await response.json(), isbn);
       if (request.current !== controller) return;
       if (!edition) {
@@ -90,8 +93,8 @@ export function ScanIsbnScreen() {
     } catch (error) {
       if (request.current === controller) {
         setLookup({ kind: 'error', message: controller.signal.aborted || error instanceof TypeError
-          ? 'Não consegui consultar o ISBN. Confira a conexão e tente novamente.'
-          : 'A Open Library está indisponível. Tente novamente.' });
+          ? t('isbn.lookupFailed')
+          : t('isbn.unavailable') });
       }
     } finally {
       clearTimeout(timer);
@@ -109,9 +112,9 @@ export function ScanIsbnScreen() {
         acceptingBarcodes.current = true;
         setCamera(true);
       }
-      else setLookup({ kind: 'error', message: 'Você pode liberar a câmera nos ajustes do aparelho ou digitar o ISBN.' });
+      else setLookup({ kind: 'error', message: t('isbn.cameraPermission') });
     } catch {
-      setLookup({ kind: 'error', message: 'Não consegui abrir a câmera. Você ainda pode digitar o ISBN.' });
+      setLookup({ kind: 'error', message: t('isbn.cameraOpenFailed') });
     }
   };
 
@@ -125,7 +128,7 @@ export function ScanIsbnScreen() {
       if (created) nav.replace('BookDetail', { bookId: book.id });
       else setLookup({ kind: 'duplicate', book });
     } catch {
-      setSaveError('Não consegui salvar o livro. Tente novamente.');
+      setSaveError(t('isbn.saveFailed'));
     } finally {
       saveLock.current = false;
       setSaving(false);
@@ -138,8 +141,8 @@ export function ScanIsbnScreen() {
   return (
     <Screen glow="right">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} />
-        <Text variant="title">Adicionar por ISBN</Text>
+        <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="title">{t('isbn.title')}</Text>
       </View>
       <View style={{ marginTop: 18, gap: 12 }}>
         {scanVisible ? (
@@ -153,27 +156,27 @@ export function ScanIsbnScreen() {
                 onMountError={() => {
                   acceptingBarcodes.current = false;
                   setCamera(false);
-                  setLookup({ kind: 'error', message: 'Não consegui iniciar a câmera. Digite o ISBN ou tente de novo.' });
+                  setLookup({ kind: 'error', message: t('isbn.cameraStartFailed') });
                 }}
                 style={{ position: 'absolute', inset: 0 }}
               />
               <View pointerEvents="none" style={{ marginHorizontal: 28, height: 94, borderWidth: 2, borderRadius: 12, borderColor: accent }} />
             </View>
-            <Text variant="small" color="dim">Enquadre o código de barras no verso do livro.</Text>
+            <Text variant="small" color="dim">{t('isbn.frameHint')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Button label={torch ? 'Apagar lanterna' : 'Acender lanterna'} onPress={() => setTorch((value) => !value)} />
-              <Button label="Fechar câmera" variant="ghost" onPress={() => { acceptingBarcodes.current = false; setCamera(false); setTorch(false); }} />
+              <Button label={t(torch ? 'isbn.torchOff' : 'isbn.torchOn')} onPress={() => setTorch((value) => !value)} />
+              <Button label={t('isbn.closeCamera')} variant="ghost" onPress={() => { acceptingBarcodes.current = false; setCamera(false); setTorch(false); }} />
             </View>
           </>
         ) : (
-          <Button label="Ler código de barras" icon="barcode" onPress={busy ? undefined : () => void openCamera()} />
+          <Button label={t('isbn.scan')} icon="barcode" onPress={busy ? undefined : () => void openCamera()} />
         )}
         {permission?.canAskAgain === false && !permission.granted ? (
-          <Button label="Abrir ajustes do aparelho" variant="ghost" onPress={() => void Linking.openSettings().catch(() => {})} />
+          <Button label={t('isbn.openSettings')} variant="ghost" onPress={() => void Linking.openSettings().catch(() => {})} />
         ) : null}
         <TextInput
-          accessibilityLabel="ISBN do livro"
-          placeholder="Digite o ISBN"
+          accessibilityLabel={t('isbn.isbnLabel')}
+          placeholder={t('isbn.isbnPlaceholder')}
           placeholderTextColor={c.faint}
           autoCorrect={false}
           autoCapitalize="characters"
@@ -189,28 +192,28 @@ export function ScanIsbnScreen() {
           onSubmitEditing={() => void search(input)}
           style={{ minHeight: 48, paddingHorizontal: 14, color: c.text, backgroundColor: c.surface2, borderRadius: 14 }}
         />
-        <Button label={lookup.kind === 'loading' ? 'Consultando…' : 'Buscar ISBN'} variant="accent"
+        <Button label={t(lookup.kind === 'loading' ? 'isbn.looking' : 'isbn.search')} variant="accent"
           onPress={busy || !input.trim() ? undefined : () => void search(input)} />
-        <Text variant="small" color="dim">O Lume envia o ISBN à Open Library para buscar os dados do livro.</Text>
+        <Text variant="small" color="dim">{t('isbn.privacyHint')}</Text>
         {lookup.kind === 'missing' || lookup.kind === 'error' ? (
           <Text variant="body" accessibilityLiveRegion="polite">
-            {lookup.kind === 'missing' ? 'Não encontrei este ISBN na Open Library. Confira o número e tente novamente.' : lookup.message}
+            {lookup.kind === 'missing' ? t('isbn.notFound') : lookup.message}
           </Text>
         ) : null}
         {lookup.kind === 'duplicate' ? (
           <View style={{ gap: 8, backgroundColor: c.surface2, borderRadius: 16, padding: 14 }}>
             <Text variant="title">{lookup.book.title}</Text>
-            <Text variant="small">Este livro já está na sua estante.</Text>
-            <Button label="Abrir livro" onPress={() => nav.replace('BookDetail', { bookId: lookup.book.id })} />
+            <Text variant="small">{t('isbn.duplicate')}</Text>
+            <Button label={t('isbn.openBook')} onPress={() => nav.replace('BookDetail', { bookId: lookup.book.id })} />
           </View>
         ) : null}
         {lookup.kind === 'found' ? (
           <View style={{ gap: 8, backgroundColor: c.surface2, borderRadius: 16, padding: 14 }}>
             <Text variant="title">{lookup.edition.title}</Text>
             {lookup.edition.author ? <Text>{lookup.edition.author}</Text> : null}
-            {lookup.edition.pages > 0 ? <Text variant="small" color="dim">{lookup.edition.pages} páginas</Text> : null}
-            <Text variant="small" color="dim">Adicione à estante e anexe o arquivo nos detalhes do livro quando quiser.</Text>
-            <Button label={saving ? 'Salvando…' : 'Adicionar à estante'}
+            {lookup.edition.pages > 0 ? <Text variant="small" color="dim">{t('common.units.page', { n: lookup.edition.pages })}</Text> : null}
+            <Text variant="small" color="dim">{t('isbn.addHint')}</Text>
+            <Button label={t(saving ? 'common.saving' : 'isbn.addToLibrary')}
               onPress={saving ? undefined : () => void save(lookup.edition)} />
             {saveError ? <Text variant="small" accessibilityLiveRegion="polite">{saveError}</Text> : null}
           </View>
