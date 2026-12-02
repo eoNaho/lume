@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useT } from '@/core/i18n';
 import { ScrollView, TextInput, View } from 'react-native';
 import { removeSmartShelf, saveSmartShelf } from '@/domain/actions';
 import { normalizeShelfFilter, shelfPredicate } from '@/domain/shelves';
@@ -9,9 +10,6 @@ import { PressableScale } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
-const statusChoices = [
-  ['Quero ler', 'unread'], ['Lendo', 'reading'], ['Lidos', 'finished'],
-] as const;
 const formatChoices = [['EPUB', 'epub'], ['PDF', 'pdf'], ['CBZ', 'cbz'], ['TXT', 'txt']] as const;
 const ratingChoices = [['1+', 1], ['2+', 2], ['3+', 3], ['4+', 4], ['5', 5]] as const;
 
@@ -22,11 +20,12 @@ function FilterChoices<T extends string | number>({ label, value, choices, onCha
   onChange: (value?: T) => void;
 }) {
   const { c, accent } = useTheme();
+  const t = useT();
   return (
     <View style={{ gap: 6 }}>
       <Text variant="small" weight={700}>{label}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {([['Qualquer', undefined], ...choices] as const).map(([name, choice]) => {
+        {([[t('explore.smart.any'), undefined], ...choices] as const).map(([name, choice]) => {
           const selected = choice === value;
           return (
             <PressableScale key={name} onPress={() => onChange(choice)} accessibilityRole="button"
@@ -49,6 +48,8 @@ export function SmartShelfEditor({ shelf, books, onClose, onSaved, onDeleted }: 
   onDeleted: () => void;
 }) {
   const { c } = useTheme();
+  const t = useT();
+  const statusChoices = [[t('explore.smart.unread'), 'unread'], [t('explore.smart.reading'), 'reading'], [t('explore.smart.finished'), 'finished']] as const;
   const [name, setName] = useState(shelf?.name ?? '');
   const [filter, setFilter] = useState(() => normalizeShelfFilter(shelf?.filter));
   const [busy, setBusy] = useState(false);
@@ -66,14 +67,14 @@ export function SmartShelfEditor({ shelf, books, onClose, onSaved, onDeleted }: 
     if (!ready || busy) return;
     setBusy(true);
     try { onSaved(await saveSmartShelf(name, filter, shelf?.id)); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Não consegui salvar a prateleira.'); }
+    catch (err) { setError(err instanceof Error ? err.message : t('explore.smart.saveError')); }
     finally { setBusy(false); }
   };
   const remove = async () => {
     if (!shelf || busy) return;
     setBusy(true);
     try { await removeSmartShelf(shelf.id); onDeleted(); }
-    catch { setError('Não consegui apagar a prateleira.'); }
+    catch { setError(t('explore.smart.deleteError')); }
     finally { setBusy(false); }
   };
 
@@ -82,7 +83,7 @@ export function SmartShelfEditor({ shelf, books, onClose, onSaved, onDeleted }: 
       <Text variant="small" weight={700}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholder={label === 'Nome' ? 'Nome da prateleira' : 'Qualquer'}
+        placeholder={label === t('explore.smart.name') ? t('explore.smart.namePlaceholder') : t('explore.smart.any')}
         placeholderTextColor={c.faint}
         value={value}
         onChangeText={change}
@@ -94,30 +95,30 @@ export function SmartShelfEditor({ shelf, books, onClose, onSaved, onDeleted }: 
   );
 
   return (
-    <Sheet open onClose={() => { if (!busy) onClose(); }} title={verifyDelete ? 'Apagar prateleira?' : shelf ? 'Editar prateleira' : 'Nova prateleira'}>
+    <Sheet open onClose={() => { if (!busy) onClose(); }} title={verifyDelete ? t('explore.smart.deleteTitle') : shelf ? t('explore.smart.editTitle') : t('explore.smart.newTitle')}>
       {verifyDelete ? (
         <>
-          <Text variant="body">Apenas o filtro salvo será apagado. Os livros continuam na estante.</Text>
-          <Button label="Apagar prateleira" variant="accent" onPress={busy ? undefined : () => void remove()} />
-          <Button label="Manter prateleira" variant="ghost" onPress={busy ? undefined : () => setVerifyDelete(false)} />
+          <Text variant="body">{t('explore.smart.deleteHint')}</Text>
+          <Button label={t('explore.smart.delete')} variant="accent" onPress={busy ? undefined : () => void remove()} />
+          <Button label={t('explore.smart.keep')} variant="ghost" onPress={busy ? undefined : () => setVerifyDelete(false)} />
         </>
       ) : (
         <>
           <ScrollView style={{ flexShrink: 1, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
-            {field('Nome', name, setName, 60)}
-            {field('Gênero', filter.genre ?? '', (value) => update('genre', value), 100)}
-            {field('Tag', filter.tag ?? '', (value) => update('tag', value), 100)}
-            {field('Série', filter.series ?? '', (value) => update('series', value), 100)}
-            <FilterChoices label="Status" value={filter.status} choices={statusChoices} onChange={(value) => update('status', value)} />
-            <FilterChoices label="Formato" value={filter.format} choices={formatChoices} onChange={(value) => update('format', value)} />
-            <FilterChoices label="Nota mínima" value={filter.minRating} choices={ratingChoices} onChange={(value) => update('minRating', value)} />
+            {field(t('explore.smart.name'), name, setName, 60)}
+            {field(t('explore.smart.genre'), filter.genre ?? '', (value) => update('genre', value), 100)}
+            {field(t('explore.smart.tag'), filter.tag ?? '', (value) => update('tag', value), 100)}
+            {field(t('explore.smart.series'), filter.series ?? '', (value) => update('series', value), 100)}
+            <FilterChoices label={t('explore.smart.status')} value={filter.status} choices={statusChoices} onChange={(value) => update('status', value)} />
+            <FilterChoices label={t('explore.smart.format')} value={filter.format} choices={formatChoices} onChange={(value) => update('format', value)} />
+            <FilterChoices label={t('explore.smart.rating')} value={filter.minRating} choices={ratingChoices} onChange={(value) => update('minRating', value)} />
           </ScrollView>
           <Text variant="small" color="dim" accessibilityLiveRegion="polite">
-            {count} {count === 1 ? 'livro combina' : 'livros combinam'} com os filtros.
+            {t('explore.smart.count', { n: count })}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Button label={busy ? 'Salvando…' : 'Salvar prateleira'} variant="accent" onPress={ready && !busy ? () => void submit() : undefined} />
-            {shelf ? <Button label="Apagar" variant="ghost" onPress={busy ? undefined : () => setVerifyDelete(true)} /> : null}
+            <Button label={busy ? t('explore.smart.saving') : t('explore.smart.save')} variant="accent" onPress={ready && !busy ? () => void submit() : undefined} />
+            {shelf ? <Button label={t('common.delete')} variant="ghost" onPress={busy ? undefined : () => setVerifyDelete(true)} /> : null}
           </View>
         </>
       )}
