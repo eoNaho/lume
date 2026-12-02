@@ -10,13 +10,14 @@ import { Button } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { STATUS_LABEL } from './SyncPill';
+import { useT } from '@/core/i18n';
 import { OpdsAccess } from './OpdsAccess';
 
 const AVATARS = ['#C8372D', '#E0A458', '#9DB3CF', '#D9CFC0', '#7C9A6E', '#A8231C'];
 
 /** Seção "Conta e servidor" dos Ajustes, encaixada pelo slot `settings.sections`. */
 export function SyncSection() {
+  const t = useT();
   const { c } = useTheme();
   const { url: savedUrl, user } = useServer();
   const { status, lastSyncAt, error } = useSyncState();
@@ -77,7 +78,7 @@ export function SyncSection() {
 
           <View>
             <Text variant="small" color="dim">
-              {STATUS_LABEL[status]}
+              {t(`sync.status.${status}`)}
               {lastSyncAt ? ` · última vez ${new Date(lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}
             </Text>
             {error ? <Text variant="small" color="accent" style={{ marginTop: 4 }}>{error}</Text> : null}
