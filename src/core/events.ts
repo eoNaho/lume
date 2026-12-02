@@ -19,19 +19,20 @@ export interface EventMap {
 type Handler<K extends keyof EventMap> = (payload: EventMap[K]) => void;
 
 class EventBus {
-  private handlers = new Map<keyof EventMap, Set<Handler<any>>>();
+  private handlers = new Map<keyof EventMap, Set<(payload: never) => void>>();
 
   on<K extends keyof EventMap>(event: K, fn: Handler<K>) {
     let set = this.handlers.get(event);
     if (!set) this.handlers.set(event, (set = new Set()));
-    set.add(fn);
-    return () => set!.delete(fn);
+    const handler = fn as (payload: never) => void;
+    set.add(handler);
+    return () => set!.delete(handler);
   }
 
   emit<K extends keyof EventMap>(event: K, payload: EventMap[K]) {
     this.handlers.get(event)?.forEach((fn) => {
       try {
-        fn(payload);
+        fn(payload as never);
       } catch (e) {
         console.warn(`[events] erro em "${String(event)}"`, e);
       }

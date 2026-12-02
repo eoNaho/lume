@@ -23,13 +23,13 @@ export interface TabSpec {
   icon: IconName;
   /** Posição na barra (menor = mais à esquerda). */
   order: number;
-  component: ComponentType<any>;
+  component: ComponentType;
 }
 
 /** Tela empilhada sobre as abas (detalhes, leitor, configurações...). */
 export interface ScreenSpec {
   name: string;
-  component: ComponentType<any>;
+  component: ComponentType;
   animation?: 'slide_from_right' | 'slide_from_bottom' | 'fade' | 'none';
 }
 

@@ -84,13 +84,18 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
   }
 
   const text = await res.text();
-  let data: any = null;
+  let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
     /* resposta que não é JSON */
   }
-  if (!res.ok) throw new ApiError(data?.message ?? `Erro do servidor (${res.status}).`, res.status, data?.error ?? 'http');
+  if (!res.ok) {
+    const details = data && typeof data === 'object' ? data as Record<string, unknown> : {};
+    const message = typeof details.message === 'string' ? details.message : `Erro do servidor (${res.status}).`;
+    const code = typeof details.error === 'string' ? details.error : 'http';
+    throw new ApiError(message, res.status, code);
+  }
   return data as T;
 }
 

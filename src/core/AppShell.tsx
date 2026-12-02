@@ -24,7 +24,7 @@ function Tabs() {
     >
       {tabs.map((tab) => (
         <Tab.Screen key={tab.name} name={tab.name} options={{ title: tab.titleKey ? t(tab.titleKey) : tab.title }}>
-          {(props) => <ScreenErrorBoundary name={tab.name}><tab.component {...props} /></ScreenErrorBoundary>}
+          {() => <ScreenErrorBoundary name={tab.name}><tab.component /></ScreenErrorBoundary>}
         </Tab.Screen>
       ))}
     </Tab.Navigator>
@@ -53,7 +53,7 @@ export function AppShell() {
         <Stack.Screen name="Tabs" component={Tabs} />
         {screens.map((s) => (
           <Stack.Screen key={s.name} name={s.name} options={{ animation: s.animation ?? 'slide_from_right' }}>
-            {(props) => <ScreenErrorBoundary name={s.name}><s.component {...props} /></ScreenErrorBoundary>}
+            {() => <ScreenErrorBoundary name={s.name}><s.component /></ScreenErrorBoundary>}
           </Stack.Screen>
         ))}
       </Stack.Navigator>
