@@ -3,6 +3,7 @@ import { Alert, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { useLocale, useT } from '@/core/i18n';
 import { countDocs, parseBackup } from '@/data/backup';
 import { docStore } from '@/data/docStore';
 import { CSV_SOURCES, importLibraryCsv, type CsvSource } from '@/data/importCsv';
@@ -21,6 +22,8 @@ const fail = (title: string, e: unknown) => Alert.alert(title, e instanceof Erro
 /** Seção dos Ajustes: salvar todos os dados num arquivo e restaurar dele. Funciona sem servidor. */
 export function BackupSection() {
   const { c } = useTheme();
+  const t = useT();
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const automatic = useAutomaticBackup();
   const chooseFolder = async () => {
@@ -30,7 +33,7 @@ export function BackupSection() {
       await runAutomaticBackup();
     } catch (e) {
       if (e instanceof Error && /cancel/i.test(e.message)) return;
-      fail('Não consegui escolher a pasta', e);
+      fail(t('backup.folderError'), e);
     }
   };
 
@@ -38,13 +41,13 @@ export function BackupSection() {
     if (busy) return;
     setBusy(true);
     try {
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Compartilhar não está disponível neste aparelho.');
+      if (!(await Sharing.isAvailableAsync())) throw new Error(t('backup.shareUnavailable'));
       const file = new File(Paths.cache, `lume-backup-${dayKey()}.json`);
       file.create({ overwrite: true });
       file.write(backupJson());
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Backup do Lume', UTI: 'public.json' });
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: t('backup.shareTitle'), UTI: 'public.json' });
     } catch (e) {
-      fail('Não deu para exportar', e);
+      fail(t('backup.exportError'), e);
     } finally {
       setBusy(false);
     }
@@ -60,21 +63,21 @@ export function BackupSection() {
       const backup = parseBackup(await picked.text(), BACKUP_COLLECTIONS);
       picked.delete();
       const total = countDocs(backup.collections);
-      if (total === 0) throw new Error('O backup está vazio.');
-      Alert.alert('Restaurar backup?', `${total} itens serão mesclados com o que você tem. Itens com o mesmo código são substituídos pelos do backup; nada é apagado.`, [
-        { text: 'Cancelar', style: 'cancel' },
+      if (total === 0) throw new Error(t('backup.empty'));
+      Alert.alert(t('backup.restore.title'), t('backup.restore.body', { n: total }), [
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Restaurar',
+          text: t('backup.restore.confirm'),
           onPress: () => {
             void (async () => {
               for (const [name, docs] of Object.entries(backup.collections)) for (const d of docs) await docStore.put(name, d);
-              toast.show(`${total} itens restaurados`);
-            })().catch((e) => fail('Não deu para restaurar', e));
+              toast.show(t('backup.restore.done', { n: total }));
+            })().catch((e) => fail(t('backup.restoreError'), e));
           },
         },
       ]);
     } catch (e) {
-      fail('Não deu para restaurar', e);
+      fail(t('backup.restoreError'), e);
     } finally {
       setBusy(false);
     }
@@ -94,11 +97,11 @@ export function BackupSection() {
       await docStore.writeBatch(books.map((doc) => ({ collection: COLL.books, doc })));
       toast.show(
         books.length === 0
-          ? 'Nenhum livro novo na planilha'
-          : `${books.length} ${books.length === 1 ? 'livro importado' : 'livros importados'}${skipped ? ` · ${skipped} pulados` : ''}`,
+          ? t('backup.csv.none')
+          : t('backup.csv.done', { n: books.length, skipped }),
       );
     } catch (e) {
-      fail('Não deu para importar a planilha', e);
+      fail(t('backup.csvError'), e);
     } finally {
       setBusy(false);
     }
@@ -106,38 +109,38 @@ export function BackupSection() {
 
   return (
     <Reveal i={6} style={{ gap: 10, marginTop: 8 }}>
-      <Text variant="label" color="faint">BACKUP</Text>
+      <Text variant="label" color="faint">{t('backup.title')}</Text>
       <View style={{ borderRadius: 20, padding: 14, backgroundColor: c.surface2, gap: 12 }}>
         <Text variant="small" color="dim">
-          Salva livros, notas, horas lidas, coleções e temas num arquivo. Os arquivos dos livros não entram: guarde-os no servidor ou no próprio aparelho.
+          {t('backup.hint')}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button label={busy ? 'Aguarde…' : 'Exportar backup'} icon="upload" variant="accent" size="sm" onPress={() => void exportAll()} />
-          <Button label="Restaurar de arquivo" icon="download" size="sm" onPress={() => void restore()} />
+          <Button label={t(busy ? 'backup.wait' : 'backup.export')} icon="upload" variant="accent" size="sm" onPress={() => void exportAll()} />
+          <Button label={t('backup.restore')} icon="download" size="sm" onPress={() => void restore()} />
         </View>
-        <Text variant="small" color="dim">Importar livros de um CSV. Você pode anexar os arquivos nos detalhes de cada livro.</Text>
+        <Text variant="small" color="dim">{t('backup.csv.hint')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {(Object.keys(CSV_SOURCES) as CsvSource[]).map((source) => (
-            <Button key={source} label={CSV_SOURCES[source]} accessibilityLabel={`Importar CSV de ${CSV_SOURCES[source]}`}
+            <Button key={source} label={CSV_SOURCES[source]} accessibilityLabel={t('backup.csv.import', { source: CSV_SOURCES[source] })}
               variant="ghost" onPress={() => void importCsv(source)} />
           ))}
         </View>
       </View>
       {AUTOMATIC_BACKUP_AVAILABLE ? <View style={{ borderRadius: 20, padding: 14, backgroundColor: c.surface2, gap: 10 }}>
-        <Text variant="title">Backup automático</Text>
-        <Text variant="small" color="dim">O Android agenda a cópia quando o intervalo passa. O Lume também verifica ao abrir. Quem tem acesso à pasta pode ler os arquivos JSON.</Text>
+        <Text variant="title">{t('backup.auto.title')}</Text>
+        <Text variant="small" color="dim">{t('backup.auto.hint')}</Text>
         {automatic.folder ? <Text variant="body">{automatic.folder}</Text> : null}
-        {automatic.lastBackup ? <Text variant="small" color="dim">Último backup em {new Date(automatic.lastBackup).toLocaleString('pt-BR')}</Text> : null}
-        {automatic.error ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{automatic.error}</Text> : null}
+        {automatic.lastBackup ? <Text variant="small" color="dim">{t('backup.auto.last', { date: new Date(automatic.lastBackup).toLocaleString(locale) })}</Text> : null}
+        {automatic.error ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{t(automatic.error.startsWith('O Android') ? 'backup.auto.scheduleError' : 'backup.auto.saveError')}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {[1, 7, 30].map((days) => <Button key={days} label={days === 1 ? 'Diário' : `A cada ${days} dias`}
+          {[1, 7, 30].map((days) => <Button key={days} label={days === 1 ? t('backup.auto.daily') : t('backup.auto.everyDays', { n: days })}
             variant={automatic.days === days ? 'accent' : 'ghost'}
-            onPress={automatic.running ? undefined : () => void configureAutomaticBackup({ days }).then(() => runAutomaticBackup()).catch((e) => fail('Não consegui salvar a frequência', e))} />)}
+            onPress={automatic.running ? undefined : () => void configureAutomaticBackup({ days }).then(() => runAutomaticBackup()).catch((e) => fail(t('backup.frequencyError'), e))} />)}
         </View>
-        <Button label={automatic.uri ? 'Trocar pasta' : 'Escolher pasta'} onPress={automatic.running ? undefined : () => void chooseFolder()} />
+        <Button label={t(automatic.uri ? 'backup.auto.changeFolder' : 'backup.auto.chooseFolder')} onPress={automatic.running ? undefined : () => void chooseFolder()} />
         {automatic.uri ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Button label={automatic.running ? 'Salvando…' : 'Salvar agora'} onPress={automatic.running ? undefined : () => void runAutomaticBackup(true)} />
-          <Button label="Desativar" variant="ghost" onPress={automatic.running ? undefined : () => void configureAutomaticBackup({ uri: undefined, folder: undefined, lastBackup: undefined }).catch((e) => fail('Não consegui desativar', e))} />
+          <Button label={t(automatic.running ? 'backup.auto.saving' : 'backup.auto.saveNow')} onPress={automatic.running ? undefined : () => void runAutomaticBackup(true)} />
+          <Button label={t('backup.auto.disable')} variant="ghost" onPress={automatic.running ? undefined : () => void configureAutomaticBackup({ uri: undefined, folder: undefined, lastBackup: undefined }).catch((e) => fail(t('backup.disableError'), e))} />
         </View> : null}
       </View> : null}
     </Reveal>
