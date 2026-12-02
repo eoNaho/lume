@@ -3,7 +3,7 @@ import { Alert, ScrollView, Share, View } from 'react-native';
 import { Canvas, Line, LinearGradient, RoundedRect, vec } from '@shopify/react-native-skia';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
-import { useT } from '@/core/i18n';
+import { useLocale, useT } from '@/core/i18n';
 import type { Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
@@ -48,6 +48,7 @@ function YearWrapVisual({
   scale?: number;
 }) {
   const t = useT();
+  const locale = useLocale();
   const spines = useMemo(
     () => books.slice(0, 7).map((b) => buildBookSpineSpec(toVisualBook(b), { minHeight: 108, maxHeight: 136 })),
     [books],
@@ -168,7 +169,7 @@ function YearWrapVisual({
               {[
                 [String(summary.booksFinished), t('stats.wrap.books')],
                 [`${hours}h`, t('stats.wrap.hours')],
-                [pagesRead.toLocaleString('pt-BR'), t('stats.wrap.pages')],
+                [pagesRead.toLocaleString(locale), t('stats.wrap.pages')],
               ].map(([val, lbl]) => (
                 <View
                   key={lbl}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
-import { useT } from '@/core/i18n';
+import { useLocale, useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -46,6 +46,7 @@ interface Spine {
 export function CollectionsScreen() {
   const nav = useNav();
   const t = useT();
+  const locale = useLocale();
   const { c, accent, isLight } = useTheme();
   const coverEffect = usePrefs((s) => s.prefs.coverEffect);
   const params = useRoute<RouteProp<RouteMap, 'Collections'>>().params;
@@ -64,7 +65,7 @@ export function CollectionsScreen() {
   const selected = collectionId ? byId.get(collectionId) : undefined;
   const path = selected ? collectionPath(byId, selected.id) : [];
   const parent = path.at(-2);
-  const subcollections = collectionsUnder(byId, selected?.id).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const subcollections = collectionsUnder(byId, selected?.id).sort((a, b) => a.name.localeCompare(b.name, locale));
 
   const finished = useMemo(
     () => books.filter((b) => b.finishedAt).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0)),

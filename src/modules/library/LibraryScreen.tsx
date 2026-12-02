@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Slot } from '@/core/Slot';
-import { useT } from '@/core/i18n';
+import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
 import { docStore } from '@/data/docStore';
@@ -29,11 +29,11 @@ import { BatchEditSheet } from './BatchEditSheet';
 
 const COVER_W = 74;
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const byText = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
 
 export function LibraryScreen() {
   const nav = useNav();
   const t = useT();
+  const locale = useLocale();
   const { c, accent, isLight } = useTheme();
   const books = useDocs<Book>(COLL.books);
 
@@ -53,6 +53,7 @@ export function LibraryScreen() {
   const selected = books.filter((book) => selection?.has(book.id));
 
   const shelves = useMemo(() => {
+    const byText = (a: string, b: string) => a.localeCompare(b, locale, { sensitivity: 'base' });
     const q = plain(query.trim());
     const visible = books.filter((b) => {
       if (filter === 1 && statusOf(b) !== 'reading') return false;
@@ -80,7 +81,7 @@ export function LibraryScreen() {
     }
     return Array.from(map.entries()).sort(([a], [b]) => byText(a, b))
       .map(([genre, group]): [string, Book[], string] => [genre, group, `genre:${genre}`]);
-  }, [books, sort, query, filter, bySeries, t]);
+  }, [books, sort, query, filter, bySeries, t, locale]);
 
   const ledge = [accent, c.surface3, c.text, c.surface2];
   const toggle = (id: string) => setSelection((current) => {
