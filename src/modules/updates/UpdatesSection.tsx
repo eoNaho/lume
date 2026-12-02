@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Switch, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Application from 'expo-application';
+import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { clearDiagnosticLogs, diagnosticReport, readDiagnosticLogs, recordDiagnostic, type DiagnosticLog } from '@/core/diagnostics';
 import { useTheme } from '@/theme/useTheme';
@@ -14,6 +15,8 @@ import { ReleaseNotes } from './ReleaseNotes';
 import { prepareUpdateFile } from '@/data/updates/download';
 
 export function UpdatesSection() {
+  const t = useT();
+  const locale = useLocale();
   const { c } = useTheme();
   const { ready, checking, result, error, lastAttempt, automatic } = useUpdates();
   const [downloading, setDownloading] = useState(false);
@@ -26,9 +29,9 @@ export function UpdatesSection() {
   useEffect(() => { void readDiagnosticLogs().then(setLogs); }, []);
   if (!installedVersion) return null;
   const offer = result?.kind === 'available' ? result.offer : null;
-  const status = error ? 'Não foi possível verificar.'
-    : result?.kind === 'latest' ? 'Você está na versão mais recente.'
-    : result?.kind === 'incompatible' ? 'A atualização disponível é incompatível com este aparelho.'
+  const status = error ? t('updates.status.error')
+    : result?.kind === 'latest' ? t('updates.status.latest')
+    : result?.kind === 'incompatible' ? t('updates.status.incompatible')
     : null;
 
   const downloadUpdate = async () => {
@@ -58,7 +61,7 @@ export function UpdatesSection() {
             },
           });
         } catch (error) {
-          if (timedOut) throw new Error('O download ficou sem resposta. Confira a conexão e tente novamente.');
+          if (timedOut) throw new Error(t('updates.download.timeout'));
           throw error;
         } finally {
           clearTimeout(timer!);
@@ -69,11 +72,11 @@ export function UpdatesSection() {
         await apk.preview({ title: `Lume ${offer.version}`, mimeType: 'application/vnd.android.package-archive' });
       } catch (error) {
         await recordDiagnostic('abrir instalador', error);
-        throw new Error('Não consegui abrir o instalador do Android. Confira se o instalador de pacotes está ativado e tente novamente.');
+        throw new Error(t('updates.download.installError'));
       }
     } catch (e) {
       await recordDiagnostic('atualização e instalação', e);
-      setDownloadError(e instanceof Error ? e.message : 'Não foi possível baixar ou abrir o instalador.');
+      setDownloadError(e instanceof Error ? e.message : t('updates.download.error'));
     } finally {
       downloadLock.current = false;
       setDownloading(false);
@@ -84,37 +87,37 @@ export function UpdatesSection() {
 
   const openIssue = async () => {
     const report = diagnosticReport((await readDiagnosticLogs()).slice(0, 12));
-    const body = `## O que aconteceu?\n\nDescreva o problema e como reproduzi-lo.\n\n## Logs do Lume\n\n\`\`\`json\n${report.slice(0, 6000)}\n\`\`\``;
-    const title = `[Bug] Lume ${installedVersion} · Android`;
+    const body = t('updates.issue.body', { logs: report.slice(0, 6000) });
+    const title = t('updates.issue.title', { version: installedVersion ?? t('updates.unknown') });
     const url = `https://github.com/eoNaho/lume/issues/new?labels=bug&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
     try { await Linking.openURL(url); }
-    catch (e) { await recordDiagnostic('suporte', e); toast.show('Não foi possível abrir o GitHub.'); }
+    catch (e) { await recordDiagnostic('suporte', e); toast.show(t('updates.githubError')); }
   };
 
-  const clearLogs = () => Alert.alert('Limpar logs?', 'Isso remove os registros locais de erros do Lume.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Limpar', style: 'destructive', onPress: () => void clearDiagnosticLogs().then(() => setLogs([])) },
+  const clearLogs = () => Alert.alert(t('updates.logs.clear.title'), t('updates.logs.clear.body'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('updates.logs.clear.confirm'), style: 'destructive', onPress: () => void clearDiagnosticLogs().then(() => setLogs([])) },
   ]);
 
   return (
     <Reveal style={{ gap: 10, marginTop: 8 }}>
-      <Text variant="label" color="faint">Atualizações</Text>
+      <Text variant="label" color="faint">{t('updates.title')}</Text>
       <View style={{ borderRadius: 20, padding: 14, gap: 12, backgroundColor: c.surface2 }}>
-        <Text variant="body" weight={700}>Versão instalada · {installedVersion}</Text>
+        <Text variant="body" weight={700}>{t('updates.installed', { version: installedVersion })}</Text>
         {updatesEnabled ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Text variant="small" style={{ flex: 1 }}>Verificar automaticamente</Text>
+              <Text variant="small" style={{ flex: 1 }}>{t('updates.automatic')}</Text>
               <Switch
                 value={automatic}
                 disabled={!ready}
-                onValueChange={(value) => void setAutomatic(value).catch(() => toast.show('Não foi possível salvar a preferência.'))}
-                accessibilityLabel="Verificar atualizações automaticamente"
+                onValueChange={(value) => void setAutomatic(value).catch(() => toast.show(t('updates.prefError')))}
+                accessibilityLabel={t('updates.automatic.a11y')}
               />
             </View>
-            {lastAttempt ? <Text variant="caption" color="dim">Última consulta · {new Date(lastAttempt).toLocaleString('pt-BR')}</Text> : null}
+            {lastAttempt ? <Text variant="caption" color="dim">{t('updates.lastCheck', { date: new Date(lastAttempt).toLocaleString(locale) })}</Text> : null}
             <Button
-              label={checking ? 'Verificando…' : 'Verificar agora'}
+              label={t(checking ? 'updates.checking' : 'updates.check')}
               variant="ghost"
               style={{ alignSelf: 'flex-start' }}
               onPress={ready && !checking ? () => void checkForUpdates() : undefined}
@@ -126,38 +129,38 @@ export function UpdatesSection() {
                 <Text variant="title">Lume {offer.version}</Text>
                 {offer.notes ? <ReleaseNotes markdown={offer.notes} /> : null}
                 <Button
-                  label={downloading ? (downloadPhase === 'verify' ? 'Verificando arquivo…' : downloadPhase === 'install' ? 'Abrindo instalador…' : 'Baixando atualização…') : downloadError ? 'Tentar novamente' : 'Baixar e instalar'}
+                  label={downloading ? (t(downloadPhase === 'verify' ? 'updates.download.verifying' : downloadPhase === 'install' ? 'updates.download.installing' : 'updates.download.downloading')) : t(downloadError ? 'updates.retry' : 'updates.download')}
                   icon="download"
                   variant="accent"
                   style={{ alignSelf: 'flex-start' }}
                   onPress={downloading ? undefined : () => void downloadUpdate()}
                 />
-                {downloading && downloadPhase === 'download' && downloadProgress !== null ? <Text variant="caption" color="dim">Download · {Math.round(downloadProgress * 100)}%</Text> : null}
+                {downloading && downloadPhase === 'download' && downloadProgress !== null ? <Text variant="caption" color="dim">{t('updates.download.progress', { percent: Math.round(downloadProgress * 100) })}</Text> : null}
                 {downloadError ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{downloadError}</Text> : null}
-                <Text variant="caption" color="faint">O Lume verifica a integridade do APK antes de abrir o instalador do Android.</Text>
+                <Text variant="caption" color="faint">{t('updates.integrity')}</Text>
               </>
             ) : null}
           </>
         ) : (
-          <Text variant="small" color="dim">O canal de atualizações do GitHub está disponível no APK oficial para Android.</Text>
+          <Text variant="small" color="dim">{t('updates.unavailable')}</Text>
         )}
       </View>
       <View style={{ borderRadius: 20, padding: 14, gap: 10, backgroundColor: c.surface2 }}>
-        <Text variant="body" weight={700}>Logs e suporte</Text>
-        <Text variant="small" color="dim">Erros recentes ficam guardados apenas neste aparelho. Revise os logs antes de enviar; eles podem conter detalhes técnicos.</Text>
+        <Text variant="body" weight={700}>{t('updates.logs.title')}</Text>
+        <Text variant="small" color="dim">{t('updates.logs.hint')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Button label={showLogs ? 'Ocultar logs' : `Ver logs (${logs.length})`} variant="ghost" onPress={() => setShowLogs((value) => !value)} />
-          <Button label="Abrir issue no GitHub" variant="accent" onPress={() => void openIssue()} />
+          <Button label={showLogs ? t('updates.logs.hide') : t('updates.logs.show', { n: logs.length })} variant="ghost" onPress={() => setShowLogs((value) => !value)} />
+          <Button label={t('updates.logs.issue')} variant="accent" onPress={() => void openIssue()} />
         </View>
         {showLogs ? <>
           {logs.length ? logs.slice(0, 12).map((entry) => (
             <View key={entry.id} style={{ borderTopWidth: 1, borderTopColor: c.border, paddingTop: 8, gap: 3 }}>
-              <Text variant="caption" color="faint">{new Date(entry.at).toLocaleString('pt-BR')} · {entry.area}</Text>
+              <Text variant="caption" color="faint">{new Date(entry.at).toLocaleString(locale)} · {entry.area}</Text>
               <Text variant="small" color="dim">{entry.message}</Text>
             </View>
-          )) : <Text variant="small" color="faint">Nenhum erro registrado.</Text>}
-          {logs.length ? <Button label="Limpar logs" variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={clearLogs} /> : null}
-          <Text variant="caption" color="faint">App {Application.nativeApplicationVersion ?? 'desconhecido'} · Build {Application.nativeBuildVersion ?? 'desconhecido'}</Text>
+          )) : <Text variant="small" color="faint">{t('updates.logs.empty')}</Text>}
+          {logs.length ? <Button label={t('updates.logs.clear')} variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={clearLogs} /> : null}
+          <Text variant="caption" color="faint">{t('updates.build', { app: Application.nativeApplicationVersion ?? t('updates.unknown'), build: Application.nativeBuildVersion ?? t('updates.unknown') })}</Text>
         </> : null}
       </View>
     </Reveal>
@@ -165,6 +168,7 @@ export function UpdatesSection() {
 }
 
 export function UpdateNotice() {
+  const t = useT();
   const nav = useNav();
   const { c } = useTheme();
   const { automatic, result, dismissed } = useUpdates();
@@ -174,14 +178,14 @@ export function UpdateNotice() {
   return (
     <View style={{ backgroundColor: c.surface2, borderRadius: 20, padding: 14, gap: 12, flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ flex: 1, gap: 8 }}>
-        <Text variant="body" weight={700}>Lume {offer.version} disponível</Text>
-        <Button label="Ver atualização" variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => nav.navigate('Settings', {})} />
+        <Text variant="body" weight={700}>{t('updates.notice.title', { version: offer.version })}</Text>
+        <Button label={t('updates.notice.view')} variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => nav.navigate('Settings', {})} />
       </View>
       <IconButton
         icon="close"
-        label="Dispensar aviso desta versão"
+        label={t('updates.notice.dismiss')}
         tone="ghost"
-        onPress={() => void dismissUpdate(offer.versionCode).catch(() => toast.show('Não foi possível dispensar o aviso.'))}
+        onPress={() => void dismissUpdate(offer.versionCode).catch(() => toast.show(t('updates.notice.dismissError')))}
       />
     </View>
   );
