@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { useBooks } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -24,7 +25,7 @@ export function VocabularyScreen() {
   const { wordId } = useRoute<RouteProp<RouteMap, 'Vocabulary'>>().params ?? {};
   const { c } = useTheme();
   const words = useDocs<VocabWord>(COLL.vocabulary);
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const list = useMemo(() => words.filter((word) => !wordId || word.id === wordId).sort((a, b) => b.createdAt - a.createdAt), [words, wordId]);
   const titleOf = (id?: string) => books.find((b) => b.id === id)?.title;
 

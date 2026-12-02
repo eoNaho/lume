@@ -8,6 +8,7 @@ import { COLL } from '@/domain/actions';
 import { statusOf, type Book, type ReadingSession } from '@/domain/types';
 import { planReminders } from './plan';
 import { useReminder } from './store';
+import { booksSnapshot } from '@/domain/books';
 
 const CHANNEL = 'lume-reminder';
 let handlerSet = false;
@@ -69,7 +70,7 @@ async function replanOnce() {
     for (const { bookId, day, minutes } of sessions) {
       if (minutes > 0 && day <= today && day > (recent.get(bookId) ?? '')) recent.set(bookId, day);
     }
-    const books = docStore.snapshot<Book>(COLL.books).filter((book) => statusOf(book) === 'reading' && recent.has(book.id));
+    const books = booksSnapshot().filter((book) => statusOf(book) === 'reading' && recent.has(book.id));
     const selected = books.sort((a, b) => recent.get(b.id)!.localeCompare(recent.get(a.id)!))[0];
     if (selected) {
       const day = recent.get(selected.id)!;

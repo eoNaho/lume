@@ -31,6 +31,7 @@ import { SelectionSheet } from './SelectionSheet';
 import { FootnoteSheet } from './FootnoteSheet';
 import { useVolumeTurns } from './hardware';
 import { readingPace } from './pace';
+import { useBook } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -51,7 +52,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const t = useT();
   const locale = useLocale();
   const insets = useSafeAreaInsets();
-  const book = useDoc<Book>(COLL.books, bookId);
+  const book = useBook(bookId);
   const notes = useDocs<Note>(COLL.notes);
   const reminder = useDoc<ReadingReminder>(COLL.readingReminders, bookId);
   const latestHighlight = useMemo(() => lastHighlightFor(notes, bookId), [notes, bookId]);

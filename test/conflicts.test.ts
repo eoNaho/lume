@@ -35,3 +35,8 @@ test('título legível: title, name, quote ou o id', () => {
   assert.equal(docTitle('{"a":1}', 'fallback'), 'fallback');
   assert.equal(docTitle('não é json', 'fallback'), 'fallback');
 });
+
+test('conflito: progresso de leitura nunca vira aviso (vence a página mais recente)', () => {
+  const p = rep({ collection: 'progress', localJson: '{"id":"b1","read":10}', remoteJson: '{"id":"b1","read":50}', localDirty: true });
+  assert.equal(detectConflicts([p], new Set(['progress/b1']), 1).length, 0);
+});

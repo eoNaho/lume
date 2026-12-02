@@ -19,6 +19,7 @@ import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
 import { YearWrapSheet } from './YearWrapCard';
 import { achievements, finishedThisYear, genreShares, lastWeek, longestStreak, minutesByDay, yearSummary } from './calc';
+import { useBooks } from '@/domain/books';
 
 const BAR_MAX = 90;
 
@@ -41,7 +42,7 @@ export function StatsScreen() {
   const locale = useLocale();
   const { c, accent, isLight } = useTheme();
   const prefs = usePrefs((s) => s.prefs);
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const sessions = useDocs<ReadingSession>(COLL.sessions);
   const [wrapOpen, setWrapOpen] = useState(false);
 

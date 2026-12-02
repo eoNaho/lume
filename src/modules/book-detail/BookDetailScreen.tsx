@@ -19,6 +19,7 @@ import { haptic } from '@/ui/haptics';
 import { useExtractedCoverPalette } from '@/visual-engine/generators/coverPaletteSkia';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import { toVisualBook } from '@/visual-engine/types';
+import { useBook } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -32,7 +33,7 @@ export function BookDetailScreen() {
   const t = useT();
   const { c, accent, isLight } = useTheme();
   const { bookId } = useRoute<RouteProp<RouteMap, 'BookDetail'>>().params;
-  const book = useDoc<Book>(COLL.books, bookId);
+  const book = useBook(bookId);
   const visualBook = useMemo(() => (book ? toVisualBook(book) : null), [book]);
   const coverPal = useExtractedCoverPalette(
     book?.id ?? 'detail-none',

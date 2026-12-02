@@ -16,6 +16,7 @@ import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { dayKey } from '@/core/date';
 import { AUTOMATIC_BACKUP_AVAILABLE, BACKUP_COLLECTIONS, backupJson, configureAutomaticBackup, runAutomaticBackup, useAutomaticBackup } from './automatic';
+import { booksSnapshot } from '@/domain/books';
 
 const fail = (title: string, e: unknown) => Alert.alert(title, e instanceof Error ? e.message : String(e));
 
@@ -93,7 +94,7 @@ export function BackupSection() {
       const text = await picked.text().finally(() => {
         if (picked.exists) picked.delete();
       });
-      const { books, skipped } = importLibraryCsv(source, text, docStore.snapshot<Book>(COLL.books));
+      const { books, skipped } = importLibraryCsv(source, text, booksSnapshot());
       await docStore.writeBatch(books.map((doc) => ({ collection: COLL.books, doc })));
       toast.show(
         books.length === 0

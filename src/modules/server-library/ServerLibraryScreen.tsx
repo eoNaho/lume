@@ -36,6 +36,7 @@ import { EMPTY_STEPS, queueOf, setDownloadStep, useDownloadSteps } from './downl
 import { metaLine, rowState } from './logic';
 import { useCatalog } from './useCatalog';
 import { ALL_PROVIDERS, useProviderSearch } from './useProviderSearch';
+import { useBooks } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -66,7 +67,7 @@ export function ServerLibraryScreen() {
   const isAdmin = useServer((s) => !!s.user?.isAdmin);
   const hideUndownloadable = usePrefs((s) => s.prefs.hideUndownloadable);
   const busy = useRemoteFiles((s) => s.busy);
-  const myBooks = useDocs<Book>(COLL.books);
+  const myBooks = useBooks();
   const localByLib = useMemo(
     () => new Map(myBooks.filter((b) => b.libraryId).map((b) => [b.libraryId as string, b])),
     [myBooks],

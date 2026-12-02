@@ -18,6 +18,7 @@ import { Text } from '@/ui/Text';
 import { rise, stagger } from '@/ui/motion';
 import { quoteToShareText } from './markdown';
 import { useQuoteImage } from './QuoteImage';
+import { useBooks } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -36,7 +37,7 @@ export function NotesScreen() {
   const bookId = route.params?.bookId;
   const noteId = route.params?.noteId;
   const notes = useDocs<Note>(COLL.notes);
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const [filter, setFilter] = useState(0);
   const [color, setColor] = useState<HighlightColor | null>(null);
   const insets = useSafeAreaInsets();

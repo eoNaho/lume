@@ -11,6 +11,7 @@ import { findDuplicate } from '../books/duplicates';
 import { readMetadata } from '../books/metadata';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
 import type { Book, BookFormat } from '@/domain/types';
+import { booksSnapshot } from '@/domain/books';
 
 /**
  * Arquivos dos livros. O arquivo mora no aparelho em `documentos/books/<id>.<ext>` e, se a pessoa
@@ -132,7 +133,7 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
     const byName = EXT_FORMAT[extOf(asset.name)];
     const kind = sniffed ?? (byName ? { format: byName, ext: extOf(asset.name) } : null);
     if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR ou TXT.');
-    const dup = findDuplicate(docStore.snapshot<Book>(COLL.books), asset.name, asset.size ?? undefined);
+    const dup = findDuplicate(booksSnapshot(), asset.name, asset.size ?? undefined);
     if (dup) {
       // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
       // e não sincroniza, então escolher o mesmo arquivo de novo reconecta em vez de recusar como repetido

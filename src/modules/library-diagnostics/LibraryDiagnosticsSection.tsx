@@ -16,6 +16,7 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { useBooks, booksSnapshot } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -68,7 +69,7 @@ export function DiagnosticsScreen() {
   const locale = useLocale();
   const nav = useNav();
   const { c } = useTheme();
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const collections = useDocs<Collection>(COLL.collections);
   const remote = useRemoteFiles((state) => state.files);
   const busy = useRemoteFiles((state) => Object.keys(state.busy).length > 0);
@@ -100,7 +101,7 @@ export function DiagnosticsScreen() {
         }
         let removed = 0;
         try {
-          const current = inventory(docStore.snapshot<Book>(COLL.books), []);
+          const current = inventory(booksSnapshot(), []);
           for (const file of current.orphans) {
             if (!selected.has(file.uri)) continue;
             file.delete();

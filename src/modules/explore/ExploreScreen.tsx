@@ -36,6 +36,7 @@ import { SmartShelfEditor } from './SmartShelfEditor';
 import { RecommendationRail } from './RecommendationRail';
 import { DismissedSheet } from './DismissedSheet';
 import { useDiscoverFeed } from './useDiscoverFeed';
+import { useBooks } from '@/domain/books';
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -50,7 +51,7 @@ export function ExploreScreen() {
   const nav = useNav();
   const t = useT();
   const { c, accent, isLight } = useTheme();
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const lists = useDocs<Collection>(COLL.collections);
   const savedShelves = useDocs<SmartShelf>(COLL.shelves);
   const dismissed = useDocs<DismissedRecommendation>(COLL.discoverDismissed);

@@ -24,6 +24,7 @@ import { Book3D } from '@/visual-engine/renderers/Book3D';
 import { BookSpine } from '@/visual-engine/renderers/BookSpine';
 import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
+import { useBooks } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -50,7 +51,7 @@ export function CollectionsScreen() {
   const { c, accent, isLight } = useTheme();
   const coverEffect = usePrefs((s) => s.prefs.coverEffect);
   const params = useRoute<RouteProp<RouteMap, 'Collections'>>().params;
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const cols = useDocs<Collection>(COLL.collections);
   const notes = useDocs<Note>(COLL.notes);
 

@@ -6,6 +6,7 @@ import { docStore } from '../docStore';
 import { ApiError, api, authHeader, buildUrl } from './api';
 import { COVERS, SHAPES, booksDir, hasLocalFile, localFileOf, setBusy, uploadBook } from './files';
 import { useServer } from './session';
+import { booksSnapshot } from '@/domain/books';
 
 /**
  * Catálogo compartilhado do servidor e as fontes (providers) que ele oferece. O app só conversa com o servidor:
@@ -154,7 +155,7 @@ export const providerCoverSource = (path: string | null) => (path ? { uri: build
 export const libraryKey = (libraryId: string) => `lib:${libraryId}`;
 
 /** O livro que este aparelho já tem para um item do catálogo (baixado aqui ou vindo de outro aparelho pela sincronização). */
-export const localBookOf = (libraryId: string): Book | undefined => docStore.snapshot<Book>(COLL.books).find((b) => b.libraryId === libraryId);
+export const localBookOf = (libraryId: string): Book | undefined => booksSnapshot().find((b) => b.libraryId === libraryId);
 
 async function coverThumb(libraryId: string): Promise<string | undefined> {
   const controller = new AbortController();

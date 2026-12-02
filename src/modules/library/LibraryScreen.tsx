@@ -26,6 +26,7 @@ import { BookSpine } from '@/visual-engine/renderers/BookSpine';
 import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
 import { BatchEditSheet } from './BatchEditSheet';
+import { useBooks } from '@/domain/books';
 
 const COVER_W = 74;
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -35,7 +36,7 @@ export function LibraryScreen() {
   const t = useT();
   const locale = useLocale();
   const { c, accent, isLight } = useTheme();
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
 
   const sorts = [t('library.sort.recent'), t('library.sort.title'), t('library.sort.author')];
   const filters = [t('library.filter.all'), t('library.filter.reading'), t('library.filter.wantToRead'), t('library.filter.finished'), t('library.filter.favorites')];

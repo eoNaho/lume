@@ -2,7 +2,7 @@ import { docStore } from '@/data/docStore';
 import { syncEngine } from '@/data/sync/engine';
 import { isLoggedIn, loadServerSession } from '@/data/server/session';
 import { serverAdapter } from '@/data/sync/serverAdapter';
-import { purgeSampleData } from '@/domain/actions';
+import { COLL, purgeSampleData } from '@/domain/actions';
 import { modules } from '@/modules';
 import { loadEditorialFonts } from '@/visual-engine/fonts';
 import { usePrefs } from './prefs';
@@ -20,7 +20,8 @@ import { registry } from './registry';
 export async function boot() {
   registry.register(modules);
   await Promise.all([
-    docStore.init([...registry.collections(), 'settings']),
+    // o progresso de leitura acompanha sempre os livros (veja src/domain/progress.ts)
+    docStore.init([...registry.collections(), COLL.progress, 'settings']),
     loadEditorialFonts(),
   ]);
 

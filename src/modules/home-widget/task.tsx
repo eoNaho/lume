@@ -7,7 +7,7 @@ import { ReadingWidget } from './ReadingWidget';
 import { widgetData } from './data';
 
 const NAME = 'LumeReading';
-const collections = [COLL.books, COLL.sessions, 'settings', THEMES_COLLECTION];
+const collections = [COLL.books, COLL.progress, COLL.sessions, 'settings', THEMES_COLLECTION];
 
 /** O Android pode chamar o widget antes de o app estar aberto. */
 export function registerReadingWidget() {

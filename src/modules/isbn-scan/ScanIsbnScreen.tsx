@@ -14,6 +14,7 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { booksSnapshot } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -70,7 +71,7 @@ export function ScanIsbnScreen() {
     setCamera(false);
     setTorch(false);
     setSaveError('');
-    const existing = findIsbnDuplicate(docStore.snapshot<Book>(COLL.books), { isbn });
+    const existing = findIsbnDuplicate(booksSnapshot(), { isbn });
     if (existing) {
       setLookup({ kind: 'duplicate', book: existing });
       return;
@@ -88,7 +89,7 @@ export function ScanIsbnScreen() {
         setLookup({ kind: 'missing' });
         return;
       }
-      const duplicate = findIsbnDuplicate(docStore.snapshot<Book>(COLL.books), edition);
+      const duplicate = findIsbnDuplicate(booksSnapshot(), edition);
       setLookup(duplicate ? { kind: 'duplicate', book: duplicate } : { kind: 'found', edition });
     } catch (error) {
       if (request.current === controller) {

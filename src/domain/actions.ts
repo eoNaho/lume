@@ -4,6 +4,7 @@ import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
 import { canMoveCollection, collectionPath } from './collections';
 import { mergeBookMeta, type MetaPatch } from './meta';
+import { finishedAtFor, mergeProgress, type ReadingProgress } from './progress';
 import { planSamplePurge } from './sampleData';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
 import { normalizeIsbn } from '@/data/books/isbn';
@@ -21,6 +22,8 @@ export const COLL = {
   bookmarks: 'bookmarks',
   readingReminders: READING_REMINDERS,
   vocabulary: 'vocabulary',
+  /** Progresso de leitura por livro (id = id do livro). Veja `progress.ts`. */
+  progress: 'progress',
   shelves: SMART_SHELVES_COLLECTION,
   discoverDismissed: 'discoverDismissed',
 } as const;
@@ -60,8 +63,11 @@ export function removeSmartShelf(id: string) {
   return docStore.remove(COLL.shelves, id);
 }
 
+/** Livros com o progresso aplicado (o mesmo que `booksSnapshot`, sem depender do módulo de hooks). */
+const currentBooks = () => mergeProgress(docStore.snapshot<Book>(COLL.books), docStore.snapshot<ReadingProgress>(COLL.progress));
+
 const batchSnapshot = (): BatchSnapshot => ({
-  books: docStore.snapshot<Book>(COLL.books),
+  books: currentBooks(),
   collections: docStore.snapshot<Collection>(COLL.collections),
   notes: docStore.snapshot<Note>(COLL.notes),
   bookmarks: docStore.snapshot<Bookmark>(COLL.bookmarks),
@@ -156,16 +162,16 @@ export async function addRecommendedBook(input: {
  * módulo poder usá-las sem importar outro módulo, e para os eventos saírem sempre do mesmo lugar.
  */
 
-export function setProgress(book: Book, read: number) {
+/**
+ * Página lida. Grava só o documento de progresso; o livro só é regravado quando o término muda
+ * (chegou ao fim ou voltou antes dele), que é raro. Assim ler não sobrescreve edições de outro aparelho.
+ */
+export async function setProgress(book: Book, read: number) {
   const next = Math.max(0, Math.min(book.pages, Math.round(read)));
   const now = Date.now();
-  const updated: Book = {
-    ...book,
-    read: next,
-    lastReadAt: now,
-    finishedAt: book.pages > 0 && next >= book.pages ? (book.finishedAt ?? now) : undefined,
-  };
-  return docStore.put(COLL.books, updated);
+  await docStore.put<ReadingProgress>(COLL.progress, { id: book.id, read: next, lastReadAt: now });
+  const finishedAt = finishedAtFor(book, next, now);
+  if (finishedAt !== book.finishedAt) await docStore.put(COLL.books, { ...book, read: next, lastReadAt: now, finishedAt });
 }
 
 /** Corrige o total de páginas quando o motor descobre o número real (PDF) ou refina a estimativa (EPUB). */
@@ -290,12 +296,13 @@ export function setBookInCollection(col: Collection, bookId: string, inside: boo
 // ---------- gerenciar livro ----------
 
 /** Marca como lido (todas as páginas) ou volta ao zero. Não mexe nas sessões de leitura já registradas. */
-export function setFinished(book: Book, finished: boolean) {
+export async function setFinished(book: Book, finished: boolean) {
   const now = Date.now();
-  if (finished) {
-    return docStore.put(COLL.books, { ...book, read: book.pages, lastReadAt: now, finishedAt: book.finishedAt ?? now });
-  }
-  return docStore.put(COLL.books, { ...book, read: 0, finishedAt: undefined });
+  const read = finished ? book.pages : 0;
+  // o progresso acompanha, senão um documento de progresso antigo voltaria a valer
+  await docStore.put<ReadingProgress>(COLL.progress, { id: book.id, read, lastReadAt: now });
+  if (finished) return docStore.put(COLL.books, { ...book, read, lastReadAt: now, finishedAt: book.finishedAt ?? now });
+  return docStore.put(COLL.books, { ...book, read, lastReadAt: now, finishedAt: undefined });
 }
 
 export function setRating(book: Book, rating: number) {
@@ -336,6 +343,7 @@ export interface DeletedBook {
   bookmarks: Bookmark[];
   collectionIds: string[];
   reminder?: ReadingReminder;
+  progress?: ReadingProgress;
 }
 
 /** Apaga o livro, as notas dele e tira o livro das coleções. As horas lidas (sessões) ficam nas estatísticas. */
@@ -344,12 +352,14 @@ export async function deleteBook(book: Book): Promise<DeletedBook> {
   const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
   const bookmarks = docStore.snapshot<Bookmark>(COLL.bookmarks).filter((m) => m.bookId === book.id);
   const reminder = docStore.get<ReadingReminder>(COLL.readingReminders, book.id);
+  const progress = docStore.get<ReadingProgress>(COLL.progress, book.id);
   for (const n of notes) await docStore.remove(COLL.notes, n.id);
   for (const m of bookmarks) await docStore.remove(COLL.bookmarks, m.id);
   if (reminder) await removeReadingReminder(book.id);
   for (const col of cols) await setBookInCollection(col, book.id, false);
+  if (progress) await docStore.remove(COLL.progress, book.id);
   await docStore.remove(COLL.books, book.id);
-  return { book, notes, bookmarks, reminder, collectionIds: cols.map((col) => col.id) };
+  return { book, notes, bookmarks, reminder, progress, collectionIds: cols.map((col) => col.id) };
 }
 
 /** Desfaz `deleteBook`: o livro, as notas, os marcadores e as coleções voltam como estavam. */
@@ -358,6 +368,7 @@ export async function restoreBook(d: DeletedBook) {
   for (const n of d.notes) await docStore.put(COLL.notes, n);
   for (const m of d.bookmarks) await docStore.put(COLL.bookmarks, m);
   if (d.reminder) await docStore.put(COLL.readingReminders, d.reminder);
+  if (d.progress) await docStore.put(COLL.progress, d.progress);
   for (const id of d.collectionIds) {
     const col = docStore.get<Collection>(COLL.collections, id);
     if (col) await setBookInCollection(col, d.book.id, true);

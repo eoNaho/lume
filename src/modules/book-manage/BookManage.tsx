@@ -19,6 +19,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { haptic } from '@/ui/haptics';
 import { toast } from '@/ui/Toast';
+import { useBook } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -30,7 +31,7 @@ export function BookOptionsScreen() {
   const t = useT();
   const nav = useNav();
   const { bookId } = useRoute<RouteProp<RouteMap, 'BookOptions'>>().params;
-  const book = useDoc<Book>(COLL.books, bookId);
+  const book = useBook(bookId);
   return (
     <Screen>
       <View style={{ gap: 10 }}>

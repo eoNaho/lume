@@ -13,6 +13,7 @@ import { localFileOf, useRemoteFiles } from '@/data/server/files';
 import { COLL } from '@/domain/actions';
 import type { Book } from '@/domain/types';
 import { extractPdfPages } from './pdfExtractor';
+import { booksSnapshot } from '@/domain/books';
 
 interface IndexState {
   running: boolean;
@@ -116,7 +117,7 @@ async function refreshIndex() {
   let done = 0;
   let skipped = 0;
   try {
-    const books = docStore.snapshot<Book>(COLL.books).filter((book) => supportsLibrarySearch(book.format));
+    const books = booksSnapshot().filter((book) => supportsLibrarySearch(book.format));
     const busy = useRemoteFiles.getState().busy;
     const downloading = new Set<string>();
     const available = new Map<string, { book: Book; file: ReturnType<typeof localFileOf>; fingerprint: string }>();
@@ -183,7 +184,7 @@ async function refreshIndex() {
 }
 
 export function startSearchIndex() {
-  const libraryKey = () => JSON.stringify(docStore.snapshot<Book>(COLL.books)
+  const libraryKey = () => JSON.stringify(booksSnapshot()
     .filter((book) => supportsLibrarySearch(book.format)).map(({ id, format, uri, size }) => [id, format, uri, size]));
   let last = libraryKey();
   const docs = docStore.subscribe(COLL.books, () => {

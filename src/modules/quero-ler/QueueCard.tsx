@@ -14,6 +14,7 @@ import { Cover } from '@/ui/Cover';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
+import { useBooks } from '@/domain/books';
 
 const SHOWN = 4;
 
@@ -25,7 +26,7 @@ export function QueueCard() {
   const nav = useNav();
   const t = useT();
   const { c, accent } = useTheme();
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const serverConnected = useServer((s) => Boolean(s.token));
   const queue = useMemo(() => wantToRead(books), [books]);
   const nextUndownloaded = useMemo(() => queue.find((b) => !b.uri), [queue]);

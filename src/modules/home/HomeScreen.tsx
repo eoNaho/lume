@@ -19,13 +19,14 @@ import { Text } from '@/ui/Text';
 import { useExtractedCoverPalette } from '@/visual-engine/generators/coverPaletteSkia';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import { toVisualBook } from '@/visual-engine/types';
+import { useBooks } from '@/domain/books';
 
 export function HomeScreen() {
   const nav = useNav();
   const t = useT();
   const { c, accent, isLight } = useTheme();
   const name = usePrefs((s) => s.prefs.name);
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
 
   const current = useMemo(
     () =>

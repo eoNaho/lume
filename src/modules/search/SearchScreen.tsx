@@ -13,6 +13,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { findLibraryText, scheduleSearchIndex, useSearchIndex } from './indexer';
+import { useBooks } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -56,7 +57,7 @@ export function SearchScreen() {
   const t = useT();
   const { c } = useTheme();
   const nav = useNav();
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const notes = useDocs<Note>(COLL.notes);
   const words = useDocs<VocabWord>(COLL.vocabulary);
   const { done, total, running, skipped, revision, error } = useSearchIndex();

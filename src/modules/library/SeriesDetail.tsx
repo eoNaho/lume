@@ -9,10 +9,11 @@ import type { Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { Text } from '@/ui/Text';
+import { useBooks } from '@/domain/books';
 
 export function SeriesDetail({ book }: { book: Book }) {
   const t = useT();
-  const books = useDocs<Book>(COLL.books);
+  const books = useBooks();
   const key = seriesKey(book.series);
   const group = useMemo(() => key ? seriesGroups(books.filter((item) => seriesKey(item.series) === key))[0] : undefined, [books, key]);
   const { c } = useTheme();
