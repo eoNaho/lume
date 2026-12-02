@@ -27,6 +27,7 @@ const FEED_CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutos em memória
 const feedCache = new LruAssetCache<{ at: number; items: RecommendedBook[] }>(4 * 1024 * 1024);
 const synopsisCache = new Map<string, string>();
 const PERSISTED_FEED = 'discover.feed.v1';
+let offlineWrite = Promise.resolve();
 
 async function readOfflineFeed(key: string, freshOnly = false): Promise<RecommendedBook[]> {
   try {
@@ -41,6 +42,12 @@ async function readOfflineFeed(key: string, freshOnly = false): Promise<Recommen
 }
 
 async function saveOfflineFeed(key: string, items: RecommendedBook[]) {
+  const task = offlineWrite.then(() => writeOfflineFeed(key, items));
+  offlineWrite = task.catch(() => {});
+  return task;
+}
+
+async function writeOfflineFeed(key: string, items: RecommendedBook[]) {
   try {
     // Capas privadas podem conter credenciais; guarde apenas recomendações públicas.
     const publicItems = items.filter((item) => item.source === 'openlibrary').map(({ coverHeaders, ...item }) => item);
@@ -162,7 +169,7 @@ export async function fetchDiscoverRecommendations(
   if (!forceRefresh) {
     const cached = feedCache.get(cacheKey);
     if (cached && Date.now() - cached.at < FEED_CACHE_TTL_MS) {
-      return cached.items;
+      return rankRecommendations(cached.items, profile, mode, 18);
     }
     const offline = await readOfflineFeed(offlineKey, true);
     if (offline.length && !serverConnected) return rankRecommendations(offline, profile, mode, 18);
