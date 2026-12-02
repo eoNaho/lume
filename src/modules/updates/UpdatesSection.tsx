@@ -13,6 +13,7 @@ import { toast } from '@/ui/Toast';
 import { checkForUpdates, dismissUpdate, installedVersion, setAutomatic, updatesEnabled, useUpdates } from './store';
 import { ReleaseNotes } from './ReleaseNotes';
 import { prepareUpdateFile } from '@/data/updates/download';
+import { updateErrorKey } from './errorMessage';
 
 export function UpdatesSection() {
   const t = useT();
@@ -123,7 +124,7 @@ export function UpdatesSection() {
               onPress={ready && !checking ? () => void checkForUpdates() : undefined}
             />
             {status ? <Text variant="small" accessibilityLiveRegion="polite">{status}</Text> : null}
-            {error ? <Text variant="small" color="dim">{error}</Text> : null}
+            {error ? <Text variant="small" color="dim">{updateErrorKey(error) ? t(updateErrorKey(error)!) : error}</Text> : null}
             {offer ? (
               <>
                 <Text variant="title">Lume {offer.version}</Text>
@@ -136,7 +137,7 @@ export function UpdatesSection() {
                   onPress={downloading ? undefined : () => void downloadUpdate()}
                 />
                 {downloading && downloadPhase === 'download' && downloadProgress !== null ? <Text variant="caption" color="dim">{t('updates.download.progress', { percent: Math.round(downloadProgress * 100) })}</Text> : null}
-                {downloadError ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{downloadError}</Text> : null}
+                {downloadError ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{updateErrorKey(downloadError) ? t(updateErrorKey(downloadError)!) : downloadError}</Text> : null}
                 <Text variant="caption" color="faint">{t('updates.integrity')}</Text>
               </>
             ) : null}
