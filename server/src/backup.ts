@@ -50,8 +50,9 @@ export async function runBackup(db: DB, config: Config): Promise<BackupInfo> {
           else if (!e.name.endsWith('.tmp')) {
             try {
               fs.linkSync(a, b);
-            } catch (err: any) {
-              if (err.code !== 'EXDEV' && err.code !== 'EPERM') throw err;
+            } catch (err: unknown) {
+              const code = err instanceof Error && 'code' in err ? (err as { code?: unknown }).code : undefined;
+              if (code !== 'EXDEV' && code !== 'EPERM') throw err;
               fs.copyFileSync(a, b);
             }
             files++;

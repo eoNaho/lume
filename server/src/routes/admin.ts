@@ -5,6 +5,25 @@ import { z } from 'zod';
 import { runBackup, listBackups } from '../backup.js';
 import { newInviteCode } from '../security.js';
 
+interface AdminUserRow {
+  id: string;
+  username: string;
+  display_name: string;
+  is_admin: number;
+  disabled: number;
+  created_at: number;
+  bytes: number;
+  minutes: number;
+}
+
+interface InviteRow {
+  code: string;
+  created_at: number;
+  expires_at: number;
+  used_by: string | null;
+  used_at: number | null;
+}
+
 export default async function adminRoutes(app: FastifyInstance) {
   const { db, config } = app;
 
@@ -16,7 +35,7 @@ export default async function adminRoutes(app: FastifyInstance) {
                 COALESCE((SELECT SUM(minutes) FROM reading_days r WHERE r.user_id = u.id), 0) AS minutes
            FROM users u ORDER BY u.created_at`,
       )
-      .all() as any[];
+      .all() as AdminUserRow[];
     return {
       users: rows.map((r) => ({
         id: r.id,
@@ -55,7 +74,7 @@ export default async function adminRoutes(app: FastifyInstance) {
   });
 
   app.get('/v1/admin/invites', { preHandler: app.requireAdmin }, async () => {
-    const rows = db.prepare('SELECT code, created_at, expires_at, used_by, used_at FROM invites ORDER BY created_at DESC LIMIT 50').all() as any[];
+    const rows = db.prepare('SELECT code, created_at, expires_at, used_by, used_at FROM invites ORDER BY created_at DESC LIMIT 50').all() as InviteRow[];
     return { invites: rows.map((r) => ({ code: r.code, createdAt: r.created_at, expiresAt: r.expires_at, usedBy: r.used_by, usedAt: r.used_at })) };
   });
 

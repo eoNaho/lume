@@ -17,7 +17,12 @@ const [cmd, ...args] = process.argv.slice(2);
 
 switch (cmd) {
   case 'users': {
-    const rows = db.prepare('SELECT username, display_name, is_admin, disabled FROM users ORDER BY created_at').all() as any[];
+    const rows = db.prepare('SELECT username, display_name, is_admin, disabled FROM users ORDER BY created_at').all() as {
+      username: string;
+      display_name: string;
+      is_admin: number;
+      disabled: number;
+    }[];
     for (const r of rows) console.log(`${r.username}\t${r.display_name}${r.is_admin ? '\t[admin]' : ''}${r.disabled ? '\t[desativado]' : ''}`);
     break;
   }

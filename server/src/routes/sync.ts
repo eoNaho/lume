@@ -15,14 +15,19 @@ const PushBody = z.object({ docs: z.array(Doc).max(500) });
 interface Applied {
   collection: string;
   id: string;
-  data: any;
+  data: unknown;
   deleted: boolean;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 /** Projeta os docs que o servidor entende (sessões de leitura, livros terminados) nas tabelas de estatística. */
 function project(db: DB, userId: string, d: Applied) {
+  const rec = asRecord(d.data);
   if (d.collection === 'sessions') {
-    const { day, bookId, minutes, pages, deviceId } = d.data ?? {};
+    const { day, bookId, minutes, pages, deviceId } = rec;
     const device = typeof deviceId === 'string' && deviceId ? deviceId : 'default';
     if (d.deleted || typeof day !== 'string' || !DAY_RE.test(day) || typeof bookId !== 'string') {
       // remove o que este doc tinha projetado
@@ -41,13 +46,13 @@ function project(db: DB, userId: string, d: Applied) {
     return;
   }
 
-  if (d.collection === 'books' && !d.deleted && d.data && typeof d.data.finishedAt === 'number') {
+  if (d.collection === 'books' && !d.deleted && typeof rec.finishedAt === 'number') {
     db.prepare('INSERT OR IGNORE INTO activity (user_id, type, ref, payload, at) VALUES (?, ?, ?, ?, ?)').run(
       userId,
       'book_finished',
       d.id,
-      JSON.stringify({ title: String(d.data.title ?? '').slice(0, 120), author: String(d.data.author ?? '').slice(0, 80) }),
-      d.data.finishedAt,
+      JSON.stringify({ title: String(rec.title ?? '').slice(0, 120), author: String(rec.author ?? '').slice(0, 80) }),
+      rec.finishedAt,
     );
   }
 }

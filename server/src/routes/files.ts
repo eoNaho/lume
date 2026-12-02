@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import multipart from '@fastify/multipart';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sendFile } from './stream.js';
 
 const ALLOWED: Record<string, string> = {
@@ -30,7 +30,7 @@ export default async function fileRoutes(app: FastifyInstance) {
   const fileOf = (userId: string, bookId: string) => path.join(root, userId, bookId);
 
   // ---------- upload ----------
-  const upload = async (req: any, reply: any) => {
+  const upload = async (req: FastifyRequest, reply: FastifyReply) => {
     const { bookId } = req.params as { bookId: string };
     if (!safeId(bookId)) return reply.code(400).send({ error: 'invalid', message: 'Id de livro inválido.' });
 
@@ -68,11 +68,12 @@ export default async function fileRoutes(app: FastifyInstance) {
       }
 
       fs.renameSync(tmpPath, finalPath);
-    } catch (err: any) {
+    } catch (err: unknown) {
       fs.rmSync(tmpPath, { force: true });
-      if (err?.code === 'too_big' || err?.code === 'FST_REQ_FILE_TOO_LARGE')
+      const code = err instanceof Error && 'code' in err ? (err as { code?: unknown }).code : undefined;
+      if (code === 'too_big' || code === 'FST_REQ_FILE_TOO_LARGE')
         return reply.code(413).send({ error: 'too_big', message: 'Arquivo maior que o limite do servidor.' });
-      if (err?.code === 'quota') return reply.code(413).send({ error: 'quota', message: 'Sua cota de armazenamento acabou.' });
+      if (code === 'quota') return reply.code(413).send({ error: 'quota', message: 'Sua cota de armazenamento acabou.' });
       throw err;
     }
 
