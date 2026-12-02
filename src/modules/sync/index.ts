@@ -1,4 +1,5 @@
 import { defineModule } from '@/core/module';
+import { tNow } from '@/core/i18n';
 import { syncEngine } from '@/data/sync/engine';
 import { toast } from '@/ui/Toast';
 import { ConflictsSection } from './ConflictsSection';
@@ -26,8 +27,8 @@ export default defineModule({
       fresh.forEach((c) => seen.add(`${c.key}@${c.at}`));
       toast.show(
         fresh.length === 1
-          ? `"${fresh[0].title}" foi alterado em outro aparelho. Veja em Ajustes.`
-          : `${fresh.length} itens foram alterados em outro aparelho. Veja em Ajustes.`,
+          ? tNow('sync.conflicts.toastOne', { title: fresh[0].title })
+          : tNow('sync.conflicts.toastMany', { n: fresh.length }),
       );
     });
   },
