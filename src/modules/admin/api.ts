@@ -31,6 +31,16 @@ export const createInvite = (days = 7) => api<{ code: string; expiresAt: number 
 export const deleteInvite = (code: string) => api(`/v1/admin/invites/${code}`, { method: 'DELETE' });
 export const listBackups = () => api<{ backups: Backup[] }>('/v1/admin/backups');
 export const runBackup = () => api<Backup & { files: number }>('/v1/admin/backups', { method: 'POST', body: {} });
+export interface DiagnosticReport {
+  id: string;
+  username: string;
+  version: string;
+  platform: string;
+  createdAt: number;
+  logs: { at: string; area: string; message: string; stack?: string }[];
+}
+export const listDiagnostics = () => api<{ reports: DiagnosticReport[] }>('/v1/admin/diagnostics');
+export const deleteDiagnostic = (id: string) => api(`/v1/admin/diagnostics/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const storage = () => api<{ files: number; backups: number }>('/v1/admin/storage');
 
 export const fmtBytes = (n: number) =>

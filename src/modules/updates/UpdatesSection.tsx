@@ -4,7 +4,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Application from 'expo-application';
 import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
-import { clearDiagnosticLogs, diagnosticReport, readDiagnosticLogs, recordDiagnostic, type DiagnosticLog } from '@/core/diagnostics';
+import { clearDiagnosticLogs, diagnosticPayload, diagnosticReport, readDiagnosticLogs, recordDiagnostic, type DiagnosticLog } from '@/core/diagnostics';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Reveal } from '@/ui/Screen';
@@ -14,6 +14,8 @@ import { checkForUpdates, dismissUpdate, installedVersion, setAutomatic, updates
 import { ReleaseNotes } from './ReleaseNotes';
 import { prepareUpdateFile } from '@/data/updates/download';
 import { updateErrorKey } from './errorMessage';
+import { api } from '@/data/server/api';
+import { useServer } from '@/data/server/session';
 
 export function UpdatesSection() {
   const t = useT();
@@ -27,6 +29,7 @@ export function UpdatesSection() {
   const downloadLock = useRef(false);
   const [showLogs, setShowLogs] = useState(false);
   const [logs, setLogs] = useState<DiagnosticLog[]>([]);
+  const loggedIn = useServer((s) => !!s.token);
   useEffect(() => { void readDiagnosticLogs().then(setLogs); }, []);
   if (!installedVersion) return null;
   const offer = result?.kind === 'available' ? result.offer : null;
@@ -95,6 +98,16 @@ export function UpdatesSection() {
     catch (e) { await recordDiagnostic('suporte', e); toast.show(t('updates.githubError')); }
   };
 
+  const sendToServer = async () => {
+    try {
+      await api('/v1/diagnostics', { body: diagnosticPayload((await readDiagnosticLogs()).slice(0, 80)) });
+      toast.show(t('updates.logs.sent'));
+    } catch (e) {
+      await recordDiagnostic('enviar diagnóstico', e);
+      toast.show(t('updates.logs.sendError'));
+    }
+  };
+
   const clearLogs = () => Alert.alert(t('updates.logs.clear.title'), t('updates.logs.clear.body'), [
     { text: t('common.cancel'), style: 'cancel' },
     { text: t('updates.logs.clear.confirm'), style: 'destructive', onPress: () => void clearDiagnosticLogs().then(() => setLogs([])) },
@@ -152,6 +165,7 @@ export function UpdatesSection() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Button label={showLogs ? t('updates.logs.hide') : t('updates.logs.show', { n: logs.length })} variant="ghost" onPress={() => setShowLogs((value) => !value)} />
           <Button label={t('updates.logs.issue')} variant="accent" onPress={() => void openIssue()} />
+          {loggedIn && logs.length ? <Button label={t('updates.logs.send')} variant="ghost" onPress={() => void sendToServer()} /> : null}
         </View>
         {showLogs ? <>
           {logs.length ? logs.slice(0, 12).map((entry) => (

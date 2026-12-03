@@ -31,4 +31,9 @@ export const adminEn: LocaleDict = {
   'admin.backup.run': 'Back up now',
   'admin.backup.size': ({ size }) => `database ${size}`,
   'admin.backup.empty': 'No backups yet. Automatic backups run overnight.',
+  'admin.diagnostics': 'Received diagnostics',
+  'admin.diagnostics.from': ({ user, version }) => `${user} · version ${version}`,
+  'admin.diagnostics.delete': 'Delete diagnostics',
+  'admin.diagnostics.share': 'Share',
+  'admin.diagnostics.empty': 'No diagnostics yet. They show up here when someone taps "Send to my server". Kept for 30 days.',
 };

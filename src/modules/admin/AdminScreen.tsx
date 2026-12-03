@@ -8,7 +8,7 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { createInvite, deleteInvite, fmtBytes, listBackups, listInvites, listUsers, patchUser, runBackup, storage } from './api';
+import { createInvite, deleteDiagnostic, deleteInvite, fmtBytes, listBackups, listDiagnostics, listInvites, listUsers, patchUser, runBackup, storage } from './api';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -27,6 +27,7 @@ export function AdminScreen() {
   const invites = useServerQuery(listInvites, []);
   const backups = useServerQuery(listBackups, []);
   const space = useServerQuery(storage, []);
+  const diagnostics = useServerQuery(listDiagnostics, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -39,6 +40,7 @@ export function AdminScreen() {
     void users.reload();
     void invites.reload();
     void backups.reload();
+    void diagnostics.reload();
     void space.reload();
   };
 
@@ -178,6 +180,27 @@ export function AdminScreen() {
           </View>
         ))}
         {backups.data && backups.data.backups.length === 0 ? <Text variant="small" color="dim">{t('admin.backup.empty')}</Text> : null}
+      </Reveal>
+
+      {/* diagnósticos enviados pelas pessoas */}
+      <Reveal i={5} style={card}>
+        <Text variant="label" color="faint">{t('admin.diagnostics')}</Text>
+        {(diagnostics.data?.reports ?? []).slice(0, 10).map((r) => (
+          <View key={r.id} style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text variant="small" weight={700}>{t('admin.diagnostics.from', { user: r.username || '?', version: r.version })}</Text>
+                <Text variant="caption" color="dim">{when(r.createdAt)} · {r.platform}</Text>
+              </View>
+              <IconButton icon="close" label={t('admin.diagnostics.delete')} tone="ghost" size={44}
+                onPress={() => void run(`diag-${r.id}`, async () => { await deleteDiagnostic(r.id); await diagnostics.reload(); })} />
+            </View>
+            {r.logs.slice(0, 3).map((l, i) => <Text key={i} variant="caption" color="dim" numberOfLines={2}>{l.area}: {l.message}</Text>)}
+            <Button label={t('admin.diagnostics.share')} variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }}
+              onPress={() => void Share.share({ message: JSON.stringify(r, null, 2) }).catch(() => {})} />
+          </View>
+        ))}
+        {diagnostics.data && diagnostics.data.reports.length === 0 ? <Text variant="small" color="dim">{t('admin.diagnostics.empty')}</Text> : null}
       </Reveal>
     </Screen>
   );

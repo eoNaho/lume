@@ -160,6 +160,18 @@ const MIGRATIONS: string[] = [
     goals INTEGER NOT NULL DEFAULT 0
   );
   `,
+
+  /* 6 — diagnósticos que a pessoa decidiu enviar pelo app */ `
+  CREATE TABLE diagnostics (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    app_version TEXT NOT NULL DEFAULT '',
+    platform    TEXT NOT NULL DEFAULT '',
+    logs        TEXT NOT NULL,
+    created_at  INTEGER NOT NULL
+  );
+  CREATE INDEX diagnostics_created ON diagnostics(created_at);
+  `,
 ];
 
 export function openDb(file: string): DB {

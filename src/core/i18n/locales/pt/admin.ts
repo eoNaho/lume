@@ -31,4 +31,9 @@ export const adminPt = {
   'admin.backup.run': 'Fazer backup agora',
   'admin.backup.size': ({ size }) => `banco ${size}`,
   'admin.backup.empty': 'Nenhum backup ainda. O automático roda de madrugada.',
+  'admin.diagnostics': 'Diagnósticos recebidos',
+  'admin.diagnostics.from': ({ user, version }) => `${user} · versão ${version}`,
+  'admin.diagnostics.delete': 'Apagar diagnóstico',
+  'admin.diagnostics.share': 'Compartilhar',
+  'admin.diagnostics.empty': 'Nenhum diagnóstico recebido. Aparecem aqui quando alguém toca em "Enviar ao meu servidor". Ficam guardados por 30 dias.',
 } satisfies Dict;

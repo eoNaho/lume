@@ -31,4 +31,9 @@ export const adminEs: LocaleDict = {
   'admin.backup.run': 'Crear copia ahora',
   'admin.backup.size': ({ size }) => `base de datos ${size}`,
   'admin.backup.empty': 'Aún no hay copias. La copia automática se crea de madrugada.',
+  'admin.diagnostics': 'Diagnósticos recibidos',
+  'admin.diagnostics.from': ({ user, version }) => `${user} · versión ${version}`,
+  'admin.diagnostics.delete': 'Borrar diagnóstico',
+  'admin.diagnostics.share': 'Compartir',
+  'admin.diagnostics.empty': 'Aún no hay diagnósticos. Aparecen aquí cuando alguien toca "Enviar a mi servidor". Se guardan 30 días.',
 };

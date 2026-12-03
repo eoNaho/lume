@@ -64,15 +64,19 @@ export async function clearDiagnosticLogs() {
   await persist();
 }
 
-export function diagnosticReport(entries: readonly DiagnosticLog[]) {
-  return JSON.stringify({
-    app: 'Lume',
+/** Relatório no formato que o servidor aceita em `POST /v1/diagnostics` (o texto já vem limpo de tokens e senhas). */
+export function diagnosticPayload(entries: readonly DiagnosticLog[]) {
+  return {
     version: Application.nativeApplicationVersion ?? 'desconhecida',
     platform: `${Platform.OS} · ${Application.applicationId ?? 'app'} · ${Application.nativeBuildVersion ?? 'build desconhecida'}`,
     logs: entries.map(({ at, area, message, stack }) => ({
       at: new Date(at).toISOString(), area, message, ...(stack ? { stack } : {}),
     })),
-  }, null, 2);
+  };
+}
+
+export function diagnosticReport(entries: readonly DiagnosticLog[]) {
+  return JSON.stringify({ app: 'Lume', ...diagnosticPayload(entries) }, null, 2);
 }
 
 export function startDiagnosticCapture() {

@@ -162,7 +162,9 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 `POST /v1/library/publish` · `DELETE /v1/library/:id` (admin ou quem publicou) ·
 `GET /v1/providers` · `GET /v1/providers/search?q=&page=&language=&format=&fromYear=&toYear=` (busca global) ·
 `GET /v1/providers/:id/search?q=&page=&language=&format=&fromYear=&toYear=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
-`GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `/v1/admin/*` (convites, usuários, backups).
+`GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `POST /v1/diagnostics` · `/v1/admin/*` (convites, usuários, backups, diagnósticos).
+
+`POST /v1/diagnostics` recebe o diagnóstico que a pessoa decidiu enviar pelo app (Ajustes → suporte → "Enviar ao meu servidor"; nunca é automático). Limite de 5 envios por minuto; os relatórios ficam 30 dias (no máximo 500) e só admins os veem em `GET /v1/admin/diagnostics`.
 
 O feed legado `GET /v1/feed` retorna livros concluídos. `GET /v1/feed?types=all&limit=100` inclui publicações explícitas de livros, resenhas e metas. `GET /v1/feed/preferences` consulta as escolhas por tipo e `PATCH /v1/feed/preferences` recebe `{ "books": boolean, "reviews": boolean, "goals": boolean }`. Todas começam desativadas; desligar uma delas oculta as publicações correspondentes para outras contas. A preferência geral de aparecer no placar também controla a visibilidade. O próprio autor continua vendo suas publicações.
 
