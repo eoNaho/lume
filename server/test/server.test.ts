@@ -34,6 +34,8 @@ const doc = (collection: string, id: string, data: object, updatedAt: number, de
   deleted,
 });
 
+
+
 let admin = '';
 let ana = '';
 let adminId = '';
@@ -328,4 +330,24 @@ describe('backup', () => {
     const list = (await get('/v1/admin/backups', admin)).json();
     assert.equal(list.backups.length, 2);
   });
+});
+
+
+test('feed exige autorização por tipo, oculta publicações e mantém clientes antigos compatíveis', async () => {
+  const prefs = { books: true, reviews: true, goals: true };
+  const patchPrefs = (body: object) => app.inject({ method: 'PATCH', url: '/v1/feed/preferences', headers: json(ana), payload: JSON.stringify(body) });
+  assert.equal((await post('/v1/feed/posts', { type: 'review', title: 'Livro privado', author: 'Autora', text: 'Minha resenha' }, ana)).statusCode, 403);
+  assert.equal((await patchPrefs(prefs)).statusCode, 200);
+  await app.inject({ method: 'PATCH', url: '/v1/me', headers: json(ana), payload: JSON.stringify({ share: true }) });
+  assert.equal((await post('/v1/feed/posts', { type: 'review', title: 'Livro privado', author: 'Autora', text: 'Minha resenha' }, ana)).statusCode, 201);
+  const all = (await get('/v1/feed?types=all', admin)).json().items as { id: number; type: string; payload: { text?: string } }[];
+  const review = all.find((item) => item.type === 'review' && item.payload.text === 'Minha resenha');
+  assert.ok(review);
+  assert.ok(!(await get('/v1/feed', admin)).json().items.some((item: { type: string }) => item.type === 'review'));
+  const denied = await app.inject({ method: 'DELETE', url: `/v1/feed/posts/${review.id}`, headers: { authorization: `Bearer ${admin}` } });
+  assert.equal(denied.statusCode, 404, denied.body);
+  await patchPrefs({ ...prefs, reviews: false });
+  assert.ok(!(await get('/v1/feed?types=all', admin)).json().items.some((item: { id: number }) => item.id === review.id));
+  assert.ok((await get('/v1/feed?types=all', ana)).json().items.some((item: { id: number }) => item.id === review.id));
+  assert.equal((await app.inject({ method: 'DELETE', url: `/v1/feed/posts/${review.id}`, headers: { authorization: `Bearer ${ana}` } })).statusCode, 200);
 });

@@ -151,6 +151,15 @@ const MIGRATIONS: string[] = [
     revoked_at   INTEGER
   );
   `,
+
+  /* 5 — escolhas de publicação no feed */ `
+  CREATE TABLE feed_preferences (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    books INTEGER NOT NULL DEFAULT 0,
+    reviews INTEGER NOT NULL DEFAULT 0,
+    goals INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

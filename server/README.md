@@ -164,6 +164,10 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 `GET /v1/providers/:id/search?q=&page=&language=&format=&fromYear=&toYear=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
 `GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `/v1/admin/*` (convites, usuários, backups).
 
+O feed legado `GET /v1/feed` retorna livros concluídos. `GET /v1/feed?types=all&limit=100` inclui publicações explícitas de livros, resenhas e metas. `GET /v1/feed/preferences` consulta as escolhas por tipo e `PATCH /v1/feed/preferences` recebe `{ "books": boolean, "reviews": boolean, "goals": boolean }`. Todas começam desativadas; desligar uma delas oculta as publicações correspondentes para outras contas. A preferência geral de aparecer no placar também controla a visibilidade. O próprio autor continua vendo suas publicações.
+
+`POST /v1/feed/posts` cria uma publicação com `type` igual a `book_added` (campos `title`, `author`), `review` (`title`, `author`, `text`) ou `goal` (`text`); a escolha correspondente precisa estar ativa. `DELETE /v1/feed/posts/:id` exclui uma publicação da própria conta. Resenhas sincronizadas não são publicadas sem essa ação.
+
 Ao enviar `background: true` na importação, o app recebe o livro se ele já estiver no catálogo ou recebe
 `202` com um `jobId`. A conta que iniciou a importação acompanha as etapas em `GET /v1/providers/imports/:jobId`.
 O resultado fica disponível por dez minutos após a conclusão, enquanto o servidor estiver em execução.
