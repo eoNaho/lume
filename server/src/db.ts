@@ -172,6 +172,30 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX diagnostics_created ON diagnostics(created_at);
   `,
+
+  /* 7 — sincronização com o KOReader (kosync) */ `
+  CREATE TABLE kosync_keys (
+    user_id    TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    key_hash   TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE kosync_progress (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document   TEXT NOT NULL,
+    progress   TEXT NOT NULL,
+    percentage REAL NOT NULL,
+    device     TEXT NOT NULL DEFAULT '',
+    device_id  TEXT NOT NULL DEFAULT '',
+    timestamp  INTEGER NOT NULL,
+    PRIMARY KEY (user_id, document)
+  );
+  -- partial MD5 do KOReader de cada arquivo conhecido, pelo sha256 (calculado uma vez)
+  CREATE TABLE kosync_hashes (
+    sha256 TEXT PRIMARY KEY,
+    md5    TEXT NOT NULL
+  );
+  CREATE INDEX kosync_hashes_md5 ON kosync_hashes(md5);
+  `,
 ];
 
 export function openDb(file: string): DB {

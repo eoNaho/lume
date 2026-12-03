@@ -123,6 +123,15 @@ Com `LUME_OPDS_SERVER=true`, use **Ajustes → Conta e servidor → Acesso OPDS*
 - Use **HTTPS**, por exemplo com Tailscale Serve. Trate o link como uma senha e omita a query string dos logs de qualquer proxy configurado na frente do servidor.
 - Clientes antigos ainda podem acessar `/opds` com usuário e senha via HTTP Basic. Após dez falhas em um minuto, o IP aguarda um minuto.
 
+### Sincronização com o KOReader (kosync)
+
+O servidor fala o protocolo de sincronização de progresso do KOReader em `/kosync`. No app: **Ajustes → Conta e servidor → Sincronizar com o KOReader**, defina uma senha só para o KOReader. No KOReader: **Ferramentas → Sincronização de progresso → Servidor personalizado**, com `https://<seu-servidor>/kosync`, o seu usuário do Lume e essa senha.
+
+- A senha é separada porque o KOReader manda só o MD5 dela; o servidor guarda `scrypt(md5(senha))`. Sem senha definida, ninguém entra. Contas não são criadas pelo KOReader.
+- O livro é reconhecido pelo arquivo (o "partial MD5" do KOReader, calculado uma vez para cada arquivo seu e do catálogo).
+- KOReader → Lume: a porcentagem vira o progresso do livro, em qualquer formato. Lume → KOReader: em PDF e CBZ, pela página; no EPUB o KOReader usa uma posição interna (xpointer) que o Lume não tem, então ele recebe a última posição de outro KOReader.
+- 10 tentativas erradas em um minuto bloqueiam o IP por um minuto.
+
 ## Backup
 
 Todo dia às `LUME_BACKUP_HOUR` (padrão 4h) o servidor grava `<backup>/AAAAMMDD-HHMMSS/` com `lume.db`
@@ -162,7 +171,7 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 `POST /v1/library/publish` · `DELETE /v1/library/:id` (admin ou quem publicou) ·
 `GET /v1/providers` · `GET /v1/providers/search?q=&page=&language=&format=&fromYear=&toYear=` (busca global) ·
 `GET /v1/providers/:id/search?q=&page=&language=&format=&fromYear=&toYear=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
-`GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `POST /v1/diagnostics` · `/v1/admin/*` (convites, usuários, backups, diagnósticos).
+`GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `POST /v1/diagnostics` · `GET/PUT/DELETE /v1/kosync/key` · `/kosync/*` (KOReader) · `/v1/admin/*` (convites, usuários, backups, diagnósticos).
 
 `POST /v1/diagnostics` recebe o diagnóstico que a pessoa decidiu enviar pelo app (Ajustes → suporte → "Enviar ao meu servidor"; nunca é automático). Limite de 5 envios por minuto; os relatórios ficam 30 dias (no máximo 500) e só admins os veem em `GET /v1/admin/diagnostics`.
 
