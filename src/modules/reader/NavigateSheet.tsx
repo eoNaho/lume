@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/core/i18n';
 import type { ReaderTools } from '@/core/module';
 import type { Bookmark } from '@/domain/types';
@@ -9,6 +10,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { edgePad } from '@/ui/layout';
 
 interface Props {
   open: boolean;
@@ -31,39 +33,51 @@ type Hit = { target: number; snippet: string; where?: string };
 export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, totalPages, onAddBookmark, onRemoveBookmark, onJumpPage, initialQuery, onInitialQueryConsumed }: Props) {
   const t = useT();
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const tabsWidth = Math.max(120, Math.min(320, width - edgePad(insets.left, 20) - edgePad(insets.right, 20) - 2));
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [pageInput, setPageInput] = useState('');
+  const [pageError, setPageError] = useState(false);
+  const searchVersion = useRef(0);
 
   const tabs = [t('reader.nav.toc'), t('reader.nav.search'), t('reader.nav.bookmarks')];
 
   const runSearch = async (text = query) => {
-    if (!tools?.search || searching) return;
+    if (!tools?.search || searching || !text.trim()) return;
+    const version = ++searchVersion.current;
     setSearching(true);
     try {
-      setHits(await tools.search(text));
+      const result = await tools.search(text.trim());
+      if (version === searchVersion.current) setHits(result);
     } catch {
-      setHits([]);
+      if (version === searchVersion.current) setHits([]);
     } finally {
-      setSearching(false);
+      if (version === searchVersion.current) setSearching(false);
     }
   };
+
+  useEffect(() => () => { searchVersion.current++; }, []);
 
   useEffect(() => {
     const search = tools?.search;
     if (!open || !initialQuery || !search) return;
     setTab(1);
     setQuery(initialQuery);
+    const version = ++searchVersion.current;
     onInitialQueryConsumed?.();
     void (async () => {
       setSearching(true);
       try {
-        setHits(await search(initialQuery));
+        const result = await search(initialQuery);
+        if (version === searchVersion.current) setHits(result);
       } catch {
-        setHits([]);
+        if (version === searchVersion.current) setHits([]);
       } finally {
-        setSearching(false);
+        if (version === searchVersion.current) setSearching(false);
       }
     })();
   }, [open, initialQuery, tools, onInitialQueryConsumed]);
@@ -74,8 +88,20 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
   return (
     <Sheet open={open} onClose={onClose} title={t('reader.nav.title')}>
       <View style={{ alignItems: 'center' }}>
-        <Segmented options={tabs} index={tab} onChange={setTab} width={320} />
+        <Segmented key={tabsWidth} options={tabs} index={tab} onChange={setTab} width={tabsWidth} />
       </View>
+
+      {totalPages > 0 ? <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TextInput value={pageInput} onChangeText={(value) => { setPageInput(value); setPageError(false); }} keyboardType="number-pad" placeholder={t('reader.nav.pagePlaceholder', { n: totalPages })} placeholderTextColor={c.faint} accessibilityLabel={t('reader.nav.pagePlaceholder', { n: totalPages })} style={{ flex: 1, minHeight: 44, borderRadius: 16, paddingHorizontal: 14, backgroundColor: c.surface2, color: c.text }} />
+          <Button label={t('reader.nav.jump')} onPress={() => {
+            const page = Number(pageInput);
+            if (!/^\d+$/.test(pageInput.trim()) || !Number.isSafeInteger(page) || page < 1 || page > totalPages) { setPageError(true); return; }
+            setPageInput(''); setPageError(false); onClose(); onJumpPage(page);
+          }} />
+        </View>
+        {pageError ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{t('reader.nav.pageInvalid', { n: totalPages })}</Text> : null}
+      </View> : null}
 
       {tab === 0 ? (
         tools && tools.toc.length > 0 ? (
@@ -106,8 +132,10 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
             <TextInput
               value={query}
               onChangeText={(v) => {
+                searchVersion.current++;
                 setQuery(v);
                 setHits(null);
+                setSearching(false);
               }}
               placeholder={t('reader.nav.searchPlaceholder')}
               placeholderTextColor={c.faint}
@@ -116,7 +144,7 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
               onSubmitEditing={() => void runSearch()}
               style={{ height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '500', fontSize: 15 }}
             />
-            <Button label={searching ? t('reader.nav.searching') : t('reader.nav.searchAction')} variant="accent" size="sm" onPress={() => void runSearch()} />
+            <Button label={searching ? t('reader.nav.searching') : t('reader.nav.searchAction')} variant="accent" size="sm" onPress={searching || !query.trim() ? undefined : () => void runSearch()} />
             {hits && hits.length === 0 ? empty(t('reader.nav.noResults')) : null}
             {hits && hits.length > 0 ? (
               <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 2 }}>
