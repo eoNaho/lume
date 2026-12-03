@@ -241,7 +241,7 @@ O backend fica em `server/` (Fastify + SQLite, um contêiner) e fala com o app p
 2. No celular, instale o Tailscale e entre na mesma conta.
 3. No app: **Ajustes → Conta e servidor**, digite `https://lume.<sua-tailnet>.ts.net`, **Conectar** e crie a conta. A primeira conta vira administradora; as outras entram com convite (`docker compose exec lume node dist/cli.js invite`).
 
-**O que o servidor faz:** uma conta por pessoa (biblioteca, progresso e horas separados); sincroniza os documentos; guarda os arquivos dos livros; soma as horas de todos os aparelhos da pessoa (sequência e metas), monta o placar e a atividade entre perfis (só de quem deixou "Aparecer no placar" ligado); e faz backup diário do banco e dos arquivos.
+**O que o servidor faz:** uma conta por pessoa (biblioteca, progresso e horas separados); sincroniza os documentos; guarda os arquivos dos livros; soma as horas de todos os aparelhos da pessoa (sequência e metas), monta o placar e a atividade entre perfis (só de quem deixou "Aparecer no placar" ligado); e faz backup diário do banco e dos arquivos. No feed, cada pessoa pode ativar separadamente livros, resenhas e metas e escolher cada publicação. Desativar um tipo oculta suas publicações anteriores dos demais; o autor pode excluí-las. Resenhas sincronizadas não são publicadas automaticamente.
 
 **Vários aparelhos:** cada sessão de leitura é gravada com o id do aparelho (`dia-livro-aparelho`), então ler no celular e no tablet no mesmo dia soma em vez de um sobrescrever o outro.
 
