@@ -177,7 +177,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   );
   const source = useMemo(() => ({ html, baseUrl: 'about:blank' }), [html]);
 
-  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
   if (error) return <EngineMessage theme={theme} title={t('reader.engine.pdfError')} body={error} />;
   if (!ready) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 

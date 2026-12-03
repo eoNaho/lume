@@ -35,7 +35,8 @@ export const readerPt = {
   // Estados e avisos dos motores
   'reader.opening': 'Abrindo…',
   'reader.missing.title': 'Arquivo não está neste aparelho',
-  'reader.missing.body': 'Abra a tela do livro e toque em "Baixar para este aparelho".',
+  'reader.missing.body': 'Nos detalhes do livro, baixe uma cópia disponível ou anexe um arquivo deste aparelho.',
+  'reader.missing.action': 'Abrir detalhes do livro',
   'reader.engine.epubError': 'Não consegui abrir este EPUB',
   'reader.engine.txtError': 'Não consegui abrir este texto',
   'reader.engine.pdfError': 'Não consegui abrir este PDF',
@@ -135,6 +136,9 @@ export const readerPt = {
 
   // Navegar: sumário, busca e marcadores
   'reader.nav.title': 'Navegar',
+  'reader.nav.pagePlaceholder': 'Página de 1 a {n}',
+  'reader.nav.pageInvalid': 'Informe uma página entre 1 e {n}.',
+  'reader.nav.jump': 'Ir',
   'reader.nav.toc': 'Sumário',
   'reader.nav.search': 'Busca',
   'reader.nav.bookmarks': 'Marcadores',

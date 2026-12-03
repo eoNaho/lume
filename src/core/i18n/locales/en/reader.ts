@@ -35,7 +35,8 @@ export const readerEn: LocaleDict = {
   // Engine states and warnings
   'reader.opening': 'Opening…',
   'reader.missing.title': 'File is not on this device',
-  'reader.missing.body': 'Open the book screen and tap "Download to this device".',
+  'reader.missing.body': 'In the book details, download an available copy or attach a file from this device.',
+  'reader.missing.action': 'Open book details',
   'reader.engine.epubError': "Couldn't open this EPUB",
   'reader.engine.txtError': "Couldn't open this text",
   'reader.engine.pdfError': "Couldn't open this PDF",
@@ -135,6 +136,9 @@ export const readerEn: LocaleDict = {
 
   // Navigate: contents, search and bookmarks
   'reader.nav.title': 'Navigate',
+  'reader.nav.pagePlaceholder': 'Page from 1 to {n}',
+  'reader.nav.pageInvalid': 'Enter a page between 1 and {n}.',
+  'reader.nav.jump': 'Go',
   'reader.nav.toc': 'Contents',
   'reader.nav.search': 'Search',
   'reader.nav.bookmarks': 'Bookmarks',

@@ -154,7 +154,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     go(x < 0.4 !== rtl ? -1 : 1);
   };
 
-  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
   if (error) return <EngineMessage theme={theme} title={t('reader.engine.cbzError')} body={error} />;
   if (!names) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 

@@ -35,7 +35,8 @@ export const readerEs: LocaleDict = {
   // Estados y avisos de los motores
   'reader.opening': 'Abriendo…',
   'reader.missing.title': 'El archivo no está en este dispositivo',
-  'reader.missing.body': 'Abre la pantalla del libro y toca "Descargar a este dispositivo".',
+  'reader.missing.body': 'En los detalles del libro, descarga una copia disponible o adjunta un archivo de este dispositivo.',
+  'reader.missing.action': 'Abrir detalles del libro',
   'reader.engine.epubError': 'No pude abrir este EPUB',
   'reader.engine.txtError': 'No pude abrir este texto',
   'reader.engine.pdfError': 'No pude abrir este PDF',
@@ -135,6 +136,9 @@ export const readerEs: LocaleDict = {
 
   // Navegar: índice, búsqueda y marcadores
   'reader.nav.title': 'Navegar',
+  'reader.nav.pagePlaceholder': 'Página del 1 al {n}',
+  'reader.nav.pageInvalid': 'Introduce una página entre 1 y {n}.',
+  'reader.nav.jump': 'Ir',
   'reader.nav.toc': 'Índice',
   'reader.nav.search': 'Búsqueda',
   'reader.nav.bookmarks': 'Marcadores',
