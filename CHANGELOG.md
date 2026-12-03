@@ -2,6 +2,38 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.0 · 2026-12-03
+
+### Novidades
+
+- **pdf:** Capa e metadados de verdade para PDFs
+- **servidor:** Sincronização de progresso com o KOReader (kosync)
+- **diagnostico:** Enviar o diagnóstico ao próprio servidor
+- **leitor:** Ajustes de leitura só para um livro
+- **notas:** Importar destaques e notas do Kindle
+- **leitor:** Melhora navegação e salto para página
+- **atividade:** Adiciona publicações e filtros ao feed
+- **servidor:** Adiciona publicações e privacidade ao feed
+- **atividade:** Reúne leituras, sugestões e atividade do servidor
+
+### Correções
+
+- **leitor:** Facilita recuperar arquivo ausente
+- **widgets:** Adapta layouts e simplifica fundos
+
+### Desempenho
+
+- **navegacao:** Congela telas fora de vista
+
+### Outras mudanças
+
+- **leitor:** Separa a moldura do ReaderScreen
+- **explorar:** Divide ExploreScreen em partes visuais
+- Impede ler livros sem o progresso aplicado
+- Atualiza README e AGENTS.md com o que mudou
+- Scripts .sh sempre com LF (o bash quebra com CRLF)
+- **e2e:** Fluxos Maestro para abrir, navegar e ler cada formato
+
 ## 0.1.9 · 2026-12-02
 
 ### Novidades
