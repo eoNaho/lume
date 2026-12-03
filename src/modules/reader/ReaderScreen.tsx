@@ -3,10 +3,9 @@ import { AppState, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useRoute, type RouteProp } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Slot } from '@/core/Slot';
 import { events } from '@/core/events';
-import { formatNumber, useLocale, useT } from '@/core/i18n';
+import { useT } from '@/core/i18n';
 import type { ReaderEngineProps, ReaderTools } from '@/core/module';
 import { registry } from '@/core/registry';
 import { usePrefs } from '@/core/prefs';
@@ -16,17 +15,14 @@ import { COLL, addBookmark, addNote, logSession, removeBookmark, setProgress } f
 import { lastHighlightFor } from '@/domain/readingReminder';
 import type { Book, Bookmark, Note, ReadingPosition, ReadingReminder, ReadingSession } from '@/domain/types';
 import { readerThemes } from '@/theme/tokens';
-import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
-import { Icon } from '@/ui/Icon';
-import { PressableScale } from '@/ui/Pressable';
-import { edgePad } from '@/ui/layout';
 import { Text } from '@/ui/Text';
-import { formatClock, isPaused, newClock, ping, rebase, tick, type Clock } from './clock';
+import { isPaused, newClock, ping, rebase, tick, type Clock } from './clock';
 import { useReaderPrefs } from './useReaderPrefs';
 import { NavigateSheet } from './NavigateSheet';
 import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
+import { ReaderFooter, ReaderTopBar, ReferenceReturn } from './ReaderChrome';
 import { HighlightSheet } from './HighlightSheet';
 import { SelectionSheet } from './SelectionSheet';
 import { FootnoteSheet } from './FootnoteSheet';
@@ -51,8 +47,6 @@ export function ReaderScreen() {
 function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const nav = useNav();
   const t = useT();
-  const locale = useLocale();
-  const insets = useSafeAreaInsets();
   const book = useBook(bookId);
   const notes = useDocs<Note>(COLL.notes);
   const reminder = useDoc<ReadingReminder>(COLL.readingReminders, bookId);
@@ -234,46 +228,17 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {!immersive ? <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingLeft: edgePad(insets.left),
-          paddingRight: edgePad(insets.right),
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} tone="ghost" color={theme.fg} size={44} />
-        <View style={{ alignItems: 'center', flex: 1 }}>
-          <Text variant="label" color={theme.sub} numberOfLines={1}>{book.title}</Text>
-          <Text variant="small" weight={700} color={theme.fg}>{book.author}</Text>
-        </View>
-        <PressableScale
-          accessibilityLabel={t('reader.a11y.navigate')}
-          onPress={() => setNavOpen(true)}
-          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.chip, marginRight: 8 }}
-        >
-          <Icon name="bookmark" size={19} color={theme.fg} />
-        </PressableScale>
-        <PressableScale
-          accessibilityLabel={t('reader.a11y.settings')}
-          onPress={() => setSheet((v) => !v)}
-          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.chip }}
-        >
-          <Text style={{ fontWeight: '700', fontSize: 17, color: theme.fg }}>Aa</Text>
-        </PressableScale>
-      </View> : <View style={{ height: insets.top }} />}
+      <ReaderTopBar
+        immersive={immersive}
+        title={book.title}
+        author={book.author}
+        theme={theme}
+        onBack={() => nav.goBack()}
+        onNavigate={() => setNavOpen(true)}
+        onSettings={() => setSheet((v) => !v)}
+      />
 
-      {referenceReturn ? (
-        <PressableScale
-          onPress={referenceReturn}
-          style={{ alignSelf: 'center', minHeight: 44, marginVertical: 4, paddingHorizontal: 16, borderRadius: 22, backgroundColor: theme.chip, flexDirection: 'row', gap: 8, alignItems: 'center' }}
-        >
-          <Icon name="back" size={16} color={theme.fg} />
-          <Text variant="small" weight={700} color={theme.fg}>{t('reader.reference.back')}</Text>
-        </PressableScale>
-      ) : null}
+      {referenceReturn ? <ReferenceReturn theme={theme} onPress={referenceReturn} /> : null}
 
       <View style={{ flex: 1 }}>
         {engine ? (
@@ -323,31 +288,20 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         ) : null}
       </View>
 
-      {!immersive ? <View style={{ paddingLeft: edgePad(insets.left), paddingRight: edgePad(insets.right), paddingBottom: insets.bottom + 18 }}>
-        <View style={{ height: 3, borderRadius: 3, backgroundColor: theme.chip }}>
-          <View style={{ height: 3, borderRadius: 3, width: `${book.pages > 0 ? Math.min(100, Math.round((book.read / book.pages) * 100)) : 0}%`, backgroundColor: theme.fg }} />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-          <Text
-            variant="small"
-            color={theme.sub}
-            accessibilityLabel={t(paused ? 'reader.a11y.sessionTimePaused' : 'reader.a11y.sessionTime', { time: formatClock(elapsed) })}
-          >
-            {formatClock(elapsed)}{paused ? t('reader.paused') : ''}
-          </Text>
-          <Text variant="small" color={theme.sub}>{t('reader.pageOfTotal', { page: book.read, total: book.pages })}</Text>
-        </View>
-        {speed && !referenceReturn ? <Text variant="caption" color={theme.sub} style={{ marginTop: 4 }}>
-          {t('reader.pace', { n: formatNumber(Math.round(speed * 10) / 10, locale) })}
-          {remainingMin ? t(chapterPagesRemaining === undefined ? 'reader.paceRemaining.book' : 'reader.paceRemaining.chapter', { n: remainingMin }) : ''}
-        </Text> : null}
-        <PressableScale
-          onPress={() => setEditingReminder(position.current)}
-          style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}
-        >
-          <Text variant="small" color={theme.fg}>{reminder ? t('reader.reminder.edit') : t('reader.reminder.add')}</Text>
-        </PressableScale>
-      </View> : <View style={{ height: insets.bottom }} />}
+      <ReaderFooter
+        immersive={immersive}
+        theme={theme}
+        read={book.read}
+        pages={book.pages}
+        elapsed={elapsed}
+        paused={paused}
+        speed={speed}
+        remainingMin={remainingMin}
+        remainingIsChapter={chapterPagesRemaining !== undefined}
+        consultingReference={!!referenceReturn}
+        hasReminder={!!reminder}
+        onReminder={() => setEditingReminder(position.current)}
+      />
 
       <Slot name="reader.overlay" props={{ book, tools }} />
       <SettingsSheet open={sheet} bookId={book.id} format={book.format} onClose={() => setSheet(false)} />
