@@ -2,6 +2,7 @@ import { logFailure } from '@/core/diagnostics';
 import { docStore } from '@/data/docStore';
 import { localFileOf } from '@/data/server/files';
 import { COLL, applyPdfMeta } from '@/domain/actions';
+import { booksSnapshot } from '@/domain/books';
 import type { Book } from '@/domain/types';
 import { readPdfCover } from './job';
 
@@ -31,7 +32,7 @@ const saveTried = () => docStore.setMeta(TRIED_KEY, JSON.stringify([...(tried ??
 
 /** PDFs sem capa que têm o arquivo neste aparelho e ainda não foram tentados. */
 function pending(done: Set<string>): Book[] {
-  return docStore.snapshot<Book>(COLL.books).filter((b) => b.format === 'pdf' && !b.thumb && !done.has(b.id) && localFileOf(b).exists);
+  return booksSnapshot().filter((b) => b.format === 'pdf' && !b.thumb && !done.has(b.id) && localFileOf(b).exists);
 }
 
 async function run() {
