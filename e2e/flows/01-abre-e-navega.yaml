@@ -1,0 +1,16 @@
+# Abre o app limpo, passa pelos primeiros passos e visita as abas.
+# Os textos aceitam português, inglês e espanhol, então o teste não depende do idioma do aparelho.
+appId: app.lume.reader
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Pular primeiros passos|Skip first steps|Saltar primeros pasos"
+    optional: true
+- assertVisible: "Estante|Library|Estantería"
+- tapOn: "Estante|Library|Estantería"
+- assertVisible: "Importar livros|Import books|Importar libros"
+- tapOn: "Explorar|Explore"
+- tapOn: "Estatísticas|Stats|Statistics|Estadísticas"
+- tapOn: "Notas|Notes"
+- tapOn: "Início|Home|Inicio"

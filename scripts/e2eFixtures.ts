@@ -1,0 +1,91 @@
+/**
+ * Livros mínimos para os testes de ponta a ponta (e2e/): um EPUB, um PDF e um TXT pequenos e válidos.
+ * Uso: `npm run e2e:fixtures` (grava em e2e/fixtures). As funções são puras para o teste conferir que o
+ * próprio app consegue ler o que é gerado (test/e2eFixtures.test.ts).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { strToU8, zipSync } from 'fflate';
+
+export const E2E_TITLE = 'Lume E2E';
+
+const chapter = (n: number, words: string) => `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Capítulo ${n}</title></head>
+<body><h1>Capítulo ${n}</h1>${Array.from({ length: 30 }, (_, i) => `<p>${words} Parágrafo ${i + 1} do capítulo ${n}.</p>`).join('')}</body></html>`;
+
+export function buildEpub(): Uint8Array {
+  return zipSync(
+    {
+      // o "mimetype" precisa ser o primeiro e sem compressão
+      mimetype: [strToU8('application/epub+zip'), { level: 0 }],
+      'META-INF/container.xml': strToU8(
+        '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+      ),
+      'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="id">lume-e2e-epub</dc:identifier>
+    <dc:title>${E2E_TITLE} EPUB</dc:title>
+    <dc:creator>Equipe Lume</dc:creator>
+    <dc:language>pt-BR</dc:language>
+  </metadata>
+  <manifest>
+    <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+  </manifest>
+  <spine><itemref idref="c1"/><itemref idref="c2"/></spine>
+</package>`),
+      'OEBPS/nav.xhtml': strToU8(
+        '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="c1.xhtml">Capítulo 1</a></li><li><a href="c2.xhtml">Capítulo 2</a></li></ol></nav></body></html>',
+      ),
+      'OEBPS/c1.xhtml': strToU8(chapter(1, 'Era uma vez uma casa iluminada.')),
+      'OEBPS/c2.xhtml': strToU8(chapter(2, 'A saudade tinha cheiro de livro.')),
+    },
+    { level: 6 },
+  );
+}
+
+/** PDF de duas páginas com texto, escrito à mão (com a tabela xref correta). */
+export function buildPdf(): Uint8Array {
+  const objs: string[] = [];
+  const page = (contentId: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents ${contentId} 0 R /Resources << /Font << /F1 7 0 R >> >> >>`;
+  const stream = (text: string) => {
+    const s = `BT /F1 18 Tf 40 340 Td (${text}) Tj ET`;
+    return `<< /Length ${s.length} >>\nstream\n${s}\nendstream`;
+  };
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>';
+  objs[3] = page(5);
+  objs[4] = page(6);
+  objs[5] = stream('Lume E2E pagina um');
+  objs[6] = stream('Lume E2E pagina dois');
+  objs[7] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  objs[8] = `<< /Title (${E2E_TITLE} PDF) /Author (Equipe Lume) >>`;
+
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = out.length;
+    out += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xref = out.length;
+  out += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objs.length; i++) out += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  out += `trailer\n<< /Size ${objs.length} /Root 1 0 R /Info 8 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return strToU8(out);
+}
+
+export function buildTxt(): Uint8Array {
+  const body = Array.from({ length: 40 }, (_, i) => `Parágrafo ${i + 1}. A luz entrava pela janela e iluminava a estante.`).join('\n\n');
+  return strToU8(`${E2E_TITLE} TXT\n\n${body}\n`);
+}
+
+if (process.argv[1] && /e2eFixtures\.ts$/.test(process.argv[1])) {
+  const dir = path.resolve(__dirname, '..', 'e2e', 'fixtures');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lume-e2e.epub'), buildEpub());
+  fs.writeFileSync(path.join(dir, 'lume-e2e.pdf'), buildPdf());
+  fs.writeFileSync(path.join(dir, 'lume-e2e.txt'), buildTxt());
+  console.log(`Livros de teste em ${path.relative(process.cwd(), dir)}`);
+}

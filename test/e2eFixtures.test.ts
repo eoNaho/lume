@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseEpub } from '../src/data/books/epub';
+import { parsePdfInfo } from '../src/data/books/pdfInfo';
+import { sniffFormat } from '../src/data/books/sniff';
+import { decodeText, textToHtml } from '../src/data/books/txt';
+import { ZipFile } from '../src/data/books/zip';
+import { E2E_TITLE, buildEpub, buildPdf, buildTxt } from '../scripts/e2eFixtures';
+
+// os livros dos testes de ponta a ponta precisam abrir no próprio app; aqui o app os lê como faria no aparelho
+
+test('EPUB de teste: o app reconhece o formato e lê título, autor e capítulos', async () => {
+  const bytes = buildEpub();
+  assert.equal(sniffFormat('sem-nome', bytes.subarray(0, 100))?.ext, 'epub');
+  const zip = await ZipFile.open({ size: bytes.length, read: async (o, n) => bytes.subarray(o, o + n) });
+  const pkg = await parseEpub(zip);
+  assert.equal(pkg.title, `${E2E_TITLE} EPUB`);
+  assert.equal(pkg.author, 'Equipe Lume');
+  assert.equal(pkg.spine.length, 2);
+});
+
+test('PDF de teste: cabeçalho, título e páginas', () => {
+  const bytes = buildPdf();
+  assert.equal(sniffFormat('sem-nome', bytes.subarray(0, 100))?.ext, 'pdf');
+  const info = parsePdfInfo(bytes.subarray(0, 1024), bytes.subarray(Math.max(0, bytes.length - 4096)));
+  assert.equal(info.title, `${E2E_TITLE} PDF`);
+  assert.equal(info.pages, 2);
+});
+
+test('TXT de teste: vira parágrafos', () => {
+  const html = textToHtml(decodeText(buildTxt()));
+  assert.ok(html.startsWith(`<p>${E2E_TITLE} TXT</p>`));
+  assert.ok((html.match(/<p>/g) ?? []).length > 30);
+});

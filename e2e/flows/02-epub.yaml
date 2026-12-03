@@ -1,0 +1,19 @@
+# EPUB: importa, abre, confere o texto e liga "Só neste livro" nos ajustes.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn:
+    text: "Pular primeiros passos|Skip first steps|Saltar primeros pasos"
+    optional: true
+- runFlow:
+    file: subflows/importa-e-abre.yaml
+    env:
+      FILE: lume-e2e.epub
+      TITLE: Lume E2E EPUB
+- assertVisible: "Capítulo 1.*"
+- tapOn: "Ajustes de leitura|Reading settings|Ajustes de lectura"
+- assertVisible: "Só neste livro|This book only|Solo este libro"
+- tapOn: "Só neste livro|This book only|Solo este libro"
+- assertVisible: "Fonte, espaçamento.*|Font, spacing.*|Fuente, espaciado.*"
+- back
+- back

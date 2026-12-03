@@ -1,0 +1,19 @@
+# Importa ${FILE} (já copiado para Downloads pelo e2e/run.sh) pelo botão "+" da Estante
+# e abre o livro ${TITLE} no leitor.
+appId: app.lume.reader
+---
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Importar livros|Import books|Importar libros"
+# o seletor de arquivos do Android muda entre aparelhos: tenta a pasta Downloads se ela não abrir sozinha
+- tapOn:
+    text: "Downloads|Transferências|Descargas"
+    optional: true
+- tapOn: ${FILE}
+- extendedWaitUntil:
+    visible: "${TITLE}.*"
+    timeout: 15000
+- tapOn: "${TITLE}.*"
+- tapOn: "Começar a ler|Continuar leitura|Start reading|Keep reading|Empezar a leer|Continuar leyendo"
+- extendedWaitUntil:
+    visible: "Ajustes de leitura|Reading settings|Ajustes de lectura"
+    timeout: 15000
