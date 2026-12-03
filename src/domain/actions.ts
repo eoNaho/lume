@@ -25,6 +25,8 @@ export const COLL = {
   vocabulary: 'vocabulary',
   /** Progresso de leitura por livro (id = id do livro). Veja `progress.ts`. */
   progress: 'progress',
+  /** Ajustes de leitura "só neste livro" (id = id do livro). Veja `readerSettings.ts`. */
+  readerSettings: 'readerSettings',
   shelves: SMART_SHELVES_COLLECTION,
   discoverDismissed: 'discoverDismissed',
 } as const;

@@ -12,7 +12,7 @@ import { ReaderScreen } from './ReaderScreen';
  */
 export default defineModule({
   id: 'reader',
-  collections: [COLL.books, COLL.notes, COLL.sessions, COLL.bookmarks, COLL.readingReminders],
+  collections: [COLL.books, COLL.notes, COLL.sessions, COLL.bookmarks, COLL.readingReminders, COLL.readerSettings],
   screens: [{ name: 'Reader', component: ReaderScreen, animation: 'fade' }],
   formats: [
     { id: 'epub', label: 'EPUB', extensions: ['.epub'], Reader: EpubEngine },

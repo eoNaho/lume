@@ -55,6 +55,9 @@ export const readerEn: LocaleDict = {
 
   // Reading settings
   'reader.settings.title': 'Reading settings',
+  'reader.settings.perBook': 'This book only',
+  'reader.settings.perBookOn': 'Font, spacing, margins and zoom apply to this book only.',
+  'reader.settings.perBookOff': 'Settings apply to every book. Turn on to keep settings for this one.',
   'reader.settings.font': 'Font',
   'reader.settings.paragraph': 'Paragraph',
   'reader.settings.layout': 'Layout',

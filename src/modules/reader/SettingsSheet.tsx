@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, Switch, View } from 'react-native';
 import * as Brightness from 'expo-brightness';
 import { formatNumber, useLocale, useT } from '@/core/i18n';
-import { usePrefs } from '@/core/prefs';
 import { readerThemes } from '@/theme/tokens';
 import { MONO, SERIF } from '@/ui/fontFamilies';
 import { useTheme } from '@/theme/useTheme';
@@ -12,6 +11,7 @@ import { ProgressBar } from '@/ui/Progress';
 import { Text } from '@/ui/Text';
 import { Sheet } from '@/ui/Sheet';
 import type { BookFormat } from '@/domain/types';
+import { useReaderPrefs } from './useReaderPrefs';
 
 /** Só aqui, no leitor, a pessoa escolhe a família do texto. O resto do app usa a fonte padrão do sistema. */
 const FAMILIES = [
@@ -40,6 +40,8 @@ export const READER_MAX_ZOOM = 2.5;
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Livro aberto: os ajustes "só neste livro" ficam guardados nele. */
+  bookId: string;
   format: BookFormat;
 }
 
@@ -49,12 +51,11 @@ function step(value: number, delta: number, min: number, max: number, digits = 1
 }
 
 /** Painel que sobe de baixo com fonte, tamanho, zoom e tema de leitura. Tudo grava nas preferências. */
-export function SettingsSheet({ open, onClose, format }: Props) {
+export function SettingsSheet({ open, onClose, bookId, format }: Props) {
   const t = useT();
   const locale = useLocale();
   const { c, accent } = useTheme();
-  const prefs = usePrefs((s) => s.prefs);
-  const set = usePrefs((s) => s.set);
+  const { prefs, set, perBook, setPerBook } = useReaderPrefs(bookId);
   const [brightness, setBrightness] = useState<number | null>(null);
   const brightnessQueue = useRef<Promise<void>>(Promise.resolve());
   const brightnessChanged = useRef(false);
@@ -93,6 +94,13 @@ export function SettingsSheet({ open, onClose, format }: Props) {
   return (
     <Sheet open={open} title={t('reader.settings.title')} onClose={onClose}>
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="body" weight={700}>{t('reader.settings.perBook')}</Text>
+            <Text variant="small" color="dim">{t(perBook ? 'reader.settings.perBookOn' : 'reader.settings.perBookOff')}</Text>
+          </View>
+          <Switch accessibilityLabel={t('reader.settings.perBook')} value={perBook} onValueChange={(on) => void setPerBook(on)} />
+        </View>
         {reflows ? (
           <>
             <Text variant="label" color="faint" style={{ marginTop: 6 }}>{t('reader.settings.font')}</Text>

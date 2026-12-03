@@ -23,6 +23,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { edgePad } from '@/ui/layout';
 import { Text } from '@/ui/Text';
 import { formatClock, isPaused, newClock, ping, rebase, tick, type Clock } from './clock';
+import { useReaderPrefs } from './useReaderPrefs';
 import { NavigateSheet } from './NavigateSheet';
 import { ReadingContext, ReminderEditor } from './ReadingContext';
 import { SettingsSheet } from './SettingsSheet';
@@ -58,7 +59,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
   const latestHighlight = useMemo(() => lastHighlightFor(notes, bookId), [notes, bookId]);
   const allMarks = useDocs<Bookmark>(COLL.bookmarks);
   const sessions = useDocs<ReadingSession>(COLL.sessions);
-  const prefs = usePrefs((s) => s.prefs);
+  const { prefs } = useReaderPrefs(bookId);
   const [sheet, setSheet] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [tools, setTools] = useState<ReaderTools | null>(null);
@@ -349,7 +350,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
       </View> : <View style={{ height: insets.bottom }} />}
 
       <Slot name="reader.overlay" props={{ book, tools }} />
-      <SettingsSheet open={sheet} format={book.format} onClose={() => setSheet(false)} />
+      <SettingsSheet open={sheet} bookId={book.id} format={book.format} onClose={() => setSheet(false)} />
       {pendingSelect && !pendingHighlight ? (
         <SelectionSheet
           quote={pendingSelect.quote}

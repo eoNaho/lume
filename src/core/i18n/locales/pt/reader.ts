@@ -55,6 +55,9 @@ export const readerPt = {
 
   // Ajustes de leitura
   'reader.settings.title': 'Ajustes de leitura',
+  'reader.settings.perBook': 'Só neste livro',
+  'reader.settings.perBookOn': 'Fonte, espaçamento, margem e zoom valem só para este livro.',
+  'reader.settings.perBookOff': 'Os ajustes valem para todos os livros. Ligue para guardar ajustes só deste.',
   'reader.settings.font': 'Fonte',
   'reader.settings.paragraph': 'Parágrafo',
   'reader.settings.layout': 'Layout',
