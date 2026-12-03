@@ -1,6 +1,6 @@
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { translate } from '@/core/i18n';
-import { arrowRightIconSvg, cardBackdropSvg, queueShelfSvg } from '../art';
+import { arrowRightIconSvg, neutralCardBackdropSvg, queueShelfSvg } from '../art';
 import { WIDGET_FONTS, queueLayout } from '../layout';
 import type { WidgetBundle, WidgetSizeProps } from '../types';
 
@@ -18,7 +18,7 @@ export function QueueWidget({ queue, locale, theme: t, width = 336, height = 108
       style={{ width: 'match_parent', height: 'match_parent', borderRadius: layout.radius, overflow: 'hidden' }}
     >
       <SvgWidget
-        svg={cardBackdropSvg(width, height, t, 0.34, 0.72, layout.radius)}
+        svg={neutralCardBackdropSvg(width, height, t, layout.radius)}
         style={{ width: 'match_parent', height: 'match_parent' }}
       />
 

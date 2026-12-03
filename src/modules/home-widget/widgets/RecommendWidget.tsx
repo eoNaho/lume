@@ -1,6 +1,6 @@
 import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { translate } from '@/core/i18n';
-import { arrowRightIconSvg, bookPagesEdgeSvg, cardBackdropSvg, recommendScenicCoverSvg } from '../art';
+import { arrowRightIconSvg, bookPagesEdgeSvg, neutralCardBackdropSvg, recommendScenicCoverSvg } from '../art';
 import { WIDGET_FONTS, recommendLayout } from '../layout';
 import { isValidImageUri, type WidgetBundle, type WidgetSizeProps } from '../types';
 
@@ -31,7 +31,7 @@ export function RecommendWidget({
       style={{ width: 'match_parent', height: 'match_parent', borderRadius: layout.radius, overflow: 'hidden' }}
     >
       <SvgWidget
-        svg={cardBackdropSvg(width, height, t, 0.78, 0.45, layout.radius)}
+        svg={neutralCardBackdropSvg(width, height, t, layout.radius)}
         style={{ width: 'match_parent', height: 'match_parent' }}
       />
 

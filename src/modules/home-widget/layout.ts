@@ -38,10 +38,10 @@ export function readingLayout(w: number, h: number): ReadingLayout {
   const padX = compact ? 12 : expanded ? 18 : 15;
   const padY = compact ? 10 : expanded ? 16 : 13;
   const gap = compact ? 10 : 14;
-  const coverH = Math.round(clamp(h - padY * 2, 58, expanded ? 156 : 134));
-  const coverW = Math.round(clamp(coverH * 0.67, 42, expanded ? 104 : 88));
+  const coverH = Math.max(0, Math.round(Math.min(h - padY * 2, expanded ? 156 : 134)));
+  const coverW = Math.max(0, Math.round(Math.min(coverH * 0.67, w * 0.3, expanded ? 104 : 88)));
   const playSize = compact ? 28 : expanded ? 40 : 36;
-  const barW = Math.round(clamp(w - padX * 2 - coverW - 10 - gap - 44, 64, 240));
+  const barW = Math.max(0, Math.min(240, Math.round(w - padX * 2 - coverW - 10 - gap - 44)));
   return {
     mode,
     radius: compact ? 20 : 26,
@@ -77,8 +77,8 @@ export function goalLayout(w: number, h: number): GoalLayout {
   const horizontal = w > h * 1.32 && h < 145;
   const minSide = Math.min(w, h);
   const ringSize = horizontal
-    ? Math.round(clamp(h - 24, 52, 86))
-    : Math.round(clamp(minSide * 0.56, 60, 118));
+    ? Math.max(0, Math.round(Math.min(h - 24, w * 0.35, 86)))
+    : Math.max(0, Math.round(Math.min(minSide * 0.48, h - 70, 118)));
   return {
     orientation: horizontal ? 'horizontal' : 'vertical',
     radius: minSide < 110 ? 20 : 26,
@@ -134,8 +134,8 @@ export function queueLayout(w: number, h: number): QueueLayout {
   const padX = w < 220 ? 12 : 16;
   const padTop = showHeader ? (h >= 140 ? 14 : 10) : 6;
   const arrowSize = h < 90 ? 30 : 36;
-  const shelfW = Math.max(96, Math.round(w - padX * 2 - arrowSize - 12));
-  const shelfH = Math.round(clamp(h - (showHeader ? padTop + 22 : padTop + 4), 48, 132));
+  const shelfW = Math.max(0, Math.round(w - padX * 2 - arrowSize - 12));
+  const shelfH = Math.max(0, Math.min(132, Math.round(h - (showHeader ? padTop + 22 : padTop + 4))));
   return {
     radius: h < 92 ? 20 : 24,
     padX,
@@ -172,8 +172,8 @@ export function recommendLayout(w: number, h: number): RecommendLayout {
   const mode = compact ? 'compact' : expanded ? 'expanded' : 'standard';
   const padX = compact ? 12 : expanded ? 18 : 16;
   const padY = compact ? 10 : expanded ? 16 : 14;
-  const coverH = Math.round(clamp(h - (compact ? 10 : 12), 70, expanded ? 188 : 152));
-  const coverW = Math.round(clamp(coverH * 0.67, 52, expanded ? 122 : 102));
+  const coverH = Math.max(0, Math.round(Math.min(h - padY, expanded ? 188 : 152)));
+  const coverW = Math.max(0, Math.round(Math.min(coverH * 0.67, w * 0.3, expanded ? 122 : 102)));
   return {
     mode,
     radius: compact ? 20 : 26,

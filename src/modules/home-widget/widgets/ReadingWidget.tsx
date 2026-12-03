@@ -8,7 +8,7 @@ import {
   playIconSvg,
   proceduralCoverSvg,
   progressBarSvg,
-  readingWaveBackdropSvg,
+  neutralCardBackdropSvg,
 } from '../art';
 import { WIDGET_FONTS, readingLayout } from '../layout';
 import { isValidImageUri, type WidgetBundle, type WidgetSizeProps } from '../types';
@@ -37,7 +37,7 @@ export function ReadingWidget({
       style={{ width: 'match_parent', height: 'match_parent', borderRadius: layout.radius, overflow: 'hidden' }}
     >
       <SvgWidget
-        svg={readingWaveBackdropSvg(width, height, t, layout.radius, layout.coverW)}
+        svg={neutralCardBackdropSvg(width, height, t, layout.radius)}
         style={{ width: 'match_parent', height: 'match_parent' }}
       />
 

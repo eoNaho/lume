@@ -170,3 +170,19 @@ test('layout responsivo dos 7 widgets adapta orientação, contagem e densidade 
   assert.equal(monthStatsLayout(320, 110).barCount, 7);
   assert.equal(monthStatsLayout(180, 180).mode, 'tall');
 });
+
+test('widgets compactos mantêm capas, anel e estante dentro do espaço disponível', () => {
+  for (const [width, height] of [[120, 60], [170, 80], [220, 96], [336, 168]]) {
+    const reading = readingLayout(width, height);
+    const recommendation = recommendLayout(width, height);
+    const goal = goalLayout(width, height);
+    const queue = queueLayout(width, height);
+    assert.ok(reading.coverH <= height - 2 * reading.padY);
+    assert.ok(reading.coverW <= width * 0.3 + 1);
+    assert.ok(recommendation.coverH <= height - recommendation.padY);
+    assert.ok(recommendation.coverW <= width * 0.3 + 1);
+    assert.ok(goal.ringSize <= Math.min(width, height));
+    assert.ok(queue.shelfW + 2 * queue.padX + queue.arrowSize + 12 <= width);
+    assert.ok(queue.shelfH <= height);
+  }
+});
