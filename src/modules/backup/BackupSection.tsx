@@ -8,7 +8,7 @@ import { countDocs, parseBackup } from '@/data/backup';
 import { docStore } from '@/data/docStore';
 import { CSV_SOURCES, importLibraryCsv, type CsvSource } from '@/data/importCsv';
 import type { Book } from '@/domain/types';
-import { COLL } from '@/domain/actions';
+import { COLL, importKindleClippings } from '@/domain/actions';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { Reveal } from '@/ui/Screen';
@@ -108,6 +108,26 @@ export function BackupSection() {
     }
   };
 
+  const importKindle = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
+      if (res.canceled || !res.assets?.[0]) return;
+      const picked = new File(res.assets[0].uri);
+      const text = await picked.text().finally(() => {
+        if (picked.exists) picked.delete();
+      });
+      const r = await importKindleClippings(text);
+      toast.show(t('backup.kindle.done', { n: r.added, dup: r.duplicates }));
+      if (r.missing.length) Alert.alert(t('backup.kindle.missingTitle'), t('backup.kindle.missing', { list: r.missing.slice(0, 15).join('\n') }));
+    } catch (e) {
+      fail(t('backup.kindleError'), e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Reveal i={6} style={{ gap: 10, marginTop: 8 }}>
       <Text variant="label" color="faint">{t('backup.title')}</Text>
@@ -126,6 +146,8 @@ export function BackupSection() {
               variant="ghost" onPress={() => void importCsv(source)} />
           ))}
         </View>
+        <Text variant="small" color="dim">{t('backup.kindle.hint')}</Text>
+        <Button label={t('backup.kindle.import')} icon="note" variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => void importKindle()} />
       </View>
       {AUTOMATIC_BACKUP_AVAILABLE ? <View style={{ borderRadius: 20, padding: 14, backgroundColor: c.surface2, gap: 10 }}>
         <Text variant="title">{t('backup.auto.title')}</Text>

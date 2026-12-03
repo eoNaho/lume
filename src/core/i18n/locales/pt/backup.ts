@@ -26,6 +26,13 @@ export const backupPt = {
   'backup.csv.done': ({ n, skipped }) =>
     `${n} ${Number(n) === 1 ? 'livro importado' : 'livros importados'}${Number(skipped) > 0 ? ` · ${skipped} ${Number(skipped) === 1 ? 'pulado' : 'pulados'}` : ''}`,
   'backup.csvError': 'Não deu para importar a planilha',
+  'backup.kindle.hint': 'Destaques do Kindle: copie o arquivo "My Clippings.txt" (pasta documents do Kindle) e importe. Só entram os livros que já estão na estante.',
+  'backup.kindle.import': 'Importar destaques do Kindle',
+  'backup.kindle.done': ({ n, dup }) =>
+    `${n} ${Number(n) === 1 ? 'destaque importado' : 'destaques importados'}${Number(dup) > 0 ? ` · ${dup} já ${Number(dup) === 1 ? 'existia' : 'existiam'}` : ''}`,
+  'backup.kindle.missingTitle': 'Livros que não estão na estante',
+  'backup.kindle.missing': ({ list }) => `Estes livros do Kindle não foram encontrados na estante. Importe os arquivos deles e tente de novo:\n\n${list}`,
+  'backup.kindleError': 'Não deu para importar os destaques',
   'backup.auto.title': 'Backup automático',
   'backup.auto.hint': 'O Android agenda a cópia quando o intervalo passa. O Lume também verifica ao abrir. Quem tem acesso à pasta pode ler os arquivos JSON.',
   'backup.auto.last': ({ date }) => `Último backup em ${date}`,

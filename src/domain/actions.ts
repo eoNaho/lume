@@ -4,6 +4,7 @@ import { events } from '@/core/events';
 import { dayKey, uid } from '@/core/date';
 import { canMoveCollection, collectionPath } from './collections';
 import { mergeBookMeta, type MetaPatch } from './meta';
+import { parseClippings, planClippings } from '@/data/importClippings';
 import { finishedAtFor, mergeProgress, type ReadingProgress } from './progress';
 import { planSamplePurge } from './sampleData';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
@@ -200,6 +201,18 @@ export async function saveWord(input: Pick<VocabWord, 'word' | 'definition' | 'b
 
 export function removeWord(id: string) {
   return docStore.remove(COLL.vocabulary, id);
+}
+
+/**
+ * Destaques e notas do Kindle ("My Clippings.txt"). Só entram os livros que já estão na estante;
+ * reimportar o mesmo arquivo não duplica. Devolve quantas notas entraram, quantas já existiam e os títulos sem livro.
+ */
+export async function importKindleClippings(text: string) {
+  const plan = planClippings(parseClippings(text), currentBooks(), docStore.snapshot<Note>(COLL.notes));
+  const now = Date.now();
+  const notes: Note[] = plan.notes.map((n, i) => ({ id: uid('n_'), createdAt: now + i, ...n }));
+  await docStore.writeBatch(notes.map((doc) => ({ collection: COLL.notes, doc })));
+  return { added: notes.length, duplicates: plan.duplicates, missing: plan.missing };
 }
 
 export async function addNote(input: Pick<Note, 'bookId' | 'kind' | 'quote' | 'page' | 'chapter' | 'text' | 'color' | 'pdfRange'>) {
