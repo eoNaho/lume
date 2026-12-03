@@ -3,6 +3,12 @@ import type { Dict } from '../../types';
 /** Placar entre perfis. */
 export const rankingPt = {
   'ranking.title': 'Placar',
+  'ranking.feedTitle': 'Sua atividade',
+  'ranking.feedHint': 'Leituras, recomendações e atividade do servidor',
+  'ranking.personal': 'Suas leituras recentes',
+  'ranking.personalEmpty': 'Suas leituras recentes aparecem aqui.',
+  'ranking.recommendations': 'Sugestões para você',
+  'ranking.recommendationsEmpty': 'Visite Explorar para encontrar recomendações.',
   'ranking.period.week': '7 dias',
   'ranking.period.month': 'Mês',
   'ranking.period.year': 'Ano',

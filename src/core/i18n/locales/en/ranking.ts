@@ -3,6 +3,12 @@ import type { LocaleDict } from '../../core';
 /** Placar entre perfis. */
 export const rankingEn: LocaleDict = {
   'ranking.title': 'Leaderboard',
+  'ranking.feedTitle': 'Your activity',
+  'ranking.feedHint': 'Reading, recommendations and server activity',
+  'ranking.personal': 'Your recent reading',
+  'ranking.personalEmpty': 'Your recent reading appears here.',
+  'ranking.recommendations': 'Suggestions for you',
+  'ranking.recommendationsEmpty': 'Visit Explore to find recommendations.',
   'ranking.period.week': '7 days',
   'ranking.period.month': 'Month',
   'ranking.period.year': 'Year',

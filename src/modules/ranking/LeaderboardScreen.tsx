@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { useNav } from '@/core/routes';
 import { useT } from '@/core/i18n';
 import { useServer } from '@/data/server/session';
 import { useServerQuery } from '@/data/server/useQuery';
+import { docStore } from '@/data/docStore';
+import { createOfflineFeedCache } from '@/data/discover/offlineCache';
+import type { RecommendedBook } from '@/data/discover/types';
+import { useBooks } from '@/domain/books';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
+import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
@@ -26,6 +31,14 @@ export function LeaderboardScreen() {
   const t = useT();
   const { c, accent } = useTheme();
   const token = useServer((s) => s.token);
+  const books = useBooks();
+  const [recommendations, setRecommendations] = useState<RecommendedBook[]>([]);
+  useEffect(() => {
+    let active = true;
+    void createOfflineFeedCache(docStore, 0).readLatest().then((items) => { if (active) setRecommendations(items.slice(0, 3)); });
+    return () => { active = false; };
+  }, []);
+  const recentBooks = [...books].filter((book) => book.lastReadAt).sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0)).slice(0, 3);
   const [pi, setPi] = useState(0);
   const period = PERIODS[pi];
   const ago = (at: number) => {
@@ -51,6 +64,20 @@ export function LeaderboardScreen() {
         <Text variant="display" size={38}>{t('ranking.title')}</Text>
       </Reveal>
 
+      <Text variant="label" color="faint">{t('ranking.personal')}</Text>
+      {recentBooks.length ? recentBooks.map((book) => (
+        <PressableScale key={book.id} accessibilityLabel={book.title} onPress={() => nav.navigate('BookDetail', { bookId: book.id })} style={{ padding: 14, borderRadius: 16, backgroundColor: c.surface2 }}>
+          <Text variant="body" weight={700}>{book.title}</Text>
+          <Text variant="small" color="dim">{book.author} · {ago(book.lastReadAt!)}</Text>
+        </PressableScale>
+      )) : <Text variant="small" color="dim">{t('ranking.personalEmpty')}</Text>}
+      <Text variant="label" color="faint" style={{ marginTop: 8 }}>{t('ranking.recommendations')}</Text>
+      {recommendations.length ? recommendations.map((book) => (
+        <View key={book.id} style={{ padding: 14, borderRadius: 16, backgroundColor: c.surface2 }}>
+          <Text variant="body" weight={700}>{book.title}</Text>
+          <Text variant="small" color="dim">{book.author}</Text>
+        </View>
+      )) : <Text variant="small" color="dim">{t('ranking.recommendationsEmpty')}</Text>}
       {!token ? (
         <Text variant="body" color="dim">{t('ranking.loginHint')}</Text>
       ) : (
@@ -94,6 +121,7 @@ export function LeaderboardScreen() {
           </View>
 
           <Text variant="label" color="faint" style={{ marginTop: 12 }}>{t('ranking.recent')}</Text>
+          {feed.error ? <Text variant="small" color="accent">{feed.error}</Text> : null}
           <View style={{ gap: 8 }}>
             {(feed.data?.items ?? []).map((it) => (
               <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: c.surface2 }}>

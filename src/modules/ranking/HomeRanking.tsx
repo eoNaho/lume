@@ -19,7 +19,6 @@ export function HomeRanking() {
   const token = useServer((s) => s.token);
   const q = useServerQuery(() => fetchLeaderboard('week'), []);
   const entries = q.data?.entries ?? [];
-  if (!token || entries.length < 2) return null;
   const me = entries.find((e) => e.me);
 
   return (
@@ -32,10 +31,11 @@ export function HomeRanking() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="trophy" size={18} color={c.dim} />
-            <Text variant="title" size={17}>{t('ranking.weekTitle')}</Text>
+            <Text variant="title" size={17}>{t('ranking.feedTitle')}</Text>
           </View>
           {me ? <Text variant="small" color="dim">{t('ranking.youRank', { rank: me.rank })}</Text> : null}
         </View>
+        {!token || entries.length === 0 ? <Text variant="small" color="dim">{t('ranking.feedHint')}</Text> : null}
         {entries.slice(0, 3).map((e) => (
           <View key={e.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text variant="small" color="dim" style={{ width: 16 }}>{e.rank}</Text>

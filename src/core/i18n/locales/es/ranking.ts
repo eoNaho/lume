@@ -3,6 +3,12 @@ import type { Dict } from '../../types';
 /** Placar entre perfis. */
 export const rankingEs = {
   'ranking.title': 'Clasificación',
+  'ranking.feedTitle': 'Tu actividad',
+  'ranking.feedHint': 'Lecturas, recomendaciones y actividad del servidor',
+  'ranking.personal': 'Tus lecturas recientes',
+  'ranking.personalEmpty': 'Tus lecturas recientes aparecen aquí.',
+  'ranking.recommendations': 'Sugerencias para ti',
+  'ranking.recommendationsEmpty': 'Visita Explorar para encontrar recomendaciones.',
   'ranking.period.week': '7 días',
   'ranking.period.month': 'Mes',
   'ranking.period.year': 'Año',

@@ -17,6 +17,11 @@ export function createOfflineFeedCache(store: Store, ttl: number, now = Date.now
     } catch { return {}; }
   };
   return {
+    async readLatest(): Promise<RecommendedBook[]> {
+      const entries = Object.values(await load()).filter((entry) => entry && Array.isArray(entry.items));
+      entries.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+      return (entries[0]?.items ?? []).filter((item) => item && typeof item.title === 'string' && typeof item.author === 'string');
+    },
     async read(key: string, freshOnly = false): Promise<RecommendedBook[]> {
       const entry = (await load())[key];
       if (!entry || (freshOnly && (!Number.isFinite(entry.at) || now() - entry.at >= ttl))) return [];
