@@ -20,7 +20,9 @@ function Tabs() {
   return (
     <Tab.Navigator
       tabBar={(props) => <FloatingTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}
+      // aba escondida não re-renderiza: virar a página muda o progresso, e a Estante/Início por baixo do leitor
+      // não precisam se redesenhar a cada página. Ao voltar, a tela lê o estado atual.
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg }, freezeOnBlur: true }}
     >
       {tabs.map((tab) => (
         <Tab.Screen key={tab.name} name={tab.name} options={{ title: tab.titleKey ? t(tab.titleKey) : tab.title }}>
@@ -49,7 +51,7 @@ export function AppShell() {
 
   return (
     <NavigationContainer theme={navTheme}>
-      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, freezeOnBlur: true }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         {screens.map((s) => (
           <Stack.Screen key={s.name} name={s.name} options={{ animation: s.animation ?? 'slide_from_right' }}>
