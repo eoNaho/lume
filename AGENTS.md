@@ -7,6 +7,7 @@ App de leitura em React Native + Expo (TypeScript). A arquitetura é **modular**
 1. **Módulo nunca importa outro módulo.** Ele importa de `@/core`, `@/data`, `@/domain` e `@/ui`. Para falar com outro módulo, use **slots** (`<Slot name=... />`), **eventos** (`@/core/events`) ou navegação por nome de rota.
 2. **Navegação não é escrita à mão.** Abas e telas vêm de `tabs` e `screens` no manifesto do módulo. Não edite `AppShell.tsx` para adicionar tela.
 3. **Dados via coleções.** Leia com `useDocs<T>('colecao')`, escreva com `docStore.put(...)` ou, melhor, com uma função em `src/domain/actions.ts`. Declare a coleção em `collections` do módulo. Nunca grave direto no SQLite.
+   **Livros são exceção na leitura:** use `useBooks()` / `useBook(id)` / `booksSnapshot()` de `@/domain/books`, nunca `useDocs<Book>('books')`. O progresso de leitura mora na coleção `progress` e só esses hooks o aplicam; lido direto, o livro mostra a página errada. Grave progresso só com `setProgress`/`setFinished`.
 4. **Estilo só por tokens.** Cores vêm de `useTheme()` (`c.bg`, `c.surface2`, `accent`...). Nenhum hex solto em tela, para o AMOLED e o tema claro continuarem funcionando. Exceção: cores de capa e dados de exemplo.
 5. **Movimento só pelo vocabulário** de `@/ui/motion` (`rise`, `drop`, `slideIn`, `FlipIn`...) e `Reveal`. Todos respeitam "reduzir movimento".
 6. **Todo botão só com ícone leva `label`** (acessibilidade). Alvo de toque mínimo de 44 px.
@@ -18,6 +19,8 @@ npx expo install <pacote>   # sempre este, nunca npm install direto (resolve ver
 npx expo start              # servidor de desenvolvimento
 npx tsc --noEmit            # typecheck do app (rode antes de terminar qualquer tarefa)
 npm test                    # testes em Node do código sem React Native (src/data/books, markdown, plano do lembrete)
+npm run lint                # Biome; a CI roda junto com typecheck e testes
+npm run e2e                 # Maestro num Android conectado (veja e2e/README.md); mudou texto de botão? confira os fluxos
 (cd server && npm test)     # se mexer no servidor; mudou a API? atualize src/data/server e os testes
 ```
 
@@ -46,6 +49,10 @@ Antes de usar qualquer API do Expo ou do React Native, confira a versão em `pac
 - Migrações do banco do servidor ficam em `server/src/db.ts` como lista: **nunca edite uma antiga**, acrescente no fim.
 - Coleção nova no app **não** precisa de nada no servidor (tabela `docs` genérica). Só o que o servidor entende (`sessions`, `books.finishedAt`, `settings`) tem projeção em `server/src/routes/sync.ts`.
 - O caminho do arquivo do livro é **por aparelho** e não é sincronizado; `Book.uri` guarda só o nome original.
+
+## Erros em segundo plano
+
+- Tarefa que roda sozinha (agendar, sincronizar, widget, gerar capa...) não engole o erro com `.catch(() => {})`: use `.catch(logFailure('área'))` de `@/core/diagnostics`. A falha não incomoda a pessoa, mas aparece no diagnóstico. `.catch(() => {})` só para o que é esperado e sem importância (compartilhar cancelado, háptico), com um comentário.
 
 ## Leitores e arquivos
 

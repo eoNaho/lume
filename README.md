@@ -133,25 +133,26 @@ No Android, o widget **Lume** mostra o livro em andamento e os minutos da meta d
 | Buscar na biblioteca | `search` | encontre grifos, anotações, palavras salvas e passagens nos EPUBs, TXT de até 8 MiB e PDFs de até 40 MiB com camada de texto baixados no aparelho |
 | Adicionar por ISBN | `isbn-scan` | leia o código de barras ou digite o ISBN. Cadastre a edição da Open Library e anexe o arquivo nos detalhes do livro |
 | Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |
-| Leitura | `reader` | **EPUB**, **PDF**, **CBZ** e **TXT**. Reabre onde parou, salva marcadores e estima o tempo restante com base nas sessões. EPUB e TXT oferecem Literata, Atkinson Hyperlegible, entrelinha, justificação e hifenização |
+| Leitura | `reader` | **EPUB**, **PDF**, **CBZ** e **TXT**. Reabre onde parou, salva marcadores e estima o tempo restante com base nas sessões. EPUB e TXT oferecem Literata, Atkinson Hyperlegible, entrelinha, justificação e hifenização. **Só neste livro** guarda fonte, espaçamentos, margem e zoom de um livro sem mudar os outros |
 | Da última vez… | `reader` | lembrete opcional por livro, posição e último grifo na reabertura. O lembrete entra no backup JSON e sincroniza com a conta |
 | Coleção | `collections` | modo **Lidos** (por ano) e **Coleções**: criar subcoleções, mover, renomear e excluir. Os livros continuam na estante ao excluir uma coleção |
 | Estatísticas | `stats` | anel da meta anual, meta semanal, barras da semana, recorde, gêneros, resumo do ano e conquistas |
-| Notas | `notes` | grifos e anotações, exportação em Markdown pela tela do livro e compartilhamento de citações como imagem |
+| Notas | `notes` | grifos e anotações, exportação em Markdown pela tela do livro e compartilhamento de citações como imagem. Destaques do Kindle entram pelo Backup |
 | Dicionário e vocabulário | `dictionary` | consulte palavras selecionadas no leitor com dicionários importados de arquivo ou link para uso offline, ou pelo Dicionário Aberto e Wiktionary. Salve palavras no vocabulário |
 | Resenha | `review` | escreva uma resenha pessoal nos detalhes do livro. Ela entra no backup e pode sincronizar com a conta |
 | Leitura em voz alta | `read-aloud` | ouça o texto de EPUB, PDF com texto e TXT com a voz do sistema. Ajuste velocidade, idioma e temporizador |
 | Quero ler | `quero-ler` | marque livros que ainda quer começar e sorteie o próximo no Início |
 | Ajustes | `settings` | tema AMOLED/Escuro/Claro/Sistema, cor de destaque, metas (dia, semana, ano) |
 | Temas | `themes` | escolha um tema pronto, crie o seu ou importe um pacote de tema |
-| Atualizações | `updates` | consulte versões do APK oficial no GitHub e veja as notas da versão. Na versão de desenvolvimento atual, o Lume baixa o APK e abre o instalador do Android |
+| Atualizações | `updates` | consulte versões do APK oficial no GitHub e veja as notas da versão. Na versão de desenvolvimento atual, o Lume baixa o APK e abre o instalador do Android. O registro de erros pode virar uma issue no GitHub ou ser enviado ao seu servidor (**Enviar ao meu servidor**, só quando você toca) |
 | Diagnóstico da biblioteca | `library-diagnostics` | arquivos ausentes e órfãos, possíveis duplicados, uso do espaço por coleção e reindexação dos livros |
-| Backup | `backup` | exportar e restaurar os dados em JSON, agendar cópias em uma pasta no Android e importar livros de CSV do Goodreads, Calibre, StoryGraph e Hardcover |
+| Backup | `backup` | exportar e restaurar os dados em JSON, agendar cópias em uma pasta no Android e importar livros de CSV do Goodreads, Calibre, StoryGraph e Hardcover e destaques do Kindle (`My Clippings.txt`, só dos livros que já estão na estante; reimportar não duplica) |
 | Dados online | `online-metadata` | opcional e **desligado por padrão**: com a opção ligada nos Ajustes, um botão na tela do livro completa páginas, gênero e capa pela Open Library (só preenche o que está vazio; só envia título e autor ao tocar) |
 | Lembretes | `reminder` | avisos opcionais para a meta diária, retomar um livro após sete dias e fechar a meta semanal no domingo |
-| Servidor | `admin` | só para administradores: convites, pessoas, espaço e backups pelo celular |
-| Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização |
-| Arquivos | `files` | importe EPUB, PDF, CBZ e TXT do aparelho. No Android, use **Abrir com Lume** para EPUB, PDF e CBZ. Envie ou baixe o arquivo na tela do livro |
+| Servidor | `admin` | só para administradores: convites, pessoas, espaço, backups e diagnósticos recebidos pelo celular |
+| Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização, link OPDS e senha do KOReader |
+| Arquivos | `files` | importe EPUB, PDF, CBZ e TXT do aparelho, ou use **Abrir com Lume** em outro app (o formato é reconhecido pelo conteúdo quando o nome não ajuda). Envie ou baixe o arquivo na tela do livro |
+| Capas de PDF | `pdf-covers` | em segundo plano, desenha a primeira página dos PDFs que entram sem capa e lê título e autor de verdade (inclusive metadados compactados). Só preenche o que falta |
 | Baixar livros | `server-library` | catálogo compartilhado e fontes habilitadas pelo servidor, com download para a estante e leitura offline |
 | Placar | `ranking` | horas por pessoa (7 dias, mês, ano, tudo), sequência e livros terminados, top 3 no Início |
 
@@ -232,6 +233,8 @@ O mesmo vale para uma aba nova (`tabs`), uma tela (`screens`) ou um formato de l
 - **Quando sincroniza**: 2,5 s depois de uma mudança, ao voltar ao primeiro plano e a cada 60 s.
 - **Conflito**: vence a gravação mais recente (last-write-wins). Uma edição local sempre recebe data maior que a última versão conhecida, mesmo com o relógio do aparelho atrasado.
 - **Exclusão**: vira um "tombstone" que também chega à nuvem.
+- **Progresso de leitura** fica na coleção `progress` (um documento por livro), separado do `Book`. Virar a página não regrava o livro, então ler num aparelho não apaga uma edição de título ou capa feita em outro. As telas leem o livro já com o progresso aplicado por `useBooks`/`useBook`/`booksSnapshot` (`src/domain/books.ts`); vale o `lastReadAt` mais recente, o que mantém aparelhos com versões antigas compatíveis. Progresso não gera aviso de conflito: vence a página mais recente.
+- **Ajustes "só neste livro"** ficam na coleção `readerSettings` e sincronizam como o resto.
 
 ### Servidor próprio
 
@@ -247,7 +250,9 @@ O backend fica em `server/` (Fastify + SQLite, um contêiner) e fala com o app p
 
 **Baixar livros:** na **Estante**, toque na nuvem. Em **Catálogo**, baixe os livros que já estão no servidor. Em **Fontes**, escolha uma fonte habilitada — incluindo Z-Library quando configurada — e toque no livro; o servidor o adiciona ao catálogo compartilhado e envia o arquivo para o celular. A configuração da conta Z-Library fica no [guia do servidor](server/README.md#catálogo-e-fontes-de-livros). Para compartilhar um arquivo seu, abra seus detalhes e toque em **Publicar no catálogo do servidor**.
 
-**Leitores OPDS:** habilite `LUME_OPDS_SERVER=true` para acessar o catálogo compartilhado em `/opds` pelo KOReader e outros leitores. Use HTTPS e as credenciais da conta Lume. Veja a [configuração do catálogo OPDS](server/README.md#catálogo-opds-leitores-de-terceiros).
+**Leitores OPDS:** habilite `LUME_OPDS_SERVER=true` e gere um link em **Ajustes → Conta e servidor → Acesso OPDS** para abrir o catálogo compartilhado no KOReader e outros leitores. Use HTTPS. Veja a [configuração do catálogo OPDS](server/README.md#catálogo-opds-leitores-de-terceiros).
+
+**KOReader:** o servidor também sincroniza o progresso com o KOReader (Kobo, Kindle com KOReader...). Defina uma senha só para o KOReader em **Ajustes → Conta e servidor → Sincronizar com o KOReader** e use `https://<servidor>/kosync` no KOReader. O progresso do KOReader vem para o Lume em todos os formatos; do Lume para o KOReader, só em PDF e CBZ (no EPUB o KOReader usa uma posição interna que o Lume não tem). Detalhes no [guia do servidor](server/README.md#sincronização-com-o-koreader-kosync).
 
 **Sem servidor:** o app funciona 100% local; a sincronização só liga depois do login.
 
@@ -258,7 +263,7 @@ Para outro backend, implemente `SyncAdapter` (`src/data/sync/types.ts`, são 3 m
 O leitor cuida da moldura (barra, progresso, ajustes, tempo de leitura) e entrega o conteúdo ao motor do formato do livro. Um motor é um componente que recebe `ReaderEngineProps` e é registrado em `formats` no módulo `reader`. Os motores ficam em `src/modules/reader/engines/`; o que não depende de React Native (zip, EPUB, HTML) fica em `src/data/books/` e tem testes em Node.
 
 - **EPUB** (`EpubEngine`): lê o zip sem carregar o arquivo inteiro, junta capítulo a capítulo num HTML com imagens e CSS embutidos e mostra numa WebView. O tema e a fonte do app vencem o estilo do livro. A posição vem do tamanho dos capítulos (páginas são estimadas, ~1.800 caracteres). Selecionar um trecho abre traduzir, ouvir, copiar, procurar, definir ou grifar. Toque no centro esconde a moldura; nas bordas vira a página. Notas de rodapé sobem numa folha quando o destino tem texto.
-- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 200 MB por PDF. Zoom, rolo contínuo e corte de margens nos ajustes; pinça na página.
+- **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 200 MB por PDF. Até 12 MB o arquivo vai para a WebView em pedaços (sem travar a tela); acima disso a WebView lê o `file://`. Zoom, rolo contínuo e corte de margens nos ajustes; pinça na página. A capa e os metadados vêm do módulo `pdf-covers`.
 - **CBZ** (`CbzEngine`): lê as imagens do zip sob demanda, com as duas seguintes já preparadas. O botão no canto alterna quadrinho (→) e mangá (←).
 - **TXT** (`TxtEngine`): lê texto simples com as preferências de fonte e tema do leitor, grifos e leitura em voz alta.
 
@@ -269,13 +274,14 @@ Novo formato = novo componente + um item em `formats`; nada mais muda.
 - **CBR** com compressão RAR (a maioria) ainda precisa ser convertido para CBZ. CBR que é zip disfarçado, ou RAR 4 só com arquivos armazenados, abre. RAR5 não.
 - **PDF grande** (acima de 200 MB) não abre. Até 12 MB o arquivo vai embutido; acima disso a WebView lê o `file://` no aparelho.
 - **EPUB**: se a nota de rodapé não tiver um `id` aproveitável, o toque ainda navega até o destino — use **Voltar ao texto**. Consultas de referências ficam fora do progresso e do tempo de leitura.
-- **Metadados de PDF e CBR**: o PDF traz título, autor e páginas quando estão em texto simples no arquivo (senão vale o nome do arquivo) e não ganha capa; o CBR não traz nada. Em PDF, a busca e o sumário vêm do próprio pdf.js: o sumário só existe se o arquivo tiver marcadores, e a busca só acha texto de verdade (PDF escaneado, só imagem, não tem).
+- **Metadados de PDF e CBR**: o PDF ganha capa (primeira página) e título/autor alguns segundos depois de importado, em segundo plano; PDF protegido por senha fica sem. O CBR não traz nada. Em PDF, a busca e o sumário vêm do próprio pdf.js: o sumário só existe se o arquivo tiver marcadores, e a busca só acha texto de verdade (PDF escaneado, só imagem, não tem).
 - **Livros do CSV** entram sem arquivo (só título, autor, páginas, nota e status): abrir um deles mostra "arquivo ausente".
 
 ## Como foi verificado
 
 - App: `npx tsc --noEmit` verifica tipos. `npm test` cobre em Node o registro de módulos, formatos de livro, busca dentro do texto, referências internas, Markdown, citações, lembrete de leitura, fila, dicionário, voz, atualizações, backup e conflitos de sincronização, entre outros.
-- Servidor: `cd server && npm test` roda testes de integração de contas, privacidade, sincronização, placar, arquivos com `Range`, backups, catálogo, fontes e OPDS.
+- Servidor: `cd server && npm test` roda testes de integração de contas, privacidade, sincronização, placar, arquivos com `Range`, backups, catálogo, fontes, OPDS, diagnósticos e o protocolo do KOReader.
+- Ponta a ponta: `npm run e2e` roda fluxos do [Maestro](e2e/README.md) num Android conectado (abrir, navegar, importar e ler EPUB, PDF e TXT). Na CI, o workflow **E2E** é manual: compila o APK e roda num emulador.
 - Em verificações anteriores, o HTML do EPUB e o visualizador PDF foram abertos no Chrome. O código de login, cadastro, sincronização e placar também foi exercitado contra o servidor com as bibliotecas nativas simuladas.
 - O GitHub Actions roda as verificações do app e tem workflows separados para gerar o APK e compilar a imagem Docker. Instalação do APK, captura e compartilhamento da citação, voz, importação por outro app e acesso via Tailscale precisam de verificações no ambiente em que serão usados.
 
