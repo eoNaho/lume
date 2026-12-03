@@ -28,6 +28,7 @@ import isbnScan from './isbn-scan';
 import libraryDiagnostics from './library-diagnostics';
 import firstSteps from './first-steps';
 import homeWidget from './home-widget';
+import pdfCovers from './pdf-covers';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -64,4 +65,5 @@ export const modules: LumeModule[] = [
   libraryDiagnostics,
   firstSteps,
   homeWidget,
+  pdfCovers,
 ];

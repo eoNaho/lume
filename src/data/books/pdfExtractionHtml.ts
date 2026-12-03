@@ -31,6 +31,27 @@ ${PDF_PAGE_TEXT_JS}
       }finally{p.cleanup();}
     }).catch(function(){post({t:'text',page:page,text:''});});
   };
+  // Capa (primeira página desenhada) e metadados de verdade (Info e XMP), para PDFs que entram sem capa.
+  window.__pdfCover=function(width){
+    if(!pdf) return;
+    function text(v){return v==null?'':Array.isArray(v)?v.join(', '):String(v);}
+    Promise.all([pdf.getMetadata().catch(function(){return null;}),pdf.getPage(1)]).then(async function(r){
+      var meta=r[0],p=r[1],cover='';
+      try{
+        var base=p.getViewport({scale:1});
+        var vp=p.getViewport({scale:Math.min(4,width/base.width)});
+        var h=Math.min(Math.ceil(vp.height),width*3);
+        var c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=h;
+        var ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+        await p.render({canvasContext:ctx,viewport:vp}).promise;
+        cover=c.toDataURL('image/jpeg',0.7);
+      }catch(e){cover='';}finally{p.cleanup();}
+      var info=(meta&&meta.info)||{},xmp=meta&&meta.metadata;
+      var title=text(xmp&&xmp.get&&xmp.get('dc:title'))||text(info.Title);
+      var author=text(xmp&&xmp.get&&xmp.get('dc:creator'))||text(info.Author);
+      post({t:'cover',cover:cover,title:title.slice(0,300),author:author.slice(0,300),pages:pdf.numPages});
+    }).catch(function(){post({t:'cover',cover:'',title:'',author:'',pages:pdf?pdf.numPages:0});});
+  };
   post({t:'ready'});
 })();
 `;

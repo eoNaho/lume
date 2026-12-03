@@ -9,6 +9,7 @@ import { uid } from '@/core/date';
 import { events } from '@/core/events';
 import { findDuplicate } from '../books/duplicates';
 import { readMetadata } from '../books/metadata';
+import { titleFromFilename } from '../books/names';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
 import type { Book, BookFormat } from '@/domain/types';
 import { booksSnapshot } from '@/domain/books';
@@ -71,12 +72,6 @@ export function localFileOf(book: Book): File {
 
 export const hasLocalFile = (book: Book) => !!localFileOf(book)?.exists;
 
-const titleFromFilename = (name: string) =>
-  name
-    .replace(/\.[^.]+$/, '')
-    .replace(/[_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim() || 'Sem título';
 
 export const COVERS: [string, string][] = [
   ['#1E2633', '#C8372D'],

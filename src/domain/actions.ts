@@ -6,6 +6,7 @@ import { canMoveCollection, collectionPath } from './collections';
 import { mergeBookMeta, type MetaPatch } from './meta';
 import { parseClippings, planClippings } from '@/data/importClippings';
 import { finishedAtFor, mergeProgress, type ReadingProgress } from './progress';
+import { pdfMetaPatch, type PdfInfo } from './pdfMeta';
 import { planSamplePurge } from './sampleData';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
 import { normalizeIsbn } from '@/data/books/isbn';
@@ -415,6 +416,19 @@ export async function fillBookMeta(book: Book, patch: MetaPatch): Promise<string
   const { book: next, filled } = mergeBookMeta(current, patch);
   if (filled.length) await docStore.put(COLL.books, next);
   return filled;
+}
+
+/**
+ * Aplica o que o pdf.js leu de um PDF (capa, título, autor, páginas) ao livro como ele está AGORA,
+ * só onde falta algo. Devolve os campos preenchidos.
+ */
+export async function applyPdfMeta(bookId: string, info: PdfInfo): Promise<string[]> {
+  const current = docStore.get<Book>(COLL.books, bookId);
+  if (!current) return [];
+  const patch = pdfMetaPatch(current, info);
+  const keys = Object.keys(patch);
+  if (keys.length) await docStore.put(COLL.books, { ...current, ...patch });
+  return keys;
 }
 
 // ---------- dados de exemplo antigos ----------
