@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import type { BookFormat } from '@/domain/types';
+import type { AudioInfo, BookFormat } from '@/domain/types';
+import { readAudioMeta, type AudioMeta } from './audioMeta';
 import { cbzPages, imageMime } from './cbz';
 import { estimatePages, parseEpub, spineWeights } from './epub';
 import { parsePdfInfo } from './pdfInfo';
@@ -16,6 +17,51 @@ export interface BookMeta {
   pages?: number;
   /** data URI JPEG pequena. */
   thumb?: string;
+  /** Audiolivro: a faixa (com duração, se o arquivo informa) e os capítulos. */
+  audio?: AudioInfo;
+}
+
+/**
+ * Audiolivro de um arquivo só. No MP3, o título da faixa (TIT2) costuma ser o capítulo e o álbum o livro;
+ * no M4B, o título já é o do livro.
+ */
+async function audioMeta(file: File): Promise<BookMeta> {
+  const ext = file.extension.replace(/^\./, '').toLowerCase();
+  const { src, close } = fileSource(file);
+  try {
+    const m = await readAudioMeta(src, ext);
+    let thumb: string | undefined;
+    if (m.cover) {
+      try {
+        thumb = await thumbnail(m.cover.bytes, m.cover.mime === 'image/png' ? 'capa.png' : 'capa.jpg');
+      } catch {
+        /* capa ilegível: segue sem */
+      }
+    }
+    const title = ext === 'mp3' ? (m.album ?? m.title) : (m.title ?? m.album);
+    return {
+      title,
+      author: m.author,
+      pages: m.duration ? Math.max(1, Math.ceil(m.duration / 60)) : 0,
+      thumb,
+      audio: {
+        tracks: [{ title: title ?? file.name, ext, ...(m.duration ? { duration: m.duration } : {}) }],
+        ...(m.chapters.length > 1 ? { chapters: m.chapters } : {}),
+      },
+    };
+  } finally {
+    close();
+  }
+}
+
+/** Tags de uma faixa avulsa (audiolivro de várias faixas): título, autor, álbum, duração e capa crua. */
+export async function readTrackTags(file: File): Promise<AudioMeta> {
+  const { src, close } = fileSource(file);
+  try {
+    return await readAudioMeta(src, file.extension.replace(/^\./, '').toLowerCase());
+  } finally {
+    close();
+  }
 }
 
 /** Reduz a imagem da capa para ~240 px de largura: cabe no documento e vai junto na sincronização. */
@@ -78,6 +124,13 @@ export async function readMetadata(file: File, format: BookFormat): Promise<Book
     }
   }
   if (format === 'txt') return { pages: estimateTxtPages(file.size ?? 0) };
+  if (format === 'audio') {
+    try {
+      return await audioMeta(file);
+    } catch {
+      return {};
+    }
+  }
   if (format !== 'epub' && format !== 'cbz') return {};
   let handle: Awaited<ReturnType<typeof openZipFile>> | null = null;
   try {

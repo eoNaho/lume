@@ -8,7 +8,8 @@ import type { BookFormat } from '@/domain/types';
 
 export interface Sniffed {
   format: BookFormat;
-  ext: 'epub' | 'pdf' | 'cbz' | 'cbr' | 'txt';
+  /** Extensão com que o arquivo é guardado. */
+  ext: string;
 }
 
 const EXT: Record<string, Sniffed> = {
@@ -17,6 +18,7 @@ const EXT: Record<string, Sniffed> = {
   cbz: { format: 'cbz', ext: 'cbz' },
   cbr: { format: 'cbz', ext: 'cbr' },
   txt: { format: 'txt', ext: 'txt' },
+  ...Object.fromEntries(['m4b', 'm4a', 'mp3', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav'].map((ext) => [ext, { format: 'audio' as const, ext }])),
 };
 
 export const extensionOf = (name: string) => (name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '');
@@ -29,6 +31,12 @@ export function sniffFormat(name: string, head: Uint8Array): Sniffed | null {
   if (known) return known;
   if (ascii(head, 0, 5) === '%PDF-') return EXT.pdf;
   if (ascii(head, 0, 4) === 'Rar!') return EXT.cbr;
+  // áudio: MP4 (ftyp M4B/M4A), MP3 (ID3 ou quadro MPEG), Ogg, FLAC e WAV
+  if (ascii(head, 4, 8) === 'ftyp') return /^M4B/.test(ascii(head, 8, 12)) ? EXT.m4b : EXT.m4a;
+  if (ascii(head, 0, 3) === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) return EXT.mp3;
+  if (ascii(head, 0, 4) === 'OggS') return ascii(head, 28, 36) === 'OpusHead' ? EXT.opus : EXT.ogg;
+  if (ascii(head, 0, 4) === 'fLaC') return EXT.flac;
+  if (ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 12) === 'WAVE') return EXT.wav;
   if (head[0] === 0x50 && head[1] === 0x4b) {
     // EPUB guarda "mimetype" como primeira entrada, sem compressão, logo depois do cabeçalho local do zip
     return ascii(head, 30, 100).includes('application/epub+zip') ? EXT.epub : EXT.cbz;

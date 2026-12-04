@@ -13,6 +13,16 @@ const ALLOWED: Record<string, string> = {
   '.cbz': 'application/vnd.comicbook+zip',
   '.cbr': 'application/vnd.comicbook-rar',
   '.txt': 'text/plain; charset=utf-8',
+  // audiolivros (um arquivo por livro; o tamanho máximo segue LUME_MAX_UPLOAD_MB)
+  '.m4b': 'audio/mp4',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.wav': 'audio/wav',
 };
 
 const safeId = (s: string) => /^[a-zA-Z0-9_.-]{1,120}$/.test(s) && !s.includes('..');

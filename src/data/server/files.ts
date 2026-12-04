@@ -8,10 +8,11 @@ import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
 import { events } from '@/core/events';
 import { findDuplicate } from '../books/duplicates';
-import { readMetadata } from '../books/metadata';
+import { readMetadata, readTrackTags, thumbnail } from '../books/metadata';
+import { AUDIO_EXTS, audioProgress, commonTitle, isAudioExt, naturalCompare, totalDuration, trackTitle } from '@/domain/audiobook';
 import { titleFromFilename } from '../books/names';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
-import type { Book, BookFormat } from '@/domain/types';
+import type { AudioTrack, Book, BookFormat } from '@/domain/types';
 import { booksSnapshot } from '@/domain/books';
 
 /**
@@ -53,7 +54,10 @@ export async function refreshRemoteFiles() {
   useRemoteFiles.setState({ files: Object.fromEntries(r.files.map((f) => [f.bookId, f])), loaded: true });
 }
 
-const EXT_FORMAT: Record<string, BookFormat> = { epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', txt: 'txt' };
+const EXT_FORMAT: Record<string, BookFormat> = {
+  epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', txt: 'txt',
+  ...Object.fromEntries(AUDIO_EXTS.map((ext) => [ext, 'audio' as const])),
+};
 export const SUPPORTED_EXTS = Object.keys(EXT_FORMAT);
 
 const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
@@ -64,8 +68,18 @@ export function booksDir() {
   return dir;
 }
 
+/** Arquivo de uma faixa do audiolivro. Uma faixa só usa o arquivo normal do livro; várias ficam em `<id>.t<n>.<ext>`. */
+export function audioTrackFile(book: Book, index: number): File {
+  const tracks = book.audio?.tracks ?? [];
+  if (tracks.length < 2) return localFileOf(book);
+  const t = tracks[Math.max(0, Math.min(index, tracks.length - 1))];
+  return new File(booksDir(), `${book.id}.t${index}.${t.ext}`);
+}
+
 /** Arquivo local do livro. A extensão vem do nome original guardado em `book.uri` (só o nome, não o caminho). */
 export function localFileOf(book: Book): File {
+  // audiolivro de várias faixas: o "arquivo do livro" é a primeira faixa (basta para saber se está no aparelho)
+  if ((book.audio?.tracks.length ?? 0) > 1) return new File(booksDir(), `${book.id}.t0.${book.audio!.tracks[0].ext}`);
   const ext = extOf(book.uri ?? '') || book.format;
   return new File(booksDir(), `${book.id}.${ext}`);
 }
@@ -115,6 +129,7 @@ async function importAsset(asset: Incoming, format: BookFormat, ext: string): Pr
     uri: asset.name, // só o nome original; o caminho real é calculado por aparelho
     size: asset.size ?? undefined,
     addedAt: Date.now(),
+    ...(meta.audio ? { audio: meta.audio, genre: 'Audiolivros' } : {}),
   };
   await docStore.put(COLL.books, book);
   return book;
@@ -127,7 +142,7 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
   try {
     const byName = EXT_FORMAT[extOf(asset.name)];
     const kind = sniffed ?? (byName ? { format: byName, ext: extOf(asset.name) } : null);
-    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR ou TXT.');
+    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR, TXT ou áudio (M4B, MP3...).');
     const dup = findDuplicate(booksSnapshot(), asset.name, asset.size ?? undefined);
     if (dup) {
       // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
@@ -161,11 +176,79 @@ export async function importBooks(): Promise<ImportResult> {
   const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: true });
   if (res.canceled || !res.assets?.length) return result;
+  // várias faixas de áudio escolhidas juntas (MP3 e afins; M4B já é o livro inteiro) viram UM audiolivro
+  const tracks = res.assets.filter((a) => isAudioExt(extOf(a.name)) && extOf(a.name) !== 'm4b');
+  const grouped = tracks.length >= 2 ? new Set(tracks) : new Set<(typeof tracks)[number]>();
+  if (grouped.size) await importAudioTracks([...grouped], result);
   for (const asset of res.assets) {
-    await importOne(asset, result);
+    if (!grouped.has(asset)) await importOne(asset, result);
     dropTemp(asset.uri);
   }
   return result;
+}
+
+/**
+ * Audiolivro de várias faixas: as faixas em ordem natural do nome ("2 -" antes de "10 -"), cada uma copiada
+ * para `<id>.t<n>.<ext>`. Título pelo álbum ou pelo começo comum dos nomes; autor e capa da primeira faixa.
+ * Fica só neste aparelho (o servidor guarda um arquivo por livro).
+ */
+async function importAudioTracks(assets: Incoming[], result: ImportResult) {
+  const sorted = [...assets].sort((a, b) => naturalCompare(a.name, b.name));
+  const first = sorted[0];
+  try {
+    if (findDuplicate(booksSnapshot(), first.name, undefined)) {
+      result.duplicates.push(first.name);
+      return;
+    }
+    const id = uid('bk');
+    const audioTracks: AudioTrack[] = [];
+    const copied: File[] = [];
+    try {
+      for (const [i, a] of sorted.entries()) {
+        const ext = extOf(a.name);
+        const dest = new File(booksDir(), `${id}.t${i}.${ext}`);
+        await new File(a.uri).copy(dest);
+        copied.push(dest);
+        const tags = await readTrackTags(dest).catch(() => null);
+        audioTracks.push({ title: tags?.title ?? trackTitle(a.name, i), ext, ...(tags?.duration ? { duration: tags.duration } : {}) });
+      }
+    } catch (e) {
+      for (const f of copied) {
+        try {
+          f.delete();
+        } catch {
+          /* já não existe */
+        }
+      }
+      throw e;
+    }
+    const tags = await readTrackTags(copied[0]).catch(() => null);
+    let thumb: string | undefined;
+    if (tags?.cover) thumb = await thumbnail(tags.cover.bytes, tags.cover.mime === 'image/png' ? 'capa.png' : 'capa.jpg').catch(() => undefined);
+    const total = totalDuration(audioTracks);
+    const [bg, fg] = COVERS[Math.floor(Math.random() * COVERS.length)];
+    const book: Book = {
+      id,
+      title: tags?.album ?? (commonTitle(sorted.map((a) => a.name)) || titleFromFilename(first.name)),
+      author: tags?.author ?? '',
+      genre: 'Audiolivros',
+      pages: audioProgress(0, total).pages,
+      thumb,
+      read: 0,
+      rating: 0,
+      description: '',
+      cover: { bg, fg, shape: SHAPES[Math.floor(Math.random() * SHAPES.length)] },
+      format: 'audio',
+      uri: first.name,
+      size: sorted.reduce((n, a) => n + (a.size ?? 0), 0) || undefined,
+      addedAt: Date.now(),
+      audio: { tracks: audioTracks },
+    };
+    await docStore.put(COLL.books, book);
+    result.added.push(book);
+  } catch (e) {
+    result.failed.push({ name: first.name, error: e instanceof Error ? e.message : String(e) });
+  }
 }
 
 /** Anexa um arquivo a um registro da estante sem criar outro livro nem trocar seus metadados. */
@@ -240,6 +323,7 @@ export async function importFromUri(uri: string): Promise<ImportResult> {
 
 /** Envia o arquivo local para o servidor. */
 export async function uploadBook(book: Book) {
+  if ((book.audio?.tracks.length ?? 0) > 1) throw new Error('Audiolivro com várias faixas fica só neste aparelho: o servidor guarda um arquivo por livro. Junte as faixas num M4B para enviar.');
   const file = localFileOf(book);
   if (!file?.exists) throw new Error('Este aparelho não tem o arquivo do livro.');
   setBusy(book.id, 0);
@@ -290,11 +374,16 @@ export async function downloadBook(book: Book) {
 
 /** Remove só a cópia deste aparelho (o servidor continua com o arquivo). */
 export function removeLocalFile(book: Book) {
-  const f = localFileOf(book);
-  if (f?.exists) {
-    f.delete();
-    events.emit('book:file-changed', { bookId: book.id });
+  const tracks = book.audio?.tracks.length ?? 0;
+  const files = tracks > 1 ? book.audio!.tracks.map((_, i) => audioTrackFile(book, i)) : [localFileOf(book)];
+  let removed = false;
+  for (const f of files) {
+    if (f?.exists) {
+      f.delete();
+      removed = true;
+    }
   }
+  if (removed) events.emit('book:file-changed', { bookId: book.id });
 }
 
 export async function deleteFromServer(book: Book) {

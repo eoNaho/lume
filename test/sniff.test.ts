@@ -17,6 +17,18 @@ test('sem extensão, detecta pelo conteúdo', () => {
   assert.equal(sniffFormat('1234', zipHead('001.jpg'))?.ext, 'cbz');
 });
 
+test('áudio: pela extensão e pelo conteúdo', () => {
+  assert.deepEqual(sniffFormat('livro.M4B', bytes('')), { format: 'audio', ext: 'm4b' });
+  assert.equal(sniffFormat('1234', bytes('\0\0\0 ftypM4B \0\0'))?.ext, 'm4b');
+  assert.equal(sniffFormat('1234', bytes('\0\0\0 ftypM4A \0\0'))?.ext, 'm4a');
+  assert.equal(sniffFormat('1234', bytes('ID3\x03\0'))?.ext, 'mp3');
+  assert.equal(sniffFormat('1234', bytes('\xff\xfb\x90\0'))?.ext, 'mp3');
+  assert.equal(sniffFormat('1234', bytes('OggS' + '\0'.repeat(24) + 'OpusHead'))?.ext, 'opus');
+  assert.equal(sniffFormat('1234', bytes('OggS' + '\0'.repeat(24) + '\x01vorbis'))?.ext, 'ogg');
+  assert.equal(sniffFormat('1234', bytes('fLaC'))?.ext, 'flac');
+  assert.equal(sniffFormat('1234', bytes('RIFF\0\0\0\0WAVEfmt '))?.format, 'audio');
+});
+
 test('arquivo desconhecido devolve null', () => {
   assert.equal(sniffFormat('nota.docx', bytes('olá')), null);
   assert.deepEqual(sniffFormat('nota.txt', bytes('olá')), { format: 'txt', ext: 'txt' });
