@@ -2,6 +2,29 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.2 · 2026-12-04
+
+### Novidades
+
+- **fontes:** Adiciona MangaDex ao catálogo
+- **fontes:** Adiciona HQ Now ao catálogo
+- **audiobookshelf:** Importa audiolivros do Audiobookshelf da pessoa
+- **admin:** Espaço por tipo (livros, audiolivros, quadrinhos)
+- **estante:** Audiolivro como fita cassete na prateleira
+- **downloads:** Avisa quando o livro chega à estante com o app fechado
+- **fontes:** Busca global numa lista só, por relevância e sem repetidos
+- **estante:** Busca por campo (autor:, narrador:, serie:, ano:...)
+- **audiolivro:** Narrador, série, ano, idioma e sinopse das tags
+- **audiolivro:** Lê capítulos de M4B no formato QuickTime
+- Adiciona suporte ao Anna's Archive
+- **hq:** Converter CBR comprimido pelo servidor, com um toque
+- **servidor:** Converte CBR (RAR, inclusive RAR5) em CBZ
+- **hq:** Modo webtoon, rolagem vertical contínua
+- **hq:** Quadrinhos em CBT (TAR)
+- **hq:** Grade de páginas na navegação dos quadrinhos
+- **hq:** Mangá por livro e página dupla sem desalinhar
+- **hq:** Lê o ComicInfo.xml dos quadrinhos
+
 ## 0.2.1 · 2026-12-03
 
 ### Novidades
