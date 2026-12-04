@@ -1,4 +1,5 @@
 import { EDITORIAL_GENRES, GENRE_BY_ID, VISUAL_TOKENS, type GenreEditorialStyle } from '../tokens';
+import { cassetteSize } from './cassette';
 import type { Material, SpineSpec, VisualBook } from '../types';
 
 /**
@@ -177,6 +178,23 @@ export function buildBookSpineSpec(book: VisualBook, options?: { minHeight?: num
   const material = MATERIALS[hash(`v1:mat:${book.id}`) % MATERIALS.length];
   const bandsList: readonly SpineSpec['bands'][] = ['none', 'minimal', 'double', 'classic'];
   const bands = bandsList[hash(`v1:bands:${book.id}`) % bandsList.length];
+
+  if (book.format === 'audio') {
+    const size = cassetteSize(minH, maxH, rand());
+    return {
+      id: book.id,
+      genreId: genreStyle.id,
+      title: book.title,
+      color,
+      textColor,
+      accentColor: genreStyle.accentColor,
+      ...size,
+      material,
+      seed,
+      kind: 'cassette',
+      progress: book.progress ?? 0,
+    };
+  }
 
   return {
     id: book.id,

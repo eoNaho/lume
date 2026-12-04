@@ -27,6 +27,7 @@ import { FONT_ASSETS } from '../fonts';
 import { MaterialSurface } from '../materials/MaterialSurface';
 import { VISUAL_TOKENS } from '../tokens';
 import type { SpineSpec } from '../types';
+import { CassetteSpine } from './CassetteSpine';
 import { SkiaCoverFx } from './SkiaCoverFx';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -67,7 +68,7 @@ const PAD_BOTTOM = 6;
 let cachedVerticalFont: ReturnType<typeof useFont> = null;
 let cachedStackedFont: ReturnType<typeof useFont> = null;
 
-export const BookSpine = memo(function BookSpine({
+const PaperSpine = memo(function PaperSpine({
   spec,
   onPress,
   onLongPress,
@@ -329,4 +330,9 @@ export const BookSpine = memo(function BookSpine({
       </Canvas>
     </AnimatedPressable>
   );
+});
+
+/** Lombada do livro; audiolivro (`spec.kind === 'cassette'`) aparece como fita cassete em pé. */
+export const BookSpine = memo(function BookSpine(props: BookSpineProps) {
+  return props.spec.kind === 'cassette' ? <CassetteSpine {...props} /> : <PaperSpine {...props} />;
 });

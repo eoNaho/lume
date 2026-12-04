@@ -20,6 +20,10 @@ export interface VisualBook {
   /** Cor de fallback já conhecida do livro no domínio (opcional). */
   fallbackColor?: string;
   fallbackTextColor?: string;
+  /** Formato do livro: audiolivro vira fita cassete na prateleira. */
+  format?: DomainBook['format'];
+  /** 0..1, quanto já foi lido/ouvido. */
+  progress?: number;
 }
 
 export interface EditorialPalette {
@@ -48,6 +52,10 @@ export interface SpineSpec {
   material: Material;
   bands?: 'none' | 'double' | 'classic' | 'minimal';
   seed: number;
+  /** Audiolivro: fita cassete em pé em vez de lombada. */
+  kind?: 'book' | 'cassette';
+  /** 0..1 (fita: quanto já passou de um carretel para o outro). */
+  progress?: number;
 }
 
 export interface Book3DLight {
@@ -105,5 +113,7 @@ export function toVisualBook(book: DomainBook): VisualBook {
     description: book.description,
     fallbackColor: book.cover?.bg,
     fallbackTextColor: book.cover?.fg,
+    format: book.format,
+    progress: book.pages > 0 ? Math.min(1, book.read / book.pages) : 0,
   };
 }
