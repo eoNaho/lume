@@ -68,6 +68,7 @@ Os livros entram no catálogo de dois jeitos:
 | `zlib` | Cliente oficial Z-Library, autenticado pela sessão configurada no servidor; EPUB, PDF e CBZ | `LUME_PROVIDERS` (opcional) |
 | `annas` | Anna's Archive. Busca por título, autor, ISBN ou MD5 e baixa a edição escolhida com a chave da conta | `LUME_PROVIDERS` (opcional, exige `LUME_ANNAS_KEY`) |
 | `hqnow` | HQ Now. Quadrinhos em português: busca por série e importa cada capítulo como CBZ montado pelo servidor | `LUME_PROVIDERS` (opcional) |
+| `mangadex` | MangaDex. Busca mangás e importa volumes disponíveis como CBZ, com créditos aos grupos de tradução | `LUME_PROVIDERS` (opcional) |
 | qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
 
 ```env
@@ -80,6 +81,8 @@ LUME_PROVIDER_IMPORT=users                  # users = qualquer pessoa logada | a
 LUME_PROVIDER_MAX_MB=100                    # tamanho máximo de um livro baixado de uma fonte
 LUME_PROVIDER_HOURLY_LIMIT=20               # importações por pessoa por hora (0 = sem limite)
 ```
+
+**MangaDex.** Acrescente `mangadex` em `LUME_PROVIDERS` e reinicie o servidor. A busca usa a API pública; os volumes são importados como CBZ e incluem `ComicInfo.xml` com créditos ao MangaDex e aos grupos de tradução. Capítulos sem volume são agrupados em blocos de até dez. Capítulos externos e volumes incompletos não são importados. Sem filtro de idioma, a fonte procura traduções em português brasileiro ou inglês. A disponibilidade depende da API e dos servidores de imagens do MangaDex.
 
 A fonte Open Library prioriza edições em português quando disponíveis. Antes de baixar, o servidor verifica a
 disponibilidade no Internet Archive. Se o EPUB estiver ausente, for inválido ou passar do limite e houver um PDF

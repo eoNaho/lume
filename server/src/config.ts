@@ -11,7 +11,7 @@ export interface OpdsFeed {
 
 /** Fontes de onde o servidor pode baixar livros para o catálogo compartilhado. */
 export interface ProvidersConfig {
-  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`, `zlib`, `annas`, `hqnow`. */
+  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`, `zlib`, `annas`, `hqnow`, `mangadex`. */
   enabled: string[];
   /** Diretório persistente da sessão do cliente zlib. */
   zlibHome: string;
@@ -57,7 +57,7 @@ function num(v: string | undefined, fallback: number): number {
   return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback;
 }
 
-const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary', 'zlib', 'annas', 'hqnow'];
+const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary', 'zlib', 'annas', 'hqnow', 'mangadex'];
 
 /**
  * A chave da conta viaja no login e no link do download rápido, então um endereço http a exporia em
