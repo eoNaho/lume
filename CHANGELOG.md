@@ -2,6 +2,26 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.1 · 2026-12-03
+
+### Novidades
+
+- **catalogo:** Fila para importações em segundo plano
+- **audiolivro:** Player com segundo plano, tela de bloqueio e mini player
+- **audiolivro:** Importar arquivos de áudio como livro
+- **audiolivro:** Base de dados e leitura de tags de áudio
+
+### Correções
+
+- **widget:** Leitura cabe na célula real do launcher
+- **audiolivro:** Notificação completa e player redesenhado
+- **importar:** Copia o arquivo uma vez só, direto do seletor
+- **audiolivro:** Progresso em horas e minutos no Início e nos detalhes
+
+### Outras mudanças
+
+- Test(e2e)+docs: audiolivro
+
 ## 0.2.0 · 2026-12-03
 
 ### Novidades
