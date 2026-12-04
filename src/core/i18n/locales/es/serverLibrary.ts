@@ -4,6 +4,8 @@ import type { LocaleDict } from '../../core';
 export const serverLibraryEs: LocaleDict = {
   'serverLibrary.open': 'Descargar libros del servidor',
   'serverLibrary.alsoIn': 'también en {sources}',
+  'serverLibrary.arrivedTitle': 'Libro en tu estante',
+  'serverLibrary.arrived': '{title} llegó a tu estante.',
   'serverLibrary.title': 'Descargar libros',
 
   'serverLibrary.tab.catalog': 'Catálogo',

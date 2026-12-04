@@ -13,6 +13,7 @@ export const commonPt = {
   'common.edit': 'Editar',
   'common.done': 'Feito',
   'common.close': 'Fechar',
+  'common.notifyChannel': 'Downloads concluídos',
   'common.open': 'Abrir',
   'common.back': 'Voltar',
   'common.next': 'Próximo',

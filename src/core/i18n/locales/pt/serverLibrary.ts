@@ -4,6 +4,8 @@ import type { Dict } from '../../types';
 export const serverLibraryPt = {
   'serverLibrary.open': 'Baixar livros do servidor',
   'serverLibrary.alsoIn': 'também em {sources}',
+  'serverLibrary.arrivedTitle': 'Livro na estante',
+  'serverLibrary.arrived': '{title} chegou à sua estante.',
   'serverLibrary.title': 'Baixar livros',
 
   'serverLibrary.tab.catalog': 'Catálogo',

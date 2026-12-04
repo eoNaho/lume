@@ -13,6 +13,7 @@ export const commonEs: LocaleDict = {
   'common.edit': 'Editar',
   'common.done': 'Listo',
   'common.close': 'Cerrar',
+  'common.notifyChannel': 'Descargas terminadas',
   'common.open': 'Abrir',
   'common.back': 'Volver',
   'common.next': 'Siguiente',

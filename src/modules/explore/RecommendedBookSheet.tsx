@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useT } from '@/core/i18n';
+import { logFailure } from '@/core/diagnostics';
+import { notifyInBackground } from '@/core/notify';
 import { downloadCoverThumb } from '@/data/discover/coverThumb';
 import { buildServerSearchQuery, type DownloadOption } from '@/data/discover/matchDownload';
 import type { RecommendedBook } from '@/data/discover/types';
@@ -186,6 +188,7 @@ export function RecommendedBookSheet({
 
       haptic.success();
       setDownloadedBook(localBook);
+      notifyInBackground(t('serverLibrary.arrivedTitle'), t('serverLibrary.arrived', { title: localBook.title })).catch(logFailure('aviso de download'));
       toast.show(t('explore.rec.readyToReadToast', { title: localBook.title }), {
         label: t('explore.rec.readNow'),
         onPress: () => onOpenReader(localBook.id),

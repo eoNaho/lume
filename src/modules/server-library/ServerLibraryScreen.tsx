@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, FlatList, TextInput, View } from 'react-nativ
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/core/i18n';
+import { logFailure } from '@/core/diagnostics';
+import { askNotifyPermissionOnce, notifyInBackground } from '@/core/notify';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
@@ -116,8 +118,11 @@ export function ServerLibraryScreen() {
   } = useProviderSearch(token, tab, q, hideUndownloadable);
 
   const openBook = (book: Book) => nav.navigate('BookDetail', { bookId: book.id });
-  const announce = (book: Book) =>
+  const announce = (book: Book) => {
     toast.show(t('serverLibrary.inLibrary', { title: book.title }), { label: t('common.open'), onPress: () => openBook(book) });
+    // com o app em segundo plano, o aviso vira notificação
+    notifyInBackground(t('serverLibrary.arrivedTitle'), t('serverLibrary.arrived', { title: book.title })).catch(logFailure('aviso de download'));
+  };
 
   const work = (
     key: string,
@@ -133,6 +138,7 @@ export function ServerLibraryScreen() {
     if (!token || !sameSession() || jobs.has(key)) return;
     const setStep = (label: string | null) => setDownloadStep(session, key, label);
     setStep(t('serverLibrary.step.queued'));
+    askNotifyPermissionOnce().catch(logFailure('permissão de notificação'));
     let entry: LibraryBook | undefined;
 
     jobs.enqueue(key, async (signal) => {
