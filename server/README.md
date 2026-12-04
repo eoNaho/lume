@@ -67,10 +67,11 @@ Os livros entram no catálogo de dois jeitos:
 | `openlibrary` | Open Library / Internet Archive. Busca por título, autor ou ISBN e importa edições de acesso público, em EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
 | `zlib` | Cliente oficial Z-Library, autenticado pela sessão configurada no servidor; EPUB, PDF e CBZ | `LUME_PROVIDERS` (opcional) |
 | `annas` | Anna's Archive. Busca por título, autor, ISBN ou MD5 e baixa a edição escolhida com a chave da conta | `LUME_PROVIDERS` (opcional, exige `LUME_ANNAS_KEY`) |
+| `hqnow` | HQ Now. Quadrinhos em português: busca por série e importa cada capítulo como CBZ montado pelo servidor | `LUME_PROVIDERS` (opcional) |
 | qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
 
 ```env
-LUME_PROVIDERS=gutenberg,openlibrary,zlib   # vazio = nenhuma fonte embutida
+LUME_PROVIDERS=gutenberg,openlibrary,zlib,hqnow   # vazio = nenhuma fonte embutida
 LUME_OPEN_LIBRARY_CONTACT=                # e-mail de contato opcional no User-Agent das buscas
 LUME_ANNAS_KEY=                             # chave secreta da conta da Anna's Archive
 LUME_ANNAS_BASE_URL=https://annas-archive.gd # espelho https da Anna's Archive
@@ -121,12 +122,29 @@ da Anna's Archive já foram reaproveitados por terceiros. A Anna's Archive é um
 protegido por direitos autorais: use esta fonte apenas para conteúdo que você tem o direito de acessar. A
 responsabilidade pelo uso é de quem configura a chave e importa os livros.
 
-**Segurança.** As fontes HTTP (Gutenberg, Open Library, Anna's Archive e OPDS) passam por uma porta (`src/providers/net.ts`):
+**HQ Now.** A fonte `hqnow` usa a API GraphQL pública do site para buscar séries e capítulos. O HQ Now não oferece
+arquivo pronto: cada capítulo é uma sequência de imagens, então o servidor baixa as páginas e monta um **CBZ** (zip sem
+compressão) antes de colocar o capítulo no catálogo. A busca devolve um resultado por capítulo, com o nome da série no
+título. Não há chave nem conta. Para habilitar, acrescente `hqnow` em `LUME_PROVIDERS` e reinicie o servidor:
+
+```bash
+# no .env
+LUME_PROVIDERS=gutenberg,openlibrary,hqnow
+docker compose up -d --build
+```
+
+Só entram páginas de imagem servidas por `static.hq-now.com`; uma resposta que não seja JPEG, PNG, GIF ou WebP é
+recusada. O HQ Now é um site de terceiros que publica quadrinhos protegidos por direitos autorais: use esta fonte apenas
+para conteúdo que você tem o direito de acessar. A responsabilidade pelo uso é de quem administra o servidor.
+
+**Segurança.** As fontes HTTP (Gutenberg, Open Library, Anna's Archive, HQ Now e OPDS) passam por uma porta (`src/providers/net.ts`):
 
 - só os hosts da própria fonte são acessados, **inclusive a cada redirecionamento** (o app nunca fala direto com a fonte,
   nem para as capas: o servidor repassa);
 - na Anna's Archive, o link do arquivo vem do próprio espelho; o servidor aceita o host público que ele indicar, mas
   recusa `http`, rede interna, loopback, link-local e portas estranhas — e confere o arquivo pelo conteúdo;
+- no HQ Now, a API fica em `admin.hq-now.com` e as páginas em `static.hq-now.com`; cada imagem é conferida pelo
+  conteúdo e o CBZ final também respeita o limite de tamanho do servidor;
 - só `https`, sem usuário/senha na URL e sem porta estranha; endereços da rede interna, de loopback, de link-local
   (como `169.254.169.254`) e do Tailscale são recusados nessas fontes;
 - a Z-Library usa o cliente oficial autenticado, com domínios HTTPS verificados pelo próprio cliente; o arquivo é salvo

@@ -1,6 +1,7 @@
 import type { ProvidersConfig } from '../config.js';
 import { annasProvider } from './annas.js';
 import { gutenberg } from './gutenberg.js';
+import { hqnowProvider } from './hqnow.js';
 import type { NetDeps } from './net.js';
 import { opds } from './opds.js';
 import { openLibrary } from './openlibrary.js';
@@ -14,6 +15,7 @@ export function createProviders(cfg: ProvidersConfig, deps: NetDeps = {}): Map<s
   if (cfg.enabled.includes('openlibrary')) map.set('openlibrary', openLibrary(deps, cfg.openLibraryContact));
   if (cfg.enabled.includes('zlib')) map.set('zlib', zlibProvider(cfg.zlibBinary, cfg.zlibHome));
   if (cfg.enabled.includes('annas')) map.set('annas', annasProvider(cfg.annasBaseUrl, cfg.annasKey, deps));
+  if (cfg.enabled.includes('hqnow')) map.set('hqnow', hqnowProvider(deps));
   for (const feed of cfg.opds) map.set(feed.id, opds(feed.id, feed.url, deps));
   return map;
 }
