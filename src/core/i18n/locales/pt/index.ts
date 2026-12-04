@@ -21,6 +21,7 @@ import { updatesPt } from './updates';
 import { adminPt } from './admin';
 import { filesPt } from './files';
 import { serverLibraryPt } from './serverLibrary';
+import { absPt } from './abs';
 import { isbnPt } from './isbn';
 import { diagnosticsPt } from './diagnostics';
 import { metadataPt } from './metadata';
@@ -56,6 +57,7 @@ export const pt = {
   ...adminPt,
   ...filesPt,
   ...serverLibraryPt,
+  ...absPt,
   ...isbnPt,
   ...diagnosticsPt,
   ...metadataPt,

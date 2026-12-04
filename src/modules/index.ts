@@ -30,6 +30,7 @@ import firstSteps from './first-steps';
 import homeWidget from './home-widget';
 import pdfCovers from './pdf-covers';
 import audiobook from './audiobook';
+import audiobookshelf from './audiobookshelf';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -68,4 +69,5 @@ export const modules: LumeModule[] = [
   homeWidget,
   pdfCovers,
   audiobook,
+  audiobookshelf,
 ];

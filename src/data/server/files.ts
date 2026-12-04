@@ -184,6 +184,42 @@ const dropTemp = (uri: string) => {
   }
 };
 
+/** Metadados que outra fonte já conhece (ex.: Audiobookshelf) e valem mais que as tags do arquivo. */
+export type KnownMeta = Partial<Pick<Book, 'title' | 'author' | 'narrator' | 'series' | 'seriesIndex' | 'year' | 'language' | 'description' | 'genre' | 'thumb'>> & {
+  chapters?: { title: string; start: number }[];
+};
+
+/**
+ * Importa arquivos já baixados para o cache do app (de outro servidor da pessoa), como se tivessem sido escolhidos:
+ * várias faixas de áudio viram um audiolivro. Depois aplica o que a fonte sabe por cima das tags. As cópias
+ * temporárias são apagadas no fim.
+ */
+export async function importDownloaded(files: Incoming[], known: KnownMeta = {}): Promise<ImportResult> {
+  const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
+  try {
+    const audio = files.filter((f) => isAudioExt(extOf(f.name)));
+    if (audio.length >= 2) await importAudioTracks(audio, result);
+    else if (files[0]) await importOne(files[0], result);
+    const { chapters, ...fields } = known;
+    const patch = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== '')) as Partial<Book>;
+    for (const [i, added] of result.added.entries()) {
+      const current = docStore.get<Book>(COLL.books, added.id);
+      if (!current) continue;
+      const next: Book = {
+        ...current,
+        ...patch,
+        ...(patch.description ? { description: patch.description.slice(0, 4000) } : {}),
+        ...(current.audio && chapters && chapters.length > 1 ? { audio: { ...current.audio, chapters } } : {}),
+      };
+      await docStore.put(COLL.books, next);
+      result.added[i] = next;
+    }
+  } finally {
+    for (const f of files) dropTemp(f.uri);
+  }
+  return result;
+}
+
 /** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
 export async function importBooks(): Promise<ImportResult> {
   const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };

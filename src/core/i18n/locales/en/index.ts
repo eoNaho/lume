@@ -21,6 +21,7 @@ import { updatesEn } from './updates';
 import { adminEn } from './admin';
 import { filesEn } from './files';
 import { serverLibraryEn } from './serverLibrary';
+import { absEn } from './abs';
 import { isbnEn } from './isbn';
 import { diagnosticsEn } from './diagnostics';
 import { metadataEn } from './metadata';
@@ -56,6 +57,7 @@ export const en = {
   ...adminEn,
   ...filesEn,
   ...serverLibraryEn,
+  ...absEn,
   ...isbnEn,
   ...diagnosticsEn,
   ...metadataEn,
