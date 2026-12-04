@@ -150,7 +150,7 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 |---|---|---|
 | `LUME_REGISTRATION` | `invite` | `invite`, `open` ou `closed` |
 | `LUME_QUOTA_MB` | `0` | Cota de arquivos por pessoa (0 = sem limite) |
-| `LUME_MAX_UPLOAD_MB` | `512` | Tamanho máximo de um arquivo |
+| `LUME_MAX_UPLOAD_MB` | `512` | Tamanho máximo de um arquivo (audiolivros M4B longos podem passar disso: aumente se precisar) |
 | `LUME_SESSION_DAYS` | `90` | Validade do login em cada aparelho |
 | `LUME_BACKUP_*` | 4h / 14 | Hora, quantidade e pasta |
 | `LUME_PROVIDERS` | `gutenberg,openlibrary` | Fontes embutidas ligadas (veja acima) |

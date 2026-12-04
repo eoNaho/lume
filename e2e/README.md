@@ -20,11 +20,12 @@ Downloads do aparelho e roda os fluxos.
 | `02-epub` | importa, abre, mostra o capítulo e liga "Só neste livro" |
 | `03-pdf` | importa e abre sem erro (envio em pedaços para a WebView) |
 | `04-txt` | importa e mostra o primeiro parágrafo |
+| `05-audiolivro` | importa um WAV, abre o player, toca, pausa, troca a velocidade e confere o mini player |
 
 Os textos procurados aceitam português, inglês e espanhol, então o idioma do aparelho não importa.
 Se mudar um texto de botão em `src/core/i18n`, atualize o fluxo correspondente.
 
 Na CI: **Actions → E2E → Run workflow** (manual; compila o APK e roda num emulador).
 
-Ainda sem fluxo: sincronização entre dois aparelhos, seleção de texto (dicionário, grifo) e voz alta,
+Ainda sem fluxo: sincronização entre dois aparelhos, seleção de texto (dicionário, grifo), voz alta e controles do audiolivro na tela de bloqueio,
 que dependem de gestos e de dois aparelhos. Esses continuam sendo conferidos à mão.

@@ -152,6 +152,7 @@ No Android, o widget **Lume** mostra o livro em andamento e os minutos da meta d
 | Servidor | `admin` | só para administradores: convites, pessoas, espaço, backups e diagnósticos recebidos pelo celular |
 | Conta e servidor | `sync` | endereço do servidor, login/cadastro com convite, perfil (nome, cor, aparecer no placar), estado da sincronização, link OPDS e senha do KOReader |
 | Arquivos | `files` | importe EPUB, PDF, CBZ e TXT do aparelho, ou use **Abrir com Lume** em outro app (o formato é reconhecido pelo conteúdo quando o nome não ajuda). Envie ou baixe o arquivo na tela do livro |
+| Audiolivros | `audiobook` | importe M4B, M4A, MP3, AAC, OGG, Opus, FLAC ou WAV (várias faixas escolhidas juntas viram um livro). Título, autor, capa e capítulos vêm das tags. O player continua com a tela apagada e tem controles na tela de bloqueio, velocidade de 0,8× a 3×, voltar 15 s e avançar 30 s, capítulos, desligar sozinho (minutos ou fim do capítulo) e mini player acima das abas. O tempo ouvido conta nas metas |
 | Capas de PDF | `pdf-covers` | em segundo plano, desenha a primeira página dos PDFs que entram sem capa e lê título e autor de verdade (inclusive metadados compactados). Só preenche o que falta |
 | Baixar livros | `server-library` | catálogo compartilhado e fontes habilitadas pelo servidor, com download para a estante e leitura offline |
 | Placar | `ranking` | horas por pessoa (7 dias, mês, ano, tudo), sequência e livros terminados, top 3 no Início |
@@ -266,6 +267,8 @@ O leitor cuida da moldura (barra, progresso, ajustes, tempo de leitura) e entreg
 - **PDF** (`PdfEngine`): pdf.js 3.11 embutido em `src/data/books/pdfjs.generated.ts` (Apache-2.0), então funciona offline. Para atualizar, troque o conteúdo pelos arquivos `build/pdf.min.js` e `build/pdf.worker.min.js` de `pdfjs-dist@3.x`. Limite de 200 MB por PDF. Até 12 MB o arquivo vai para a WebView em pedaços (sem travar a tela); acima disso a WebView lê o `file://`. Zoom, rolo contínuo e corte de margens nos ajustes; pinça na página. A capa e os metadados vêm do módulo `pdf-covers`.
 - **CBZ** (`CbzEngine`): lê as imagens do zip sob demanda, com as duas seguintes já preparadas. O botão no canto alterna quadrinho (→) e mangá (←).
 - **TXT** (`TxtEngine`): lê texto simples com as preferências de fonte e tema do leitor, grifos e leitura em voz alta.
+
+- **Áudio** (módulo `audiobook`): não usa o leitor; abrir um audiolivro vai para o player. As tags são lidas sem carregar o áudio (`src/data/books/audioMeta.ts`: MP4/M4B com capítulos Nero e ID3v2 com capítulos CHAP). Em audiolivro, `pages` e `read` são minutos (assim estante, progresso e "terminado" funcionam igual) e a posição exata fica na coleção `listening`. Audiolivro de várias faixas fica só no aparelho (o servidor guarda um arquivo por livro); junte as faixas num M4B para enviar.
 
 Novo formato = novo componente + um item em `formats`; nada mais muda.
 

@@ -5,7 +5,7 @@ import { parsePdfInfo } from '../src/data/books/pdfInfo';
 import { sniffFormat } from '../src/data/books/sniff';
 import { decodeText, textToHtml } from '../src/data/books/txt';
 import { ZipFile } from '../src/data/books/zip';
-import { E2E_TITLE, buildEpub, buildPdf, buildTxt } from '../scripts/e2eFixtures';
+import { E2E_TITLE, buildEpub, buildPdf, buildTxt, buildWav } from '../scripts/e2eFixtures';
 
 // os livros dos testes de ponta a ponta precisam abrir no próprio app; aqui o app os lê como faria no aparelho
 
@@ -25,6 +25,14 @@ test('PDF de teste: cabeçalho, título e páginas', () => {
   const info = parsePdfInfo(bytes.subarray(0, 1024), bytes.subarray(Math.max(0, bytes.length - 4096)));
   assert.equal(info.title, `${E2E_TITLE} PDF`);
   assert.equal(info.pages, 2);
+});
+
+test('WAV de teste: o app reconhece como audiolivro e o cabeçalho bate com o tamanho', () => {
+  const bytes = buildWav(3);
+  assert.deepEqual(sniffFormat('sem-nome', bytes.subarray(0, 100)), { format: 'audio', ext: 'wav' });
+  const v = new DataView(bytes.buffer);
+  assert.equal(v.getUint32(4, true), bytes.length - 8);
+  assert.equal(v.getUint32(40, true), 3 * 8000 * 2);
 });
 
 test('TXT de teste: vira parágrafos', () => {

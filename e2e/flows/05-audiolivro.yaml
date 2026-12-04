@@ -1,0 +1,29 @@
+# Audiolivro: importa um WAV, "Começar a ler" abre o player, toca, pausa e mostra o mini player nas abas.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn:
+    text: "Pular primeiros passos|Skip first steps|Saltar primeros pasos"
+    optional: true
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Importar livros|Import books|Importar libros"
+- tapOn:
+    text: "Downloads|Transferências|Descargas"
+    optional: true
+- tapOn: lume-e2e.wav
+- extendedWaitUntil:
+    visible: "lume-e2e.*"
+    timeout: 15000
+- tapOn: "lume-e2e.*"
+- tapOn: "Começar a ler|Continuar leitura|Start reading|Keep reading|Empezar a leer|Continuar leyendo"
+- extendedWaitUntil:
+    visible: "Audiolivro|Audiobook|Audiolibro"
+    timeout: 15000
+- tapOn: "Tocar|Play|Reproducir"
+- assertVisible: "Pausar|Pause"
+- tapOn: "Pausar|Pause"
+- tapOn: "Velocidade.*|Speed.*|Velocidad.*"
+- assertVisible: "Velocidade 1.2×|Speed 1.2×|Velocidad 1.2×"
+- back
+# de volta às abas, o mini player continua lá
+- assertVisible: "Abrir o player de.*|Open the player for.*|Abrir el reproductor de.*"
