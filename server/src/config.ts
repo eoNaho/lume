@@ -11,12 +11,16 @@ export interface OpdsFeed {
 
 /** Fontes de onde o servidor pode baixar livros para o catálogo compartilhado. */
 export interface ProvidersConfig {
-  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`, `zlib`. */
+  /** Fontes embutidas ligadas: `gutenberg`, `openlibrary`, `zlib`, `annas`. */
   enabled: string[];
   /** Diretório persistente da sessão do cliente zlib. */
   zlibHome: string;
   /** Executável do cliente oficial zlib. */
   zlibBinary: string;
+  /** Espelho da Anna's Archive. Sempre https: a chave da conta viaja nas requisições. */
+  annasBaseUrl: string;
+  /** Chave secreta da conta da Anna's Archive. Só fica no servidor, nunca no app. */
+  annasKey?: string;
   /** Catálogos OPDS cadastrados pelo admin (`id=url`). Só o host de cada um é acessado. */
   opds: OpdsFeed[];
   /** Quem pode mandar o servidor baixar de uma fonte. */
@@ -53,7 +57,25 @@ function num(v: string | undefined, fallback: number): number {
   return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback;
 }
 
-const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary', 'zlib'];
+const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary', 'zlib', 'annas'];
+
+/**
+ * A chave da conta viaja no login e no link do download rápido, então um endereço http a exporia em
+ * texto puro. Recusar na partida é melhor do que descobrir depois.
+ */
+export function parseAnnasBaseUrl(raw: string | undefined): string {
+  const value = raw?.trim() || 'https://annas-archive.gd';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`LUME_ANNAS_BASE_URL não é um endereço válido: ${value}`);
+  }
+  if (url.protocol !== 'https:') {
+    throw new Error('LUME_ANNAS_BASE_URL precisa usar https:// — a chave da conta seria enviada sem criptografia.');
+  }
+  return url.origin;
+}
 
 /** `LUME_OPDS_FEEDS="casa=http://100.64.0.2:8080/opds"` */
 export function parseOpdsFeeds(raw: string | undefined): OpdsFeed[] {
@@ -98,6 +120,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
         .filter((s) => KNOWN_PROVIDERS.includes(s)),
       zlibHome: path.resolve(env.LUME_ZLIB_HOME ?? path.join(env.LUME_DATA_DIR ?? './data', 'zlib-home')),
       zlibBinary: env.LUME_ZLIB_BINARY?.trim() || 'zlib',
+      annasBaseUrl: parseAnnasBaseUrl(env.LUME_ANNAS_BASE_URL),
+      annasKey: env.LUME_ANNAS_KEY?.trim() || undefined,
       opds: parseOpdsFeeds(env.LUME_OPDS_FEEDS),
       importPolicy: env.LUME_PROVIDER_IMPORT === 'admin' ? 'admin' : 'users',
       maxBytes: num(env.LUME_PROVIDER_MAX_MB, 100) * MB,

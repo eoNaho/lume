@@ -66,11 +66,14 @@ Os livros entram no catálogo de dois jeitos:
 | `gutenberg` | Project Gutenberg (domínio público), EPUB | `LUME_PROVIDERS` (ligada por padrão) |
 | `openlibrary` | Open Library / Internet Archive. Busca por título, autor ou ISBN e importa edições de acesso público, em EPUB ou PDF | `LUME_PROVIDERS` (ligada por padrão) |
 | `zlib` | Cliente oficial Z-Library, autenticado pela sessão configurada no servidor; EPUB, PDF e CBZ | `LUME_PROVIDERS` (opcional) |
+| `annas` | Anna's Archive. Busca por título, autor, ISBN ou MD5 e baixa a edição escolhida com a chave da conta | `LUME_PROVIDERS` (opcional, exige `LUME_ANNAS_KEY`) |
 | qualquer nome | Catálogo **OPDS 1.x (Atom)** sem autenticação, com livros para baixar ou busca anunciada no feed | `LUME_OPDS_FEEDS` |
 
 ```env
 LUME_PROVIDERS=gutenberg,openlibrary,zlib   # vazio = nenhuma fonte embutida
 LUME_OPEN_LIBRARY_CONTACT=                # e-mail de contato opcional no User-Agent das buscas
+LUME_ANNAS_KEY=                             # chave secreta da conta da Anna's Archive
+LUME_ANNAS_BASE_URL=https://annas-archive.gd # espelho https da Anna's Archive
 LUME_OPDS_FEEDS=casa=http://100.64.0.2:8080/opds
 LUME_PROVIDER_IMPORT=users                  # users = qualquer pessoa logada | admin = só administradores
 LUME_PROVIDER_MAX_MB=100                    # tamanho máximo de um livro baixado de uma fonte
@@ -98,10 +101,32 @@ depois o app baixa o arquivo para o celular e o registra na estante. O executáv
 do projeto [heartleo/zlib](https://github.com/heartleo/zlib), sob licença MIT; o texto da licença fica em
 `/licenses/zlib-LICENSE` na imagem.
 
-**Segurança.** As fontes HTTP (Gutenberg, Open Library e OPDS) passam por uma porta (`src/providers/net.ts`):
+**Anna's Archive.** A fonte `annas` lê a página de resultados do espelho, extrai o MD5 de cada edição e pede o download
+rápido usando a **chave secreta da sua conta** (a mesma que autoriza o fast download no site). A chave fica só na
+configuração do servidor, não é gravada no banco, no app nem nos logs, e o servidor troca por um cookie de sessão em
+memória. Para habilitar:
+
+```bash
+# no .env
+LUME_PROVIDERS=gutenberg,openlibrary,annas
+LUME_ANNAS_KEY=<chave da conta>
+LUME_ANNAS_BASE_URL=https://annas-archive.gd
+docker compose up -d --build
+```
+
+A busca aceita título, autor, ISBN ou MD5. Só entram edições em **EPUB, PDF ou CBZ** — os outros formatos do site não
+abrem no Lume. A chave é conferida na primeira busca; se o espelho mudar de domínio, atualize `LUME_ANNAS_BASE_URL` e
+reinicie o servidor. **Confira o domínio antes de salvar a chave**: ela é enviada ao host configurado, e domínios antigos
+da Anna's Archive já foram reaproveitados por terceiros. A Anna's Archive é uma biblioteca-sombra que indexa material
+protegido por direitos autorais: use esta fonte apenas para conteúdo que você tem o direito de acessar. A
+responsabilidade pelo uso é de quem configura a chave e importa os livros.
+
+**Segurança.** As fontes HTTP (Gutenberg, Open Library, Anna's Archive e OPDS) passam por uma porta (`src/providers/net.ts`):
 
 - só os hosts da própria fonte são acessados, **inclusive a cada redirecionamento** (o app nunca fala direto com a fonte,
   nem para as capas: o servidor repassa);
+- na Anna's Archive, o link do arquivo vem do próprio espelho; o servidor aceita o host público que ele indicar, mas
+  recusa `http`, rede interna, loopback, link-local e portas estranhas — e confere o arquivo pelo conteúdo;
 - só `https`, sem usuário/senha na URL e sem porta estranha; endereços da rede interna, de loopback, de link-local
   (como `169.254.169.254`) e do Tailscale são recusados nessas fontes;
 - a Z-Library usa o cliente oficial autenticado, com domínios HTTPS verificados pelo próprio cliente; o arquivo é salvo
@@ -157,6 +182,8 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 | `LUME_OPEN_LIBRARY_CONTACT` | vazio | E-mail de contato enviado à Open Library no cabeçalho das buscas |
 | `LUME_ZLIB_HOME` | `/data/zlib-home` | Pasta persistente da sessão do cliente zlib |
 | `LUME_ZLIB_BINARY` | `zlib` | Caminho do executável zlib |
+| `LUME_ANNAS_KEY` | vazio | Chave secreta da conta da Anna's Archive (só no servidor, nunca no app ou nos logs) |
+| `LUME_ANNAS_BASE_URL` | `https://annas-archive.gd` | Espelho https da Anna's Archive |
 | `LUME_OPDS_FEEDS` | vazio | Catálogos OPDS: `id=url,id=url` |
 | `LUME_OPDS_SERVER` | `false` | Serve o catálogo em OPDS (`/opds`) para KOReader, Moon+ Reader, Librera etc. Veja "Catálogo OPDS" |
 | `LUME_PROVIDER_IMPORT` | `users` | Quem importa das fontes: `users` ou `admin` |
