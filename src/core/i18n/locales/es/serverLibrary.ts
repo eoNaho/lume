@@ -3,6 +3,7 @@ import type { LocaleDict } from '../../core';
 /** Catálogo compartilhado e fontes. */
 export const serverLibraryEs: LocaleDict = {
   'serverLibrary.open': 'Descargar libros del servidor',
+  'serverLibrary.alsoIn': 'también en {sources}',
   'serverLibrary.title': 'Descargar libros',
 
   'serverLibrary.tab.catalog': 'Catálogo',

@@ -377,7 +377,13 @@ export function ServerLibraryScreen() {
                 cover={providerCoverSource(item.cover)}
                 title={item.title}
                 subtitle={item.author}
-                meta={provider === ALL_PROVIDERS ? [item.providerName ?? p.name, details].filter(Boolean).join(' · ') : details}
+                meta={
+                  provider === ALL_PROVIDERS
+                    ? [item.providerName ?? p.name, details, item.alsoIn?.length ? t('serverLibrary.alsoIn', { sources: item.alsoIn.map((x) => x.providerName).join(', ') }) : '']
+                        .filter(Boolean)
+                        .join(' · ')
+                    : details
+                }
                 state={rowState(local, !!local && hasLocalFile(local), item.libraryId ? busy[libraryKey(item.libraryId)] : undefined, step)}
                 locked={!canImport && !item.libraryId}
                 unavailable={item.canDownload === false && !item.libraryId}

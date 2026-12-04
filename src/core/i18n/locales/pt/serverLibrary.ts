@@ -3,6 +3,7 @@ import type { Dict } from '../../types';
 /** Catálogo compartilhado e fontes. */
 export const serverLibraryPt = {
   'serverLibrary.open': 'Baixar livros do servidor',
+  'serverLibrary.alsoIn': 'também em {sources}',
   'serverLibrary.title': 'Baixar livros',
 
   'serverLibrary.tab.catalog': 'Catálogo',

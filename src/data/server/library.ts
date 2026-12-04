@@ -56,6 +56,8 @@ export interface ProviderItem {
   /** Fonte original; preenchida também nos resultados da busca global. */
   providerId?: string;
   providerName?: string;
+  /** Busca global: a mesma obra encontrada em outras fontes (o resultado é a melhor delas). */
+  alsoIn?: { providerId: string; providerName: string; ref: string; formats: { format: BookFormat; size: number | null }[]; canDownload: boolean }[];
   /** Já está no catálogo: baixar não precisa ir à fonte. */
   libraryId: string | null;
 }

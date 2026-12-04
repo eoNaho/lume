@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { MIME, detectFormat, safeFilename, type BookFormat } from '../library/format.js';
 import { imageMime } from '../library/store.js';
 import { NetError, readLimited, safeFetch, type NetDeps } from '../providers/net.js';
+import { mergeSearch } from '../providers/merge.js';
 import type { Provider, ProviderBook, ProviderFile, SearchFilters } from '../providers/types.js';
 import { newLibraryId } from './library.js';
 
@@ -170,7 +171,7 @@ export default async function providerRoutes(app: FastifyInstance) {
         return { provider: p, error };
       }
     }));
-    const items: ReturnType<typeof publicItem>[] = [];
+    const items: (ReturnType<typeof publicItem> & { alsoIn: unknown[] })[] = [];
     const errors: { providerId: string; providerName: string; message: string }[] = [];
     const successful: { provider: Provider; items: ProviderBook[] }[] = [];
     let hasMore = false;
@@ -182,12 +183,18 @@ export default async function providerRoutes(app: FastifyInstance) {
         hasMore ||= item.result.hasMore;
       }
     }
-    const longestPage = Math.max(0, ...successful.map((source) => source.items.length));
-    for (let index = 0; index < longestPage; index++) {
-      for (const source of successful) {
-        const book = source.items[index];
-        if (book) items.push(publicItem(source.provider, book));
-      }
+    // uma lista só, por relevância; a mesma obra em outras fontes vai em `alsoIn`
+    for (const m of mergeSearch(q.data.q, successful)) {
+      items.push({
+        ...publicItem(m.provider, m.book),
+        alsoIn: m.also.map((x) => ({
+          providerId: x.provider.id,
+          providerName: x.provider.name,
+          ref: x.book.ref,
+          formats: x.book.files.map((f) => ({ format: f.format, size: f.size ?? null })),
+          canDownload: x.book.canDownload !== false,
+        })),
+      });
     }
     return { items, hasMore: q.data.page < 50 && hasMore, page: q.data.page, errors };
   });
