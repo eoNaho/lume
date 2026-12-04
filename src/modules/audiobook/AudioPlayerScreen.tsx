@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useT } from '@/core/i18n';
 import { useNav, type RouteMap } from '@/core/routes';
 import { formatTime } from '@/domain/audiobook';
 import { useBook } from '@/domain/books';
+import type { Book } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
-import { Cover } from '@/ui/Cover';
-import { Icon } from '@/ui/Icon';
+import { Icon, type IconName } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
-import { Reveal, Screen } from '@/ui/Screen';
+import { Reveal } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { haptic } from '@/ui/haptics';
+import { SCREEN_PADDING } from '@/ui/layout';
 import { BACK_SECONDS, FORWARD_SECONDS, SPEEDS, jumpChapter, openBook, seekBy, seekGlobal, setRate, setSleep, togglePlay, usePlayer } from './player';
 import { SeekBar } from './SeekBar';
 
@@ -25,12 +27,53 @@ declare module '@/core/routes' {
 
 const SLEEP_MINUTES = [15, 30, 45, 60];
 
+/**
+ * Capa do audiolivro: quadrada e inteira (capa de audiolivro é quadrada; no formato de livro ela sairia cortada)
+ * e sem o efeito de desgaste das capas da estante. Sem capa, um quadrado com as cores e o título do livro.
+ */
+function Artwork({ book, size }: { book: Book; size: number }) {
+  const radius = Math.round(size * 0.06);
+  if (book.thumb) {
+    return (
+      <Image
+        source={{ uri: book.thumb }}
+        resizeMode="cover"
+        accessible
+        accessibilityLabel={book.title}
+        style={{ width: size, height: size, borderRadius: radius, backgroundColor: book.cover.bg }}
+      />
+    );
+  }
+  // cores da capa do próprio livro (exceção prevista para cores de capa)
+  return (
+    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: book.cover.bg, padding: size * 0.1, justifyContent: 'space-between' }}>
+      <Icon name="headphones" size={Math.round(size * 0.14)} color={book.cover.fg} />
+      <Text variant="headline" size={Math.round(size * 0.09)} color={book.cover.fg} numberOfLines={4}>{book.title}</Text>
+    </View>
+  );
+}
+
+/** Botão secundário com legenda embaixo (velocidade, timer, capítulos). */
+function Tool({ label, caption, icon, text, active, onPress }: { label: string; caption: string; icon?: IconName; text?: string; active?: boolean; onPress: () => void }) {
+  const { c, accent } = useTheme();
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ alignItems: 'center', gap: 6, minWidth: 80, minHeight: 44 }}>
+      <View style={{ height: 44, minWidth: 56, paddingHorizontal: 12, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? accent : c.surface2 }}>
+        {icon ? <Icon name={icon} size={20} color={active ? c.onAccent : c.text} /> : <Text variant="body" weight={700} color={active ? c.onAccent : c.text}>{text}</Text>}
+      </View>
+      <Text variant="caption" color="dim" numberOfLines={1}>{caption}</Text>
+    </PressableScale>
+  );
+}
+
 /** Player do audiolivro: capa, posição, controles, velocidade, capítulos e desligar sozinho. */
 export function AudioPlayerScreen() {
   const { bookId } = useRoute<RouteProp<RouteMap, 'AudioPlayer'>>().params;
   const nav = useNav();
   const t = useT();
   const { c, accent } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const book = useBook(bookId);
   const s = usePlayer();
   const [chaptersOpen, setChaptersOpen] = useState(false);
@@ -48,6 +91,8 @@ export function AudioPlayerScreen() {
     return () => clearInterval(id);
   }, [s.sleepAt]);
 
+  if (!book) return null;
+
   const mine = s.bookId === bookId;
   // com o total do livro conhecido, a barra é do livro inteiro; senão, da faixa atual
   const whole = s.total !== undefined;
@@ -55,8 +100,14 @@ export function AudioPlayerScreen() {
   const total = whole ? (s.total ?? 0) : s.duration;
   const offset = s.global - s.position;
   const chapter = s.chapters[s.chapter];
-
-  if (!book) return null;
+  // a capa ocupa o que sobra: no máximo a largura útil e ~40% da altura (cabe com os controles em telas pequenas)
+  const art = Math.round(Math.min(width - SCREEN_PADDING * 2, height * 0.4, 380));
+  const sleeping = !!s.sleepAt || s.sleepChapter !== null;
+  const sleepCaption = s.sleepAt
+    ? formatTime((s.sleepAt - Date.now()) / 1000)
+    : s.sleepChapter !== null
+      ? t('audiobook.sleepChapterShort')
+      : t('audiobook.sleepShort');
 
   const round = (size: number, filled = false) => ({
     width: size, height: size, borderRadius: size / 2, alignItems: 'center' as const, justifyContent: 'center' as const,
@@ -64,31 +115,39 @@ export function AudioPlayerScreen() {
   });
 
   return (
-    <Screen contentStyle={{ gap: 14, alignItems: 'stretch' }}>
-      <Reveal style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16, paddingHorizontal: SCREEN_PADDING }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
         <Text variant="label" color="faint">{t('audiobook.format')}</Text>
         <View style={{ width: 44 }} />
-      </Reveal>
+      </View>
 
-      <Reveal i={1} style={{ alignItems: 'center', marginTop: 8 }}>
-        <Cover cover={book.cover} thumb={book.thumb} title={book.title} author={book.author} width={200} />
-      </Reveal>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12 }}>
+        <Reveal>
+          <Artwork book={book} size={art} />
+        </Reveal>
+      </View>
 
-      <Reveal i={2} style={{ alignItems: 'center', gap: 4 }}>
-        <Text variant="headline" align="center" numberOfLines={2}>{book.title}</Text>
-        {book.author ? <Text variant="body" color="dim" align="center">{book.author}</Text> : null}
-        {chapter ? <Text variant="small" color="accent" weight={700} align="center" numberOfLines={1}>{chapter.title}</Text> : null}
-        {s.tracks > 1 ? <Text variant="caption" color="faint">{t('audiobook.track', { n: s.track + 1, total: s.tracks })}</Text> : null}
-      </Reveal>
+      <View style={{ gap: 4, marginBottom: 8 }}>
+        <Text variant="headline" numberOfLines={2}>{book.title}</Text>
+        {book.author ? <Text variant="body" color="dim" numberOfLines={1}>{book.author}</Text> : null}
+        {chapter ? (
+          <Text variant="small" color="accent" weight={700} numberOfLines={1}>
+            {chapter.title}
+            {s.chapters.length > 1 ? <Text variant="small" color="faint">{`  ·  ${t('audiobook.chapterOf', { n: s.chapter + 1, total: s.chapters.length })}`}</Text> : null}
+          </Text>
+        ) : s.tracks > 1 ? (
+          <Text variant="small" color="faint">{t('audiobook.track', { n: s.track + 1, total: s.tracks })}</Text>
+        ) : null}
+      </View>
 
       {mine && s.error === 'missing' ? (
-        <View style={{ gap: 10, alignItems: 'center' }}>
+        <View style={{ gap: 10, alignItems: 'center', paddingVertical: 24 }}>
           <Text variant="body" color="dim" align="center">{t('audiobook.missing')}</Text>
           <Button label={t('reader.missing.action')} onPress={() => nav.navigate('BookDetail', { bookId })} />
         </View>
       ) : (
-        <>
+        <View style={{ gap: 14 }}>
           <View>
             <SeekBar
               value={value}
@@ -106,49 +165,44 @@ export function AudioPlayerScreen() {
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <IconButton icon="prevTrack" label={t('audiobook.prevChapter')} tone="ghost" size={48} onPress={() => jumpChapter(-1)} />
-            <PressableScale accessibilityLabel={t('audiobook.back', { n: BACK_SECONDS })} onPress={() => seekBy(-BACK_SECONDS)} style={round(56)}>
-              <Icon name="skipBack" size={28} color={c.text} />
-              <Text variant="caption" weight={700} size={9} style={{ position: 'absolute', marginTop: 2 }}>{BACK_SECONDS}</Text>
+            <PressableScale accessibilityLabel={t('audiobook.back', { n: BACK_SECONDS })} onPress={() => seekBy(-BACK_SECONDS)} style={round(60)}>
+              <Icon name="skipBack" size={32} color={c.text} />
+              <Text variant="caption" weight={800} size={9} style={{ position: 'absolute' }}>{BACK_SECONDS}</Text>
             </PressableScale>
             <PressableScale
-              accessibilityLabel={t(s.playing ? 'audiobook.pause' : 'audiobook.play')}
+              accessibilityLabel={t(mine && s.playing ? 'audiobook.pause' : 'audiobook.play')}
               onPress={() => {
                 haptic.tap();
                 if (!mine) void openBook(bookId, true);
                 else togglePlay();
               }}
-              style={round(76, true)}
+              style={round(80, true)}
             >
               {mine && s.loading && !s.playing ? (
                 <ActivityIndicator color={c.onAccent} />
               ) : (
-                <Icon name={mine && s.playing ? 'pause' : 'play'} size={30} color={c.onAccent} stroke={3} />
+                <Icon name={mine && s.playing ? 'pause' : 'play'} size={32} color={c.onAccent} stroke={3} />
               )}
             </PressableScale>
-            <PressableScale accessibilityLabel={t('audiobook.forward', { n: FORWARD_SECONDS })} onPress={() => seekBy(FORWARD_SECONDS)} style={round(56)}>
-              <Icon name="skipForward" size={28} color={c.text} />
-              <Text variant="caption" weight={700} size={9} style={{ position: 'absolute', marginTop: 2 }}>{FORWARD_SECONDS}</Text>
+            <PressableScale accessibilityLabel={t('audiobook.forward', { n: FORWARD_SECONDS })} onPress={() => seekBy(FORWARD_SECONDS)} style={round(60)}>
+              <Icon name="skipForward" size={32} color={c.text} />
+              <Text variant="caption" weight={800} size={9} style={{ position: 'absolute' }}>{FORWARD_SECONDS}</Text>
             </PressableScale>
             <IconButton icon="nextTrack" label={t('audiobook.nextChapter')} tone="ghost" size={48} onPress={() => jumpChapter(1)} />
           </View>
 
-          <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
-            <PressableScale
-              accessibilityLabel={t('audiobook.speed', { rate: s.rate })}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 4 }}>
+            <Tool
+              text={`${s.rate}×`}
+              label={t('audiobook.speed', { rate: s.rate })}
+              caption={t('audiobook.speedLabel')}
+              active={s.rate !== 1}
               onPress={() => setRate(SPEEDS[(SPEEDS.indexOf(s.rate as (typeof SPEEDS)[number]) + 1) % SPEEDS.length])}
-              style={{ minWidth: 64, minHeight: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}
-            >
-              <Text variant="body" weight={700}>{`${s.rate}×`}</Text>
-            </PressableScale>
-            <IconButton icon="moon" label={t('audiobook.sleep')} tone={s.sleepAt || s.sleepChapter !== null ? 'accent' : 'surface'} onPress={() => setSleepOpen(true)} />
-            <IconButton icon="list" label={t('audiobook.chapters')} onPress={() => setChaptersOpen(true)} />
+            />
+            <Tool icon="moon" label={t('audiobook.sleep')} caption={sleepCaption} active={sleeping} onPress={() => setSleepOpen(true)} />
+            <Tool icon="list" label={t('audiobook.chapters')} caption={t('audiobook.chapters')} onPress={() => setChaptersOpen(true)} />
           </View>
-          {s.sleepAt ? (
-            <Text variant="small" color="dim" align="center">{t('audiobook.sleepActive', { time: formatTime((s.sleepAt - Date.now()) / 1000) })}</Text>
-          ) : s.sleepChapter !== null ? (
-            <Text variant="small" color="dim" align="center">{t('audiobook.sleepChapterActive')}</Text>
-          ) : null}
-        </>
+        </View>
       )}
 
       <Sheet open={chaptersOpen} onClose={() => setChaptersOpen(false)} title={t('audiobook.chapters')}>
@@ -193,6 +247,6 @@ export function AudioPlayerScreen() {
           />
         ))}
       </Sheet>
-    </Screen>
+    </View>
   );
 }

@@ -8,6 +8,7 @@ export const homeEs: LocaleDict = {
   'home.pagesRead': ({ read, total }) => `${read} / ${total} páginas`,
   'home.minutesListened': ({ read, total }) => `${Math.floor(Number(read) / 60) ? `${Math.floor(Number(read) / 60)} h ` : ''}${Number(read) % 60} min de ${Math.floor(Number(total) / 60) ? `${Math.floor(Number(total) / 60)} h ` : ''}${Number(total) % 60} min`,
   'home.continueButton': 'Continuar leyendo',
+  'home.listenButton': 'Seguir escuchando',
   'home.seeDetails': ({ title }) => `Ver detalles de ${title}`,
   'home.emptyTitle': 'Tu estantería está vacía',
   'home.noCurrentTitle': 'Ningún libro en curso',

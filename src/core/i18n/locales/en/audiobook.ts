@@ -26,5 +26,9 @@ export const audiobookEn: LocaleDict = {
   'audiobook.remaining': ({ time }) => `${time} left`,
   'audiobook.track': ({ n, total }) => `Track ${n} of ${total}`,
   'audiobook.mini': ({ title }) => `Open the player for ${title}`,
+  'audiobook.speedLabel': 'Speed',
+  'audiobook.sleepShort': 'Timer',
+  'audiobook.sleepChapterShort': 'End of ch.',
+  'audiobook.chapterOf': 'Chapter {n} of {total}',
   'audiobook.close': 'Close the player',
 };

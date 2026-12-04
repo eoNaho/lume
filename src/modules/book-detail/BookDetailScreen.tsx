@@ -56,7 +56,10 @@ export function BookDetailScreen() {
 
   const status = statusOf(book);
   const pct = Math.round(progressOf(book) * 100);
-  const cta = t(status === 'finished' ? 'bookDetail.readAgain' : status === 'reading' ? 'bookDetail.continueReading' : 'bookDetail.start');
+  const audio = book?.format === 'audio';
+  const cta = audio
+    ? t(status === 'finished' ? 'bookDetail.listenAgain' : status === 'reading' ? 'bookDetail.continueListening' : 'bookDetail.listen')
+    : t(status === 'finished' ? 'bookDetail.readAgain' : status === 'reading' ? 'bookDetail.continueReading' : 'bookDetail.start');
   const haloHex = coverPal?.dominant ?? book.cover.bg;
 
   return (

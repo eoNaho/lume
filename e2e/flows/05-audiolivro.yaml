@@ -15,7 +15,7 @@ appId: app.lume.reader
     visible: "lume-e2e.*"
     timeout: 15000
 - tapOn: "lume-e2e.*"
-- tapOn: "Começar a ler|Continuar leitura|Start reading|Keep reading|Empezar a leer|Continuar leyendo"
+- tapOn: "Ouvir|Continuar ouvindo|Listen|Keep listening|Escuchar|Seguir escuchando"
 - extendedWaitUntil:
     visible: "Audiolivro|Audiobook|Audiolibro"
     timeout: 15000

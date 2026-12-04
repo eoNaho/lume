@@ -60,6 +60,10 @@ let listenedMs = 0;
 let lastTick = 0;
 let pendingSeek: number | null = null;
 let advancing = false;
+/** Tela de bloqueio/notificação: só liga depois que o áudio carrega (antes disso o Android mostra a notificação vazia). */
+let lockScreenOn = false;
+let lockScreenKey = '';
+let artwork: string | undefined;
 
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch);
 
@@ -149,6 +153,7 @@ function onStatus(status: AudioStatus) {
   }
   set({ playing: status.playing, loading: !status.isLoaded || status.isBuffering });
   refreshDerived(status.currentTime, status.duration);
+  if (status.isLoaded) syncLockScreen();
 
   if (s.sleepAt && now >= s.sleepAt) {
     player?.pause();
@@ -157,6 +162,27 @@ function onStatus(status: AudioStatus) {
   if (status.didJustFinish) void advance();
   else if (status.playing) save();
   else if (s.playing) save(true); // acabou de pausar: grava na hora (parado, o status continua chegando e não precisa gravar)
+}
+
+/**
+ * Notificação e tela de bloqueio: o título é o capítulo atual, com o autor e o nome do livro embaixo.
+ * Liga na primeira vez que o áudio está carregado e só reenvia quando algo muda.
+ */
+function syncLockScreen() {
+  if (!player || !book) return;
+  const s = usePlayer.getState();
+  const chapter = s.chapters[s.chapter]?.title;
+  const meta = { title: chapter ?? book.title, artist: book.author || undefined, albumTitle: chapter ? book.title : undefined, artworkUrl: artwork };
+  const key = JSON.stringify(meta);
+  if (lockScreenOn && key === lockScreenKey) return;
+  try {
+    if (!lockScreenOn) player.setActiveForLockScreen(true, meta, { showSeekBackward: true, showSeekForward: true });
+    else player.updateLockScreenMetadata(meta);
+    lockScreenOn = true;
+    lockScreenKey = key;
+  } catch (e) {
+    logFailure('audiolivro: tela de bloqueio')(e);
+  }
 }
 
 /** Fim da faixa: a próxima, ou o fim do livro. */
@@ -222,12 +248,10 @@ export async function openBook(bookId: string, autoplay = false) {
   });
   listenedMs = 0;
   lastTick = 0;
+  artwork = artworkUrl(b);
+  lockScreenOn = false;
+  lockScreenKey = '';
   loadTrack(Math.min(start.track, tracks.length - 1), start.position, autoplay);
-  try {
-    player?.setActiveForLockScreen(true, { title: b.title, artist: b.author, artworkUrl: artworkUrl(b) }, { showSeekBackward: true, showSeekForward: true });
-  } catch (e) {
-    logFailure('audiolivro: tela de bloqueio')(e);
-  }
 }
 
 export function togglePlay() {
@@ -275,10 +299,12 @@ export async function closePlayer() {
   if (!player) return;
   await persist(true).catch(logFailure('audiolivro: salvar posição'));
   try {
-    player.setActiveForLockScreen(false);
+    if (lockScreenOn) player.setActiveForLockScreen(false);
   } catch {
     /* sem tela de bloqueio ativa */
   }
+  lockScreenOn = false;
+  lockScreenKey = '';
   player.remove();
   player = null;
   book = null;

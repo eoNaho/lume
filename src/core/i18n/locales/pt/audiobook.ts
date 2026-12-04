@@ -26,5 +26,9 @@ export const audiobookPt = {
   'audiobook.remaining': ({ time }) => `faltam ${time}`,
   'audiobook.track': ({ n, total }) => `Faixa ${n} de ${total}`,
   'audiobook.mini': ({ title }) => `Abrir o player de ${title}`,
+  'audiobook.speedLabel': 'Velocidade',
+  'audiobook.sleepShort': 'Timer',
+  'audiobook.sleepChapterShort': 'Fim do cap.',
+  'audiobook.chapterOf': 'Capítulo {n} de {total}',
   'audiobook.close': 'Fechar o player',
 } satisfies Dict;

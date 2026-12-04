@@ -88,7 +88,7 @@ export function HomeScreen() {
               </Text>
               <View style={{ flex: 1 }} />
               <Button
-                label={t('home.continueButton')}
+                label={t(current.format === 'audio' ? 'home.listenButton' : 'home.continueButton')}
                 variant="light"
                 size="sm"
                 style={{ alignSelf: 'flex-start', marginTop: 10 }}
