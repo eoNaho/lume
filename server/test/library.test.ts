@@ -368,6 +368,43 @@ describe('catálogo e fontes (HTTP)', () => {
     assert.equal((await post(url, { ref: '1', format: 'pdf' }, ana)).statusCode, 409);
   });
 
+  test('importações em segundo plano da mesma pessoa entram numa fila em vez de serem recusadas', async () => {
+    const first = Promise.withResolvers<Response>();
+    routes.set('https://gutendex.com/books/97', () => json(gutendexBook(97, 'Primeiro da fila')));
+    routes.set('https://www.gutenberg.org/ebooks/97.epub.images', () => first.promise);
+    routes.set('https://gutendex.com/books/98', () => json(gutendexBook(98, 'Segundo da fila')));
+    routes.set('https://www.gutenberg.org/ebooks/98.epub.images', () => bytes(Buffer.concat([EPUB, Buffer.from('98')]), 'application/epub+zip'));
+    const url = '/v1/providers/gutenberg/import';
+    const added: string[] = [];
+    const waitDone = async (statusUrl: string) => {
+      let status = (await get(statusUrl, ana)).json();
+      for (let i = 0; i < 50 && status.state === 'working'; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        status = (await get(statusUrl, ana)).json();
+      }
+      return status;
+    };
+    try {
+      const a = await post(url, { ref: '97', background: true }, ana);
+      const b = await post(url, { ref: '98', background: true }, ana);
+      assert.equal(a.statusCode, 202);
+      assert.equal(b.statusCode, 202);
+      const second = `/v1/providers/imports/${b.json().jobId}`;
+      assert.equal((await get(second, ana)).json().queued, true);
+      // o pedido sem segundo plano continua recusado enquanto há fila
+      assert.equal((await post(url, { ref: '3' }, ana)).json().error, 'busy');
+      first.resolve(bytes(Buffer.concat([EPUB, Buffer.from('97')]), 'application/epub+zip'));
+      const one = await waitDone(`/v1/providers/imports/${a.json().jobId}`);
+      const two = await waitDone(second);
+      assert.equal(one.state, 'done');
+      assert.equal(two.state, 'done');
+      added.push(one.book.id, two.book.id);
+    } finally {
+      first.resolve(bytes(EPUB, 'application/epub+zip'));
+      for (const id of added) await del(`/v1/library/${id}`, ana);
+    }
+  });
+
   test('baixar o arquivo do catálogo, inteiro e por faixa; e a capa', async () => {
     const id = (await get('/v1/library', ana)).json().books[0].id as string;
     const full = await get(`/v1/library/${id}/file`, bia);

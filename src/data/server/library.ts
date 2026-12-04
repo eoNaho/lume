@@ -101,7 +101,7 @@ const importStages = {
   saving: 'Salvando no catálogo',
 };
 type ImportStatus =
-  | { state: 'working'; stage: keyof typeof importStages }
+  | { state: 'working'; stage: keyof typeof importStages; queued?: boolean }
   | ({ state: 'done' } & ImportedBook)
   | { state: 'failed'; error: string; message: string };
 
@@ -114,7 +114,7 @@ export async function importFromProvider(id: string, ref: string, format?: BookF
   // Servidores antigos respondem com o livro na própria requisição.
   if (result && 'book' in result) return result;
   if (!result?.jobId) throw new Error('O servidor não enviou o identificador da importação.');
-  const deadline = Date.now() + 8 * 60_000;
+  let deadline = Date.now() + 8 * 60_000;
   let failures = 0;
   do {
     if (signal?.aborted) throw new Error('Download cancelado.');
@@ -136,7 +136,13 @@ export async function importFromProvider(id: string, ref: string, format?: BookF
     if (status?.state === 'done') return status;
     if (status?.state === 'failed') throw new ApiError(status.message, 502, status.error);
     if (status?.state !== 'working') throw new Error('O servidor enviou um estado de importação inválido.');
-    onStage?.(importStages[status.stage]);
+    if (status.queued) {
+      // Na fila do servidor atrás de outros livros seus: o prazo só conta quando chegar a vez.
+      deadline = Date.now() + 8 * 60_000;
+      onStage?.('Na fila do servidor');
+      continue;
+    }
+    onStage?.(importStages[status.stage] ?? importStages.resolving);
   } while (Date.now() < deadline);
   throw new Error('A importação passou do tempo de espera. Tente novamente.');
 }

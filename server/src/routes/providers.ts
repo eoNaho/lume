@@ -74,12 +74,26 @@ function canUseAlternateFile(error: unknown): boolean {
  */
 export default async function providerRoutes(app: FastifyInstance) {
   const { config, library: store, providers, netDeps } = app;
-  const importing = new Set<string>(); // uma importação por pessoa de cada vez: cada uma ocupa banda e disco
+  // Uma importação por pessoa de cada vez (cada uma ocupa banda e disco); as de segundo plano esperam numa fila.
+  const importing = new Set<string>();
+  const MAX_QUEUED = 20;
+  const queues = new Map<string, { tail: Promise<void>; size: number }>();
+  const enqueue = <T>(owner: string, task: () => Promise<T>): Promise<T> => {
+    const queue = queues.get(owner) ?? { tail: Promise.resolve(), size: 0 };
+    queues.set(owner, queue);
+    queue.size++;
+    const next = queue.tail.then(task).finally(() => {
+      if (--queue.size === 0 && queues.get(owner) === queue) queues.delete(owner);
+    });
+    queue.tail = next.then(() => {}, () => {}); // a falha de um pedido já fica no status dele; não trava a fila
+    return next;
+  };
 
   type Imported = { book: ReturnType<typeof store.toPublic>; created: boolean };
   type ImportResult = Imported | { code: number; error: string; message: string };
   type ImportStatus =
-    | { state: 'working'; stage: 'resolving' | 'downloading' | 'saving' }
+    // `queued` é opcional: o app antigo só vê "resolving" enquanto espera a vez
+    | { state: 'working'; stage: 'resolving' | 'downloading' | 'saving'; queued?: boolean }
     | ({ state: 'done' } & Imported)
     | { state: 'failed'; error: string; message: string };
   type ImportJob = { owner: string; request: string; status: ImportStatus; expiresAt: number };
@@ -246,11 +260,17 @@ export default async function providerRoutes(app: FastifyInstance) {
       }
     }
 
+    const waiting = queues.get(req.user.id)?.size ?? 0;
     const limit = config.providers.hourlyLimit;
-    if (limit > 0 && store.importsLastHour(req.user.id) >= limit) {
+    if (limit > 0 && store.importsLastHour(req.user.id) + waiting >= limit) {
       return reply.code(429).send({ error: 'rate', message: `Limite de ${limit} livros por hora atingido. Tente mais tarde.` });
     }
-    if (importing.has(req.user.id)) return reply.code(429).send({ error: 'busy', message: 'Você já tem uma importação em andamento. Espere terminar.' });
+    if (!body.data.background && (importing.has(req.user.id) || waiting > 0)) {
+      return reply.code(429).send({ error: 'busy', message: 'Você já tem uma importação em andamento. Espere terminar.' });
+    }
+    if (waiting >= MAX_QUEUED) {
+      return reply.code(429).send({ error: 'busy', message: `Você já tem ${MAX_QUEUED} livros na fila de importação. Espere alguns terminarem.` });
+    }
 
     const run = async (stage: (stage: 'downloading' | 'saving') => void): Promise<ReturnType<typeof existing>> => {
       importing.add(req.user.id);
@@ -320,10 +340,14 @@ export default async function providerRoutes(app: FastifyInstance) {
     }
     const jobId = randomUUID();
     const job: ImportJob = {
-      owner: req.user.id, request, status: { state: 'working', stage: 'resolving' }, expiresAt: Infinity,
+      owner: req.user.id, request, status: { state: 'working', stage: 'resolving', queued: waiting > 0 || importing.has(req.user.id) }, expiresAt: Infinity,
     };
     jobs.set(jobId, job);
-    const task = run((stage) => { job.status = { state: 'working', stage }; })
+    const task = enqueue(req.user.id, () => {
+      if (closing) throw new NetError('network', 'O servidor reiniciou antes de chegar a vez deste livro. Tente novamente.');
+      job.status = { state: 'working', stage: 'resolving' };
+      return run((stage) => { job.status = { state: 'working', stage }; });
+    })
       .then((result) => {
         job.status = 'error' in result
           ? { state: 'failed', error: result.error, message: result.message }
