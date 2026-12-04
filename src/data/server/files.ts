@@ -163,7 +163,12 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
   }
 }
 
+/**
+ * Apaga uma cópia temporária NOSSA. Só mexe no que está no cache do app: um `content://` vindo do seletor
+ * ou de outro app é o arquivo original da pessoa e nunca é apagado.
+ */
 const dropTemp = (uri: string) => {
+  if (!uri.startsWith(Paths.cache.uri)) return;
   try {
     new File(uri).delete();
   } catch {
@@ -174,7 +179,9 @@ const dropTemp = (uri: string) => {
 /** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
 export async function importBooks(): Promise<ImportResult> {
   const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
-  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: true });
+  // sem cópia intermediária no cache: o arquivo é copiado uma vez só, direto para a pasta dos livros
+  // (um audiolivro de 500 MB não ocupa o dobro durante a importação; no Expo Go, o cache do seletor nem é legível)
+  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: false, multiple: true });
   if (res.canceled || !res.assets?.length) return result;
   // várias faixas de áudio escolhidas juntas (MP3 e afins; M4B já é o livro inteiro) viram UM audiolivro
   const tracks = res.assets.filter((a) => isAudioExt(extOf(a.name)) && extOf(a.name) !== 'm4b');
