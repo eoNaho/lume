@@ -3,14 +3,13 @@ import { translate } from '@/core/i18n';
 import { readableOn } from '@/theme/packs';
 import {
   bookPagesEdgeSvg,
-  bookmarkIconSvg,
   lumeMarkSvg,
   playIconSvg,
   proceduralCoverSvg,
-  progressBarSvg,
   neutralCardBackdropSvg,
 } from '../art';
 import { WIDGET_FONTS, readingLayout } from '../layout';
+import type { WidgetTheme } from '../model';
 import { isValidImageUri, type WidgetBundle, type WidgetSizeProps } from '../types';
 
 export type ReadingWidgetProps = WidgetBundle & WidgetSizeProps;
@@ -96,158 +95,113 @@ export function ReadingWidget({
             flex: 1,
             height: 'match_parent',
             flexDirection: 'column',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
+            flexGap: layout.mode === 'compact' ? 4 : 6,
           }}
         >
-          <FlexWidget
-            style={{
-              width: 'match_parent',
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-            }}
-          >
-            <FlexWidget style={{ flex: 1, flexDirection: 'column', flexGap: 1, paddingRight: layout.showBookmark ? 8 : 0 }}>
+          <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: 1 }}>
+            {layout.showLabel || !book ? (
               <TextWidget
                 text={translate(locale, 'widget.continue')}
                 maxLines={1}
                 style={{ color: t.muted, fontSize: layout.metaSize, fontWeight: '500' }}
               />
+            ) : null}
+            <TextWidget
+              text={book?.title ?? translate(locale, 'widget.empty')}
+              maxLines={book ? 1 : 2}
+              truncate="END"
+              style={{
+                color: t.text,
+                fontSize: book ? layout.titleSize : 15,
+                fontFamily: book ? WIDGET_FONTS.serifItalic : undefined,
+                fontStyle: book ? 'italic' : 'normal',
+                fontWeight: '600',
+              }}
+            />
+            {book && layout.showAuthor ? (
               <TextWidget
-                text={book?.title ?? translate(locale, 'widget.empty')}
-                maxLines={book ? 1 : 2}
+                text={book.author}
+                maxLines={1}
                 truncate="END"
-                style={{
-                  color: t.text,
-                  fontSize: book ? layout.titleSize : 15,
-                  fontFamily: book ? WIDGET_FONTS.serifItalic : undefined,
-                  fontStyle: book ? 'italic' : 'normal',
-                  fontWeight: '600',
-                }}
+                style={{ color: t.muted, fontSize: layout.authorSize, fontWeight: '400' }}
               />
-              {book && layout.showAuthor ? (
-                <TextWidget
-                  text={book.author}
-                  maxLines={1}
-                  truncate="END"
-                  style={{ color: t.muted, fontSize: layout.authorSize, fontWeight: '400' }}
-                />
-              ) : null}
-            </FlexWidget>
-
-            {layout.showBookmark ? (
-              <FlexWidget
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 10,
-                  backgroundColor: t.surface,
-                  borderWidth: 1,
-                  borderColor: t.border,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <SvgWidget svg={bookmarkIconSvg(t.text, 15)} style={{ width: 15, height: 15 }} />
-              </FlexWidget>
             ) : null}
           </FlexWidget>
 
           {book ? (
-            <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: layout.mode === 'compact' ? 4 : 6 }}>
-              <FlexWidget
-                style={{
-                  width: 'match_parent',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexGap: 8,
-                }}
-              >
-                <SvgWidget
-                  svg={progressBarSvg(progress, layout.barW, layout.barH, t)}
-                  style={{ width: layout.barW, height: layout.barH }}
+            <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', flexGap: layout.mode === 'compact' ? 3 : 5 }}>
+              <ProgressTrack percent={progress} height={layout.barH} theme={t} />
+              <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <TextWidget
+                  text={translate(locale, 'widget.pageShort', { read: book.read, total: book.pages })}
+                  maxLines={1}
+                  style={{ color: t.muted, fontSize: layout.metaSize, fontWeight: '500' }}
                 />
                 <TextWidget
                   text={`${progress}%`}
                   maxLines={1}
-                  style={{ color: t.text, fontSize: layout.authorSize, fontWeight: '700' }}
+                  style={{ color: t.text, fontSize: layout.metaSize, fontWeight: '700' }}
                 />
               </FlexWidget>
-
-              <FlexWidget
-                style={{
-                  width: 'match_parent',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <FlexWidget style={{ flexDirection: 'column', flexGap: 2 }}>
-                  <TextWidget
-                    text={translate(locale, 'widget.pageShort', { read: book.read, total: book.pages })}
-                    maxLines={1}
-                    style={{ color: t.muted, fontSize: layout.metaSize, fontWeight: '500' }}
-                  />
-                  {layout.showGoalHint ? (
-                    <TextWidget
-                      text={translate(locale, 'widget.goal', { minutes, goal })}
-                      maxLines={1}
-                      style={{ color: t.faint, fontSize: 11, fontWeight: '500' }}
-                    />
-                  ) : null}
-                </FlexWidget>
-
-                <FlexWidget
-                  style={{
-                    width: layout.playSize,
-                    height: layout.playSize,
-                    borderRadius: Math.round(layout.playSize / 2),
-                    backgroundColor: t.pillBg,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <SvgWidget
-                    svg={playIconSvg(t.pillFg, Math.round(layout.playSize * 0.42))}
-                    style={{ width: Math.round(layout.playSize * 0.42), height: Math.round(layout.playSize * 0.42) }}
-                  />
-                </FlexWidget>
-              </FlexWidget>
+              {layout.showGoalHint ? (
+                <TextWidget
+                  text={translate(locale, 'widget.goal', { minutes, goal })}
+                  maxLines={1}
+                  style={{ color: t.faint, fontSize: 11, fontWeight: '500' }}
+                />
+              ) : null}
             </FlexWidget>
           ) : (
-            <FlexWidget
-              style={{
-                width: 'match_parent',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <TextWidget
-                text={translate(locale, 'widget.open')}
-                maxLines={1}
-                style={{ color: t.muted, fontSize: layout.authorSize, fontWeight: '600' }}
-              />
-              <FlexWidget
-                style={{
-                  width: layout.playSize,
-                  height: layout.playSize,
-                  borderRadius: Math.round(layout.playSize / 2),
-                  backgroundColor: t.pillBg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <SvgWidget
-                  svg={playIconSvg(t.pillFg, Math.round(layout.playSize * 0.42))}
-                  style={{ width: Math.round(layout.playSize * 0.42), height: Math.round(layout.playSize * 0.42) }}
-                />
-              </FlexWidget>
-            </FlexWidget>
+            <TextWidget
+              text={translate(locale, 'widget.open')}
+              maxLines={1}
+              style={{ color: t.muted, fontSize: layout.authorSize, fontWeight: '600' }}
+            />
           )}
+        </FlexWidget>
+
+        <FlexWidget
+          style={{
+            width: layout.playSize,
+            height: layout.playSize,
+            borderRadius: Math.round(layout.playSize / 2),
+            backgroundColor: t.pillBg,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <SvgWidget
+            svg={playIconSvg(t.pillFg, Math.round(layout.playSize * 0.42))}
+            style={{ width: Math.round(layout.playSize * 0.42), height: Math.round(layout.playSize * 0.42) }}
+          />
         </FlexWidget>
       </FlexWidget>
     </OverlapWidget>
+  );
+}
+
+/**
+ * Barra de progresso feita de blocos flexíveis: acompanha a largura REAL da célula. Uma SVG de largura fixa
+ * empurrava a coluna para fora do card quando o launcher informava um tamanho maior que o real.
+ */
+function ProgressTrack({ percent, height, theme: t }: { percent: number; height: number; theme: WidgetTheme }) {
+  const done = Math.max(0, Math.min(100, Math.round(percent)));
+  const fill = done > 0 ? Math.max(done, 3) : 0; // 1% ainda aparece como um ponto
+  const radius = Math.round(height / 2);
+  return (
+    <FlexWidget style={{ width: 'match_parent', height, borderRadius: radius, backgroundColor: t.track, flexDirection: 'row' }}>
+      {fill > 0 ? (
+        <FlexWidget
+          style={{
+            flex: fill,
+            height,
+            borderRadius: radius,
+            backgroundGradient: { from: t.accent, to: t.accentBright, orientation: 'LEFT_RIGHT' },
+          }}
+        />
+      ) : null}
+      {fill < 100 ? <FlexWidget style={{ flex: 100 - fill, height }} /> : null}
+    </FlexWidget>
   );
 }

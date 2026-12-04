@@ -140,6 +140,9 @@ test('layout responsivo dos 7 widgets adapta orientação, contagem e densidade 
   assert.equal(readingLayout(336, 168).mode, 'standard');
   assert.equal(readingLayout(356, 220).mode, 'expanded');
   assert.equal(readingLayout(356, 220).showGoalHint, true);
+  // só a altura aumenta a tipografia: largo e baixo continua padrão, sem o rótulo "Continuar lendo"
+  assert.equal(readingLayout(400, 130).mode, 'standard');
+  assert.equal(readingLayout(400, 130).showLabel, false);
 
   // Meta diária: horizontal em 2×1 largo, vertical em 2×2
   assert.equal(goalLayout(220, 96).orientation, 'horizontal');

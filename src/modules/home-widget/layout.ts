@@ -23,17 +23,18 @@ export interface ReadingLayout {
   titleSize: number;
   authorSize: number;
   metaSize: number;
+  showLabel: boolean;
   showAuthor: boolean;
-  showBookmark: boolean;
   showGoalHint: boolean;
   playSize: number;
-  barW: number;
   barH: number;
 }
 
 export function readingLayout(w: number, h: number): ReadingLayout {
   const compact = h < 128 || w < 252;
-  const expanded = !compact && (h >= 205 || w >= 385);
+  // A altura informada pelo launcher costuma ser a MAIOR possível (a célula real pode ser ~20 dp menor):
+  // só a altura decide crescer a tipografia, e o conteúdo do modo padrão cabe em 110 dp.
+  const expanded = !compact && h >= 205;
   const mode = compact ? 'compact' : expanded ? 'expanded' : 'standard';
   const padX = compact ? 12 : expanded ? 18 : 15;
   const padY = compact ? 10 : expanded ? 16 : 13;
@@ -41,7 +42,6 @@ export function readingLayout(w: number, h: number): ReadingLayout {
   const coverH = Math.max(0, Math.round(Math.min(h - padY * 2, expanded ? 156 : 134)));
   const coverW = Math.max(0, Math.round(Math.min(coverH * 0.67, w * 0.3, expanded ? 104 : 88)));
   const playSize = compact ? 28 : expanded ? 40 : 36;
-  const barW = Math.max(0, Math.min(240, Math.round(w - padX * 2 - coverW - 10 - gap - 44)));
   return {
     mode,
     radius: compact ? 20 : 26,
@@ -53,11 +53,10 @@ export function readingLayout(w: number, h: number): ReadingLayout {
     titleSize: compact ? 16 : expanded ? 25 : 22,
     authorSize: compact ? 11 : expanded ? 14 : 12,
     metaSize: compact ? 10 : expanded ? 12 : 11,
+    showLabel: expanded,
     showAuthor: h >= 132,
-    showBookmark: w >= 245 && h >= 128,
     showGoalHint: expanded && h >= 210,
     playSize,
-    barW,
     barH: compact ? 6 : 7,
   };
 }
@@ -168,7 +167,9 @@ export interface RecommendLayout {
 
 export function recommendLayout(w: number, h: number): RecommendLayout {
   const compact = h < 130 || w < 252;
-  const expanded = !compact && (h >= 205 || w >= 385);
+  // A altura informada pelo launcher costuma ser a MAIOR possível (a célula real pode ser ~20 dp menor):
+  // só a altura decide crescer a tipografia, e o conteúdo do modo padrão cabe em 110 dp.
+  const expanded = !compact && h >= 205;
   const mode = compact ? 'compact' : expanded ? 'expanded' : 'standard';
   const padX = compact ? 12 : expanded ? 18 : 16;
   const padY = compact ? 10 : expanded ? 16 : 14;
