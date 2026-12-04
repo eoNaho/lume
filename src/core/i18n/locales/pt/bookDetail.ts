@@ -12,10 +12,13 @@ export const bookDetailPt = {
   'bookDetail.removeFavorite': 'Remover dos favoritos',
   'bookDetail.addFavorite': 'Adicionar aos favoritos',
   'bookDetail.pages': 'Páginas',
+  'bookDetail.duration': 'Duração',
+  'bookDetail.durationValue': ({ n }) => `${Math.floor(Number(n) / 60) ? `${Math.floor(Number(n) / 60)} h ` : ''}${Number(n) % 60} min`,
   'bookDetail.status': 'Status',
   'bookDetail.rating': 'Nota',
   'bookDetail.about': 'Sobre o livro',
   'bookDetail.progress': 'Progresso',
   'bookDetail.pagesOf': ({ read, total }) => `p. ${read} de ${total}`,
+  'bookDetail.minutesOf': ({ read, total }) => `${Math.floor(Number(read) / 60) ? `${Math.floor(Number(read) / 60)} h ` : ''}${Number(read) % 60} min de ${Math.floor(Number(total) / 60) ? `${Math.floor(Number(total) / 60)} h ` : ''}${Number(total) % 60} min`,
   'bookDetail.notes': 'Ver minhas notas deste livro',
 } satisfies Dict;

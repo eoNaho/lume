@@ -109,7 +109,7 @@ export function BookDetailScreen() {
 
       <Reveal i={3} style={{ flexDirection: 'row', marginTop: 18 }}>
         {[
-          [t('bookDetail.pages'), String(book.pages)],
+          book.format === 'audio' ? [t('bookDetail.duration'), t('bookDetail.durationValue', { n: book.pages })] : [t('bookDetail.pages'), String(book.pages)],
           [t('bookDetail.status'), t(`bookDetail.status.${status}`)],
           [t('bookDetail.rating'), `★ ${book.rating.toFixed(1)}`],
         ].map(([k, v]) => (
@@ -144,7 +144,7 @@ export function BookDetailScreen() {
             <Text variant="body" weight={700}>{pct}%</Text>
           </View>
           <ProgressBar value={progressOf(book)} height={10} delay={250} />
-          <Text variant="small" color="dim">{t('bookDetail.pagesOf', { read: book.read, total: book.pages })}</Text>
+          <Text variant="small" color="dim">{t(book.format === 'audio' ? 'bookDetail.minutesOf' : 'bookDetail.pagesOf', { read: book.read, total: book.pages })}</Text>
         </View>
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>

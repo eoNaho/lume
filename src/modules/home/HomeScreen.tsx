@@ -84,7 +84,7 @@ export function HomeScreen() {
               <Text variant="headline" numberOfLines={2}>{current.title}</Text>
               <Text variant="small" color="dim">{current.author}</Text>
               <Text variant="body" weight={700} style={{ marginTop: 8 }}>
-                {t('home.pagesRead', { read: current.read, total: current.pages })}
+                {t(current.format === 'audio' ? 'home.minutesListened' : 'home.pagesRead', { read: current.read, total: current.pages })}
               </Text>
               <View style={{ flex: 1 }} />
               <Button

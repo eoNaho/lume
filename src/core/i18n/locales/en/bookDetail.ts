@@ -12,10 +12,13 @@ export const bookDetailEn: LocaleDict = {
   'bookDetail.removeFavorite': 'Remove from favorites',
   'bookDetail.addFavorite': 'Add to favorites',
   'bookDetail.pages': 'Pages',
+  'bookDetail.duration': 'Length',
+  'bookDetail.durationValue': ({ n }) => `${Math.floor(Number(n) / 60) ? `${Math.floor(Number(n) / 60)} h ` : ''}${Number(n) % 60} min`,
   'bookDetail.status': 'Status',
   'bookDetail.rating': 'Rating',
   'bookDetail.about': 'About the book',
   'bookDetail.progress': 'Progress',
   'bookDetail.pagesOf': ({ read, total }) => `p. ${read} of ${total}`,
+  'bookDetail.minutesOf': ({ read, total }) => `${Math.floor(Number(read) / 60) ? `${Math.floor(Number(read) / 60)} h ` : ''}${Number(read) % 60} min of ${Math.floor(Number(total) / 60) ? `${Math.floor(Number(total) / 60)} h ` : ''}${Number(total) % 60} min`,
   'bookDetail.notes': 'See my notes for this book',
 };

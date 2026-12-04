@@ -6,6 +6,7 @@ export const homePt = {
   'home.subtitle': 'O que vamos ler hoje?',
   'home.continueReading': 'Continuar lendo',
   'home.pagesRead': ({ read, total }) => `${read} / ${total} páginas`,
+  'home.minutesListened': ({ read, total }) => `${Math.floor(Number(read) / 60) ? `${Math.floor(Number(read) / 60)} h ` : ''}${Number(read) % 60} min de ${Math.floor(Number(total) / 60) ? `${Math.floor(Number(total) / 60)} h ` : ''}${Number(total) % 60} min`,
   'home.continueButton': 'Continuar leitura',
   'home.seeDetails': ({ title }) => `Ver detalhes de ${title}`,
   'home.emptyTitle': 'Sua estante está vazia',
