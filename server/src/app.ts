@@ -12,6 +12,7 @@ import type { NetDeps } from './providers/net.js';
 import adminRoutes from './routes/admin.js';
 import authRoutes from './routes/auth.js';
 import fileRoutes from './routes/files.js';
+import convertRoutes from './routes/convert.js';
 import diagnosticsRoutes from './routes/diagnostics.js';
 import kosyncRoutes from './routes/kosync.js';
 import libraryRoutes from './routes/library.js';
@@ -76,6 +77,7 @@ export async function buildApp(overrides: Partial<Config> = {}, opts: { logger?:
   await app.register(fileRoutes);
   await app.register(libraryRoutes);
   await app.register(diagnosticsRoutes);
+  await app.register(convertRoutes);
   await app.register(kosyncRoutes);
   if (config.opdsServer) await app.register(opdsRoutes);
   await app.register(providerRoutes);
