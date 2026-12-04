@@ -143,6 +143,7 @@ export const readerEn: LocaleDict = {
   'reader.nav.pageInvalid': 'Enter a page between 1 and {n}.',
   'reader.nav.jump': 'Go',
   'reader.nav.toc': 'Contents',
+  'reader.nav.pages': 'Pages',
   'reader.nav.search': 'Search',
   'reader.nav.bookmarks': 'Bookmarks',
   'reader.nav.noToc': 'This book has no table of contents.',

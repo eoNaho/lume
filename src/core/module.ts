@@ -72,6 +72,8 @@ export interface ReaderTools {
   search?: (query: string) => Promise<{ target: number; snippet: string; /** Rótulo do lugar ("Página 12"); sem ele, a folha mostra "Capítulo N". */ where?: string }[]>;
   /** Vira a página (volume, toque nas bordas). `1` avança, `-1` volta. */
   turn?: (dir: 1 | -1) => void;
+  /** Imagem de uma página (1 = primeira), para a grade de páginas dos quadrinhos. */
+  pageImage?: (page: number) => Promise<string>;
 }
 
 export type ReaderFont = 'serif' | 'sans' | 'mono' | 'literata' | 'atkinson' | 'palatino' | 'news';

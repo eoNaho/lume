@@ -172,9 +172,10 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         setIndex(Math.min(names.length - 1, Math.max(0, page - 1)));
       },
       turn: (d) => go(rtl ? -d : d),
+      pageImage: (page) => load(page - 1),
     });
     return () => onTools?.(null);
-  }, [names, rtl, onTools, index, groups]);
+  }, [names, rtl, onTools, index, groups, load]);
 
   /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. Centro esconde a moldura. */
   const onTap = (x: number) => {

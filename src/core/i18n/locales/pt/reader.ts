@@ -143,6 +143,7 @@ export const readerPt = {
   'reader.nav.pageInvalid': 'Informe uma página entre 1 e {n}.',
   'reader.nav.jump': 'Ir',
   'reader.nav.toc': 'Sumário',
+  'reader.nav.pages': 'Páginas',
   'reader.nav.search': 'Busca',
   'reader.nav.bookmarks': 'Marcadores',
   'reader.nav.noToc': 'Este livro não tem sumário.',

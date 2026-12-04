@@ -11,6 +11,7 @@ import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { edgePad } from '@/ui/layout';
+import { PageGrid } from './PageGrid';
 
 interface Props {
   open: boolean;
@@ -44,7 +45,8 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
   const [pageError, setPageError] = useState(false);
   const searchVersion = useRef(0);
 
-  const tabs = [t('reader.nav.toc'), t('reader.nav.search'), t('reader.nav.bookmarks')];
+  // quadrinho não tem sumário: a primeira aba vira a grade de páginas
+  const tabs = [t(tools?.pageImage ? 'reader.nav.pages' : 'reader.nav.toc'), t('reader.nav.search'), t('reader.nav.bookmarks')];
 
   const runSearch = async (text = query) => {
     if (!tools?.search || searching || !text.trim()) return;
@@ -103,7 +105,17 @@ export function NavigateSheet({ open, onClose, tools, bookmarks, currentPage, to
         {pageError ? <Text variant="small" color="accent" accessibilityLiveRegion="polite">{t('reader.nav.pageInvalid', { n: totalPages })}</Text> : null}
       </View> : null}
 
-      {tab === 0 ? (
+      {tab === 0 && tools?.pageImage && totalPages > 0 ? (
+        <PageGrid
+          total={totalPages}
+          current={currentPage}
+          load={tools.pageImage}
+          onPick={(page) => {
+            onClose();
+            tools.goTo(page);
+          }}
+        />
+      ) : tab === 0 ? (
         tools && tools.toc.length > 0 ? (
           <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 2 }}>
             {tools.toc.map((entry, i) => (
