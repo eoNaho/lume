@@ -23,6 +23,7 @@ const FORMAT_RANK: Record<BookFormat, number> = {
   pdf: 3,
   cbz: 2,
   txt: 1,
+  audio: 0, // o catálogo do servidor não traz audiolivro; nunca é a melhor escolha para baixar texto
 };
 
 /**

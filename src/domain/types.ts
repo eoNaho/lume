@@ -3,13 +3,33 @@
  * Um módulo NUNCA importa outro módulo; ele importa daqui, do `ui`, do `core` ou do `data`.
  */
 
-export type BookFormat = 'epub' | 'pdf' | 'cbz' | 'txt';
+export type BookFormat = 'epub' | 'pdf' | 'cbz' | 'txt' | 'audio';
 export type CoverShape = 'arch' | 'dot' | 'band';
 
 export interface CoverSpec {
   bg: string;
   fg: string;
   shape: CoverShape;
+}
+
+/** Uma faixa do audiolivro. O arquivo fica em `books/<id>.<ext>` (uma faixa) ou `books/<id>.t<n>.<ext>` (várias). */
+export interface AudioTrack {
+  title: string;
+  /** Extensão do arquivo da faixa (m4b, mp3...). */
+  ext: string;
+  /** Duração em segundos, quando já conhecida (vem das tags ou do player). */
+  duration?: number;
+}
+
+/** Capítulo, em segundos desde o início do livro (somando as faixas). */
+export interface AudioChapter {
+  title: string;
+  start: number;
+}
+
+export interface AudioInfo {
+  tracks: AudioTrack[];
+  chapters?: AudioChapter[];
 }
 
 export interface Book {
@@ -41,6 +61,12 @@ export interface Book {
   favorite?: boolean;
   /** Resenha pessoal do livro, em texto livre. */
   review?: string;
+  /**
+   * Audiolivro (format 'audio'): faixas e capítulos. Em audiolivro, `pages` é a duração em minutos e
+   * `read` os minutos já ouvidos (assim estante, progresso e "terminado" funcionam igual); a posição exata
+   * fica na coleção `listening`.
+   */
+  audio?: AudioInfo;
   /** Quando entrou na fila "quero ler". Ausente = fora da fila. A fila anda por esta ordem. */
   queuedAt?: number;
   addedAt: number;
