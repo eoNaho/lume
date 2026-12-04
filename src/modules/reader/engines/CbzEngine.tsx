@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, useWindowDimensions, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { cbzPages } from '@/data/books/cbz';
+import { groupOf, singleGroups, spreadGroups } from '@/data/books/comicSpreads';
 import { rarImagePages } from '@/data/books/rar';
 import { openRarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
-import { setPages } from '@/domain/actions';
+import { setComicRtl, setPages } from '@/domain/actions';
 import { PressableScale } from '@/ui/Pressable';
 import { ZoomView } from '@/ui/ZoomView';
 import { Text } from '@/ui/Text';
 import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
+/** Padrão antigo do aparelho (antes a direção valia para todos os quadrinhos). Hoje só vale para livro sem marcação. */
 const RTL_KEY = 'reader.cbz.rtl';
 
 /** Leitor de quadrinhos e mangá (CBZ). Lê as imagens do zip sob demanda, com as duas seguintes já preparadas. */
@@ -27,13 +29,17 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   const [nextUri, setNextUri] = useState<string | null>(null);
   const { width, height } = useWindowDimensions();
   const spread = width > height && width >= 600;
-  const [rtl, setRtl] = useState(false);
+  const [deviceRtl, setDeviceRtl] = useState(false);
+  // mangá é por livro: do ComicInfo.xml ou do botão; sem marcação, vale o padrão antigo do aparelho
+  const rtl = book.comic?.rtl ?? deviceRtl;
+  /** Páginas que se mostraram largas ao abrir (já são duplas): ficam sozinhas no modo de página dupla. */
+  const [wide, setWide] = useState<ReadonlySet<number>>(() => new Set());
   const zip = useRef<{ read: (name: string) => Promise<Uint8Array> } | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
   const dir = useRef<Directory | null>(null);
 
   useEffect(() => {
-    void docStore.getMeta(RTL_KEY).then((v) => setRtl(v === '1'));
+    void docStore.getMeta(RTL_KEY).then((v) => setDeviceRtl(v === '1'));
   }, []);
 
   useEffect(() => {
@@ -107,29 +113,54 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     [names, book.id],
   );
 
+  const doublePages = book.comic?.doublePages;
+  const groups = useMemo(() => {
+    if (!names) return [];
+    if (!spread) return singleGroups(names.length);
+    return spreadGroups(names.length, new Set([...(doublePages ?? []), ...wide]));
+  }, [names, spread, doublePages, wide]);
+  const group = groups[groupOf(groups, index)] ?? [index];
+  const [first, second] = group;
+
+  /** Imagem mais larga que alta já é uma página dupla. */
+  const measure = (i: number, u: string) =>
+    Image.getSize(u, (w, h) => {
+      if (w > h * 1.05) setWide((s) => (s.has(i) ? s : new Set([...s, i])));
+    }, () => {});
+
   useEffect(() => {
     if (!names) return;
     let alive = true;
     setUri(null);
     setNextUri(null);
-    load(index)
+    load(first)
       .then((u) => {
         if (!alive) return;
         setUri(u);
-        if (spread && index + 1 < names.length) void load(index + 1).then((next) => { if (alive) setNextUri(next); }).catch(() => {});
-        onPage(index + 1, names.length);
-        for (const j of [index + 1, index + 2]) if (j < names.length) void load(j).then((x) => Image.prefetch(x)).catch(() => {});
+        measure(first, u);
+        if (second !== undefined) {
+          void load(second).then((next) => {
+            if (!alive) return;
+            setNextUri(next);
+            measure(second, next);
+          }).catch(() => {});
+        }
+        // o progresso conta a última página que está na tela
+        onPage((second ?? first) + 1, names.length);
+        const after = (second ?? first) + 1;
+        for (const j of [after, after + 1]) if (j < names.length) void load(j).then((x) => Image.prefetch(x)).catch(() => {});
       })
       .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, names, load, spread]);
+  }, [first, second, names, load]);
 
   const go = (d: number) => {
     if (!names) return;
-    const next = Math.max(0, Math.min(names.length - 1, index + d * (spread ? 2 : 1)));
+    const g = Math.max(0, Math.min(groups.length - 1, groupOf(groups, index) + d));
+    const next = groups[g]?.[0] ?? index;
     if (next !== index) setIndex(next);
   };
 
@@ -143,7 +174,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       turn: (d) => go(rtl ? -d : d),
     });
     return () => onTools?.(null);
-  }, [names, rtl, onTools, index, spread]);
+  }, [names, rtl, onTools, index, groups]);
 
   /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. Centro esconde a moldura. */
   const onTap = (x: number) => {
@@ -160,12 +191,12 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <ZoomView key={index} onTap={onTap}>
+      <ZoomView key={first} onTap={onTap}>
         {uri ? (
           <View style={{ flex: 1, flexDirection: rtl ? 'row-reverse' : 'row' }}>
-            <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={t('reader.comic.pageOfTotal', { page: index + 1, total: names.length })} />
-            {spread && index + 1 < names.length ? <View style={{ flex: 1 }}>
-              {nextUri ? <Image source={{ uri: nextUri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={t('reader.comic.pageOfTotal', { page: index + 2, total: names.length })} /> : <ActivityIndicator color={theme.sub} />}
+            <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={t('reader.comic.pageOfTotal', { page: first + 1, total: names.length })} />
+            {second !== undefined ? <View style={{ flex: 1 }}>
+              {nextUri ? <Image source={{ uri: nextUri }} resizeMode="contain" style={{ flex: 1 }} accessibilityLabel={t('reader.comic.pageOfTotal', { page: second + 1, total: names.length })} /> : <ActivityIndicator color={theme.sub} />}
             </View> : null}
           </View>
         ) : (
@@ -174,17 +205,15 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
           </View>
         )}
       </ZoomView>
+      {/* só deste livro: alternar aqui não muda os outros quadrinhos */}
       <PressableScale
         accessibilityLabel={t(rtl ? 'reader.comic.a11y.manga' : 'reader.comic.a11y.comic')}
-        onPress={() => {
-          setRtl((v) => {
-            void docStore.setMeta(RTL_KEY, v ? '0' : '1');
-            return !v;
-          });
-        }}
-        style={{ position: 'absolute', top: 6, right: 12, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: theme.chip, justifyContent: 'center' }}
+        onPress={() => void setComicRtl(book.id, !rtl)}
+        style={{ position: 'absolute', top: 0, right: 8, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}
       >
-        <Text variant="caption" color={theme.fg}>{t(rtl ? 'reader.comic.manga' : 'reader.comic.comic')}</Text>
+        <View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: theme.chip, justifyContent: 'center' }}>
+          <Text variant="caption" color={theme.fg}>{t(rtl ? 'reader.comic.manga' : 'reader.comic.comic')}</Text>
+        </View>
       </PressableScale>
     </View>
   );

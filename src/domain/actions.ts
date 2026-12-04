@@ -434,6 +434,15 @@ export async function applyPdfMeta(bookId: string, info: PdfInfo): Promise<strin
   return keys;
 }
 
+// ---------- quadrinhos ----------
+
+/** Direção de leitura do quadrinho, só deste livro (mangá = direita para a esquerda). */
+export async function setComicRtl(bookId: string, rtl: boolean) {
+  const current = docStore.get<Book>(COLL.books, bookId);
+  if (!current) return;
+  await docStore.put(COLL.books, { ...current, comic: { ...current.comic, rtl } });
+}
+
 // ---------- audiolivro ----------
 
 /** Onde a pessoa parou no audiolivro (faixa e segundos). Sincroniza; vence a gravação mais recente. */
