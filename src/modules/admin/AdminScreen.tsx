@@ -80,7 +80,7 @@ export function AdminScreen() {
         <Text variant="label" color="faint">{t('admin.storage')}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <View>
-            <Text variant="title" size={22}>{space.data ? fmtBytes(space.data.files) : '—'}</Text>
+            <Text variant="title" size={22}>{space.data ? fmtBytes(space.data.files + (space.data.library ?? 0)) : '—'}</Text>
             <Text variant="caption" color="dim">{t('admin.storage.files')}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -88,6 +88,27 @@ export function AdminScreen() {
             <Text variant="caption" color="dim">{t('admin.storage.backups')}</Text>
           </View>
         </View>
+        {space.data?.byType
+          ? (() => {
+              const byType = space.data.byType;
+              const kinds = (['books', 'audiobooks', 'comics', 'other'] as const).filter((k) => byType[k].count > 0);
+              const total = Math.max(1, ...kinds.map((k) => byType[k].bytes));
+              return kinds.map((k) => (
+                <View key={k} style={{ gap: 4 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <Text variant="small">
+                      {t(`admin.storage.kind.${k}`)}
+                      <Text variant="small" color="faint">{`  ·  ${t('admin.storage.count', { n: byType[k].count })}`}</Text>
+                    </Text>
+                    <Text variant="small" color="dim">{fmtBytes(byType[k].bytes)}</Text>
+                  </View>
+                  <View style={{ height: 4, borderRadius: 2, backgroundColor: c.bg, overflow: 'hidden' }}>
+                    <View style={{ width: `${Math.max(2, (byType[k].bytes / total) * 100)}%`, height: 4, borderRadius: 2, backgroundColor: accent }} />
+                  </View>
+                </View>
+              ));
+            })()
+          : null}
       </Reveal>
 
       {/* convites */}

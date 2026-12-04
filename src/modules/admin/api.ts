@@ -41,7 +41,10 @@ export interface DiagnosticReport {
 }
 export const listDiagnostics = () => api<{ reports: DiagnosticReport[] }>('/v1/admin/diagnostics');
 export const deleteDiagnostic = (id: string) => api(`/v1/admin/diagnostics/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const storage = () => api<{ files: number; backups: number }>('/v1/admin/storage');
+export type StorageKind = 'books' | 'audiobooks' | 'comics' | 'other';
+/** `library` e `byType` só vêm de servidores novos. */
+export const storage = () =>
+  api<{ files: number; backups: number; library?: number; byType?: Record<StorageKind, { bytes: number; count: number }> }>('/v1/admin/storage');
 
 export const fmtBytes = (n: number) =>
   n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;

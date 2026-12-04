@@ -24,6 +24,24 @@ interface InviteRow {
   used_at: number | null;
 }
 
+export type StorageKind = 'books' | 'audiobooks' | 'comics' | 'other';
+
+const KIND_BY_EXT: Record<string, StorageKind> = {
+  epub: 'books', pdf: 'books', txt: 'books', mobi: 'books', azw3: 'books', fb2: 'books',
+  m4b: 'audiobooks', m4a: 'audiobooks', mp3: 'audiobooks', aac: 'audiobooks', ogg: 'audiobooks', opus: 'audiobooks', flac: 'audiobooks', wav: 'audiobooks',
+  cbz: 'comics', cbr: 'comics', cbt: 'comics', cb7: 'comics',
+};
+
+/** Tipo de um arquivo pela extensão; sem extensão conhecida, pelo MIME (áudio, quadrinho). */
+export function storageKind(filename: string, mime = ''): StorageKind {
+  const ext = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
+  if (KIND_BY_EXT[ext]) return KIND_BY_EXT[ext];
+  if (mime.startsWith('audio/')) return 'audiobooks';
+  if (mime.includes('comicbook') || mime.includes('cbz') || mime.includes('cbr')) return 'comics';
+  if (mime === 'application/epub+zip' || mime === 'application/pdf' || mime.startsWith('text/')) return 'books';
+  return 'other';
+}
+
 export default async function adminRoutes(app: FastifyInstance) {
   const { db, config } = app;
 
@@ -100,6 +118,27 @@ export default async function adminRoutes(app: FastifyInstance) {
         return a + (e.isDirectory() ? dirSize(p) : fs.statSync(p).size);
       }, 0);
     };
-    return { files: dirSize(path.join(config.dataDir, 'files')), backups: dirSize(config.backup.dir) };
+    // por tipo: arquivos das pessoas (aparelho → servidor) e o catálogo compartilhado, pelo que o banco registra
+    const byType: Record<StorageKind, { bytes: number; count: number }> = {
+      books: { bytes: 0, count: 0 },
+      audiobooks: { bytes: 0, count: 0 },
+      comics: { bytes: 0, count: 0 },
+      other: { bytes: 0, count: 0 },
+    };
+    const rows = [
+      ...(db.prepare('SELECT filename, mime, size FROM files').all() as { filename: string; mime: string; size: number }[]),
+      ...(db.prepare('SELECT filename, mime, size FROM library_books').all() as { filename: string; mime: string; size: number }[]),
+    ];
+    for (const r of rows) {
+      const k = byType[storageKind(r.filename, r.mime)];
+      k.bytes += r.size;
+      k.count++;
+    }
+    return {
+      files: dirSize(path.join(config.dataDir, 'files')),
+      library: dirSize(path.join(config.dataDir, 'library')),
+      backups: dirSize(config.backup.dir),
+      byType,
+    };
   });
 }

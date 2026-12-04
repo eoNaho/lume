@@ -6,6 +6,7 @@ import { after, before, describe, test } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { runBackup } from '../src/backup.js';
+import { storageKind } from '../src/routes/admin.js';
 import type { Config } from '../src/config.js';
 import type { DB } from '../src/db.js';
 
@@ -350,4 +351,26 @@ test('feed exige autorização por tipo, oculta publicações e mantém clientes
   assert.ok(!(await get('/v1/feed?types=all', admin)).json().items.some((item: { id: number }) => item.id === review.id));
   assert.ok((await get('/v1/feed?types=all', ana)).json().items.some((item: { id: number }) => item.id === review.id));
   assert.equal((await app.inject({ method: 'DELETE', url: `/v1/feed/posts/${review.id}`, headers: { authorization: `Bearer ${ana}` } })).statusCode, 200);
+});
+
+test('tipo do arquivo para o espaço por tipo', () => {
+  assert.equal(storageKind('Dom Casmurro.EPUB'), 'books');
+  assert.equal(storageKind('livro.pdf'), 'books');
+  assert.equal(storageKind('fita.m4b'), 'audiobooks');
+  assert.equal(storageKind('faixa', 'audio/mpeg'), 'audiobooks');
+  assert.equal(storageKind('gibi.cbr'), 'comics');
+  assert.equal(storageKind('sem-extensao', 'application/vnd.comicbook+zip'), 'comics');
+  assert.equal(storageKind('foto.png', 'image/png'), 'other');
+});
+
+test('espaço do admin traz o total por tipo e o catálogo', async () => {
+  const m = multipart('fita.m4b', Buffer.alloc(700, 1));
+  const up = await app.inject({ method: 'PUT', url: '/v1/files/fita1', headers: { ...m.headers, authorization: `Bearer ${admin}` }, payload: m.payload });
+  assert.equal(up.statusCode, 201);
+  const s = (await get('/v1/admin/storage', admin)).json();
+  assert.equal(typeof s.library, 'number');
+  assert.deepEqual(Object.keys(s.byType).sort(), ['audiobooks', 'books', 'comics', 'other']);
+  assert.ok(s.byType.audiobooks.count >= 1 && s.byType.audiobooks.bytes >= 700);
+  const sum = Object.values(s.byType as Record<string, { bytes: number }>).reduce((n, k) => n + k.bytes, 0);
+  assert.ok(sum > 0 && sum <= s.files + s.library);
 });
