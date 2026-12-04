@@ -39,6 +39,8 @@ export interface ScreenSpec {
  */
 export interface SlotPropsMap {
   'app.background': Record<string, never>;
+  /** Acima da barra de abas flutuante (mini player...). `bottom` é a distância da borda de baixo até o topo da barra. */
+  'tabs.above': { bottom: number };
   'home.header': Record<string, never>;
   'home.body': Record<string, never>;
   'library.actions': Record<string, never>;

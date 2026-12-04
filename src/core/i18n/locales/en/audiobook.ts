@@ -1,0 +1,30 @@
+import type { LocaleDict } from '../../core';
+
+/** Audiobook: player, mini player and chapters. */
+export const audiobookEn: LocaleDict = {
+  'audiobook.format': 'Audiobook',
+  'audiobook.opening': 'Opening the audiobook…',
+  'audiobook.missing': 'The audio for this book is not on this device.',
+  'audiobook.error': 'Could not play this file.',
+  'audiobook.play': 'Play',
+  'audiobook.pause': 'Pause',
+  'audiobook.back': ({ n }) => `Back ${n} seconds`,
+  'audiobook.forward': ({ n }) => `Forward ${n} seconds`,
+  'audiobook.prevChapter': 'Previous chapter',
+  'audiobook.nextChapter': 'Next chapter',
+  'audiobook.speed': ({ rate }) => `Speed ${rate}×`,
+  'audiobook.chapters': 'Chapters',
+  'audiobook.noChapters': 'This audiobook has no chapter marks.',
+  'audiobook.sleep': 'Sleep timer',
+  'audiobook.sleepOff': 'Off',
+  'audiobook.sleepMinutes': ({ n }) => `In ${n} minutes`,
+  'audiobook.sleepChapter': 'At the end of the chapter',
+  'audiobook.sleepActive': ({ time }) => `Stops in ${time}`,
+  'audiobook.sleepChapterActive': 'Stops at the end of the chapter',
+  'audiobook.position': 'Audiobook position',
+  'audiobook.positionValue': ({ current, total }) => `${current} of ${total}`,
+  'audiobook.remaining': ({ time }) => `${time} left`,
+  'audiobook.track': ({ n, total }) => `Track ${n} of ${total}`,
+  'audiobook.mini': ({ title }) => `Open the player for ${title}`,
+  'audiobook.close': 'Close the player',
+};

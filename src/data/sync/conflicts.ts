@@ -47,7 +47,7 @@ export function docTitle(json: string, fallback: string): string {
  * Coleções em que vencer a gravação mais recente é exatamente o certo e não há o que "manter":
  * o progresso de leitura (a página mais recente lida, em qualquer aparelho).
  */
-export const SILENT_COLLECTIONS: ReadonlySet<string> = new Set(['progress']);
+export const SILENT_COLLECTIONS: ReadonlySet<string> = new Set(['progress', 'listening']);
 
 export function detectConflicts(replaced: readonly Replaced[], pushedKeys: ReadonlySet<string>, now: number): SyncConflict[] {
   const out: SyncConflict[] = [];

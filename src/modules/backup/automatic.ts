@@ -15,7 +15,7 @@ const TASK = 'lume:auto-backup';
 const DAY = 24 * 60 * 60 * 1000;
 export const AUTOMATIC_BACKUP_AVAILABLE = Platform.OS === 'android';
 export const BACKUP_COLLECTIONS = [
-  COLL.books, COLL.progress, COLL.readerSettings, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks,
+  COLL.books, COLL.progress, COLL.readerSettings, COLL.listening, COLL.notes, COLL.sessions, COLL.collections, COLL.bookmarks,
   COLL.readingReminders, COLL.vocabulary, COLL.shelves, THEMES_COLLECTION,
 ] as const;
 

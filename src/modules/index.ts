@@ -29,6 +29,7 @@ import libraryDiagnostics from './library-diagnostics';
 import firstSteps from './first-steps';
 import homeWidget from './home-widget';
 import pdfCovers from './pdf-covers';
+import audiobook from './audiobook';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -66,4 +67,5 @@ export const modules: LumeModule[] = [
   firstSteps,
   homeWidget,
   pdfCovers,
+  audiobook,
 ];

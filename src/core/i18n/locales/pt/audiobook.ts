@@ -1,0 +1,30 @@
+import type { Dict } from '../../types';
+
+/** Audiolivro: player, mini player e capítulos. */
+export const audiobookPt = {
+  'audiobook.format': 'Audiolivro',
+  'audiobook.opening': 'Abrindo o audiolivro…',
+  'audiobook.missing': 'O áudio deste livro não está neste aparelho.',
+  'audiobook.error': 'Não deu para tocar este arquivo.',
+  'audiobook.play': 'Tocar',
+  'audiobook.pause': 'Pausar',
+  'audiobook.back': ({ n }) => `Voltar ${n} segundos`,
+  'audiobook.forward': ({ n }) => `Avançar ${n} segundos`,
+  'audiobook.prevChapter': 'Capítulo anterior',
+  'audiobook.nextChapter': 'Próximo capítulo',
+  'audiobook.speed': ({ rate }) => `Velocidade ${rate}×`,
+  'audiobook.chapters': 'Capítulos',
+  'audiobook.noChapters': 'Este audiolivro não tem capítulos marcados.',
+  'audiobook.sleep': 'Desligar sozinho',
+  'audiobook.sleepOff': 'Não desligar',
+  'audiobook.sleepMinutes': ({ n }) => `Em ${n} minutos`,
+  'audiobook.sleepChapter': 'No fim do capítulo',
+  'audiobook.sleepActive': ({ time }) => `Desliga em ${time}`,
+  'audiobook.sleepChapterActive': 'Desliga no fim do capítulo',
+  'audiobook.position': 'Posição no audiolivro',
+  'audiobook.positionValue': ({ current, total }) => `${current} de ${total}`,
+  'audiobook.remaining': ({ time }) => `faltam ${time}`,
+  'audiobook.track': ({ n, total }) => `Faixa ${n} de ${total}`,
+  'audiobook.mini': ({ title }) => `Abrir o player de ${title}`,
+  'audiobook.close': 'Fechar o player',
+} satisfies Dict;

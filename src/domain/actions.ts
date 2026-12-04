@@ -7,6 +7,7 @@ import { mergeBookMeta, type MetaPatch } from './meta';
 import { parseClippings, planClippings } from '@/data/importClippings';
 import { finishedAtFor, mergeProgress, type ReadingProgress } from './progress';
 import { pdfMetaPatch, type PdfInfo } from './pdfMeta';
+import { LISTENING_COLLECTION, audioProgress, totalDuration, type ListeningPosition } from './audiobook';
 import { planSamplePurge } from './sampleData';
 import { findIsbnDuplicate } from '@/data/books/duplicates';
 import { normalizeIsbn } from '@/data/books/isbn';
@@ -28,6 +29,8 @@ export const COLL = {
   progress: 'progress',
   /** Ajustes de leitura "só neste livro" (id = id do livro). Veja `readerSettings.ts`. */
   readerSettings: 'readerSettings',
+  /** Posição exata no audiolivro (id = id do livro). Veja `audiobook.ts`. */
+  listening: LISTENING_COLLECTION,
   shelves: SMART_SHELVES_COLLECTION,
   discoverDismissed: 'discoverDismissed',
 } as const;
@@ -429,6 +432,27 @@ export async function applyPdfMeta(bookId: string, info: PdfInfo): Promise<strin
   const keys = Object.keys(patch);
   if (keys.length) await docStore.put(COLL.books, { ...current, ...patch });
   return keys;
+}
+
+// ---------- audiolivro ----------
+
+/** Onde a pessoa parou no audiolivro (faixa e segundos). Sincroniza; vence a gravação mais recente. */
+export function saveListening(bookId: string, track: number, position: number) {
+  return docStore.put<ListeningPosition>(COLL.listening, { id: bookId, track, position: Math.max(0, Math.round(position * 10) / 10), updatedAt: Date.now() });
+}
+
+/**
+ * O player descobriu a duração de uma faixa (MP3 não informa nas tags): guarda no livro e, quando todas
+ * são conhecidas, acerta o total em minutos. Só grava se mudou mais de um segundo.
+ */
+export async function setAudioTrackDuration(bookId: string, index: number, duration: number) {
+  const current = docStore.get<Book>(COLL.books, bookId);
+  const tracks = current?.audio?.tracks;
+  if (!current || !tracks?.[index] || !(duration > 0)) return;
+  if (Math.abs((tracks[index].duration ?? 0) - duration) < 1) return;
+  const next = tracks.map((t, i) => (i === index ? { ...t, duration } : t));
+  const total = totalDuration(next);
+  await docStore.put(COLL.books, { ...current, audio: { ...current.audio!, tracks: next }, ...(total ? { pages: audioProgress(0, total).pages } : {}) });
 }
 
 // ---------- dados de exemplo antigos ----------

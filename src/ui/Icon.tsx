@@ -33,6 +33,8 @@ const ICONS = {
   skipBack: { d: ['M4 12a8 8 0 1 0 2.3-5.7', 'M4 4v5h5'] },
   skipForward: { d: ['M20 12a8 8 0 1 1-2.3-5.7', 'M20 4v5h-5'] },
   headphones: { d: ['M4 16v-4a8 8 0 0 1 16 0v4', 'M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z'] },
+  prevTrack: { d: ['M6 5v14', 'M19 5.5v13L9 12z'] },
+  nextTrack: { d: ['M18 5v14', 'M5 5.5v13L15 12z'] },
   moon: { d: ['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'] },
   list: { d: ['M9 6h11M9 12h11M9 18h11'], circles: [[4.5, 6, 1], [4.5, 12, 1], [4.5, 18, 1]] },
 } satisfies Record<string, Def>;

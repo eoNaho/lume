@@ -1,0 +1,198 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useT } from '@/core/i18n';
+import { useNav, type RouteMap } from '@/core/routes';
+import { formatTime } from '@/domain/audiobook';
+import { useBook } from '@/domain/books';
+import { useTheme } from '@/theme/useTheme';
+import { Button, IconButton } from '@/ui/Button';
+import { Cover } from '@/ui/Cover';
+import { Icon } from '@/ui/Icon';
+import { PressableScale } from '@/ui/Pressable';
+import { Reveal, Screen } from '@/ui/Screen';
+import { Sheet } from '@/ui/Sheet';
+import { Text } from '@/ui/Text';
+import { haptic } from '@/ui/haptics';
+import { BACK_SECONDS, FORWARD_SECONDS, SPEEDS, jumpChapter, openBook, seekBy, seekGlobal, setRate, setSleep, togglePlay, usePlayer } from './player';
+import { SeekBar } from './SeekBar';
+
+declare module '@/core/routes' {
+  interface RouteMap {
+    AudioPlayer: { bookId: string };
+  }
+}
+
+const SLEEP_MINUTES = [15, 30, 45, 60];
+
+/** Player do audiolivro: capa, posição, controles, velocidade, capítulos e desligar sozinho. */
+export function AudioPlayerScreen() {
+  const { bookId } = useRoute<RouteProp<RouteMap, 'AudioPlayer'>>().params;
+  const nav = useNav();
+  const t = useT();
+  const { c, accent } = useTheme();
+  const book = useBook(bookId);
+  const s = usePlayer();
+  const [chaptersOpen, setChaptersOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    void openBook(bookId);
+  }, [bookId]);
+
+  // o contador do "desliga em" anda mesmo sem novidades do player
+  useEffect(() => {
+    if (!s.sleepAt) return;
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [s.sleepAt]);
+
+  const mine = s.bookId === bookId;
+  // com o total do livro conhecido, a barra é do livro inteiro; senão, da faixa atual
+  const whole = s.total !== undefined;
+  const value = whole ? s.global : s.position;
+  const total = whole ? (s.total ?? 0) : s.duration;
+  const offset = s.global - s.position;
+  const chapter = s.chapters[s.chapter];
+
+  if (!book) return null;
+
+  const round = (size: number, filled = false) => ({
+    width: size, height: size, borderRadius: size / 2, alignItems: 'center' as const, justifyContent: 'center' as const,
+    backgroundColor: filled ? accent : 'transparent',
+  });
+
+  return (
+    <Screen contentStyle={{ gap: 14, alignItems: 'stretch' }}>
+      <Reveal style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
+        <Text variant="label" color="faint">{t('audiobook.format')}</Text>
+        <View style={{ width: 44 }} />
+      </Reveal>
+
+      <Reveal i={1} style={{ alignItems: 'center', marginTop: 8 }}>
+        <Cover cover={book.cover} thumb={book.thumb} title={book.title} author={book.author} width={200} />
+      </Reveal>
+
+      <Reveal i={2} style={{ alignItems: 'center', gap: 4 }}>
+        <Text variant="headline" align="center" numberOfLines={2}>{book.title}</Text>
+        {book.author ? <Text variant="body" color="dim" align="center">{book.author}</Text> : null}
+        {chapter ? <Text variant="small" color="accent" weight={700} align="center" numberOfLines={1}>{chapter.title}</Text> : null}
+        {s.tracks > 1 ? <Text variant="caption" color="faint">{t('audiobook.track', { n: s.track + 1, total: s.tracks })}</Text> : null}
+      </Reveal>
+
+      {mine && s.error === 'missing' ? (
+        <View style={{ gap: 10, alignItems: 'center' }}>
+          <Text variant="body" color="dim" align="center">{t('audiobook.missing')}</Text>
+          <Button label={t('reader.missing.action')} onPress={() => nav.navigate('BookDetail', { bookId })} />
+        </View>
+      ) : (
+        <>
+          <View>
+            <SeekBar
+              value={value}
+              total={total}
+              label={t('audiobook.position')}
+              valueText={t('audiobook.positionValue', { current: formatTime(value), total: formatTime(total) })}
+              onSeek={(sec) => seekGlobal(whole ? sec : offset + sec)}
+              step={{ back: BACK_SECONDS, forward: FORWARD_SECONDS }}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text variant="caption" color="dim">{formatTime(value)}</Text>
+              <Text variant="caption" color="dim">{total ? `-${formatTime(Math.max(0, total - value))}` : '--:--'}</Text>
+            </View>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <IconButton icon="prevTrack" label={t('audiobook.prevChapter')} tone="ghost" size={48} onPress={() => jumpChapter(-1)} />
+            <PressableScale accessibilityLabel={t('audiobook.back', { n: BACK_SECONDS })} onPress={() => seekBy(-BACK_SECONDS)} style={round(56)}>
+              <Icon name="skipBack" size={28} color={c.text} />
+              <Text variant="caption" weight={700} size={9} style={{ position: 'absolute', marginTop: 2 }}>{BACK_SECONDS}</Text>
+            </PressableScale>
+            <PressableScale
+              accessibilityLabel={t(s.playing ? 'audiobook.pause' : 'audiobook.play')}
+              onPress={() => {
+                haptic.tap();
+                if (!mine) void openBook(bookId, true);
+                else togglePlay();
+              }}
+              style={round(76, true)}
+            >
+              {mine && s.loading && !s.playing ? (
+                <ActivityIndicator color={c.onAccent} />
+              ) : (
+                <Icon name={mine && s.playing ? 'pause' : 'play'} size={30} color={c.onAccent} stroke={3} />
+              )}
+            </PressableScale>
+            <PressableScale accessibilityLabel={t('audiobook.forward', { n: FORWARD_SECONDS })} onPress={() => seekBy(FORWARD_SECONDS)} style={round(56)}>
+              <Icon name="skipForward" size={28} color={c.text} />
+              <Text variant="caption" weight={700} size={9} style={{ position: 'absolute', marginTop: 2 }}>{FORWARD_SECONDS}</Text>
+            </PressableScale>
+            <IconButton icon="nextTrack" label={t('audiobook.nextChapter')} tone="ghost" size={48} onPress={() => jumpChapter(1)} />
+          </View>
+
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
+            <PressableScale
+              accessibilityLabel={t('audiobook.speed', { rate: s.rate })}
+              onPress={() => setRate(SPEEDS[(SPEEDS.indexOf(s.rate as (typeof SPEEDS)[number]) + 1) % SPEEDS.length])}
+              style={{ minWidth: 64, minHeight: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}
+            >
+              <Text variant="body" weight={700}>{`${s.rate}×`}</Text>
+            </PressableScale>
+            <IconButton icon="moon" label={t('audiobook.sleep')} tone={s.sleepAt || s.sleepChapter !== null ? 'accent' : 'surface'} onPress={() => setSleepOpen(true)} />
+            <IconButton icon="list" label={t('audiobook.chapters')} onPress={() => setChaptersOpen(true)} />
+          </View>
+          {s.sleepAt ? (
+            <Text variant="small" color="dim" align="center">{t('audiobook.sleepActive', { time: formatTime((s.sleepAt - Date.now()) / 1000) })}</Text>
+          ) : s.sleepChapter !== null ? (
+            <Text variant="small" color="dim" align="center">{t('audiobook.sleepChapterActive')}</Text>
+          ) : null}
+        </>
+      )}
+
+      <Sheet open={chaptersOpen} onClose={() => setChaptersOpen(false)} title={t('audiobook.chapters')}>
+        {s.chapters.length ? (
+          <ScrollView style={{ maxHeight: 420 }}>
+            {s.chapters.map((ch, i) => (
+              <PressableScale
+                key={`${i}-${ch.start}`}
+                accessibilityState={{ selected: i === s.chapter }}
+                onPress={() => {
+                  seekGlobal(ch.start);
+                  setChaptersOpen(false);
+                }}
+                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}
+              >
+                <Text variant="body" weight={i === s.chapter ? 700 : 400} color={i === s.chapter ? 'accent' : undefined} style={{ flex: 1 }} numberOfLines={2}>
+                  {ch.title}
+                </Text>
+                <Text variant="caption" color="dim">{formatTime(ch.start)}</Text>
+              </PressableScale>
+            ))}
+          </ScrollView>
+        ) : (
+          <Text variant="small" color="dim">{t('audiobook.noChapters')}</Text>
+        )}
+      </Sheet>
+
+      <Sheet open={sleepOpen} onClose={() => setSleepOpen(false)} title={t('audiobook.sleep')}>
+        {[
+          { label: t('audiobook.sleepOff'), on: () => setSleep(null) },
+          ...SLEEP_MINUTES.map((n) => ({ label: t('audiobook.sleepMinutes', { n }), on: () => setSleep(n) })),
+          ...(s.chapters.length ? [{ label: t('audiobook.sleepChapter'), on: () => setSleep('chapter') }] : []),
+        ].map((o) => (
+          <Button
+            key={o.label}
+            label={o.label}
+            variant="ghost"
+            onPress={() => {
+              o.on();
+              setSleepOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
+    </Screen>
+  );
+}

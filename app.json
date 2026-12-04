@@ -324,7 +324,15 @@
           }
         }
       ],
-      "@hzblj/expo-translation"
+      "@hzblj/expo-translation",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ]
     ],
     "extra": {
       "eas": {

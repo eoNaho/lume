@@ -29,6 +29,7 @@ import { queroLerEs } from './queroLer';
 import { reminderEs } from './reminder';
 import { firstStepsEs } from './firstSteps';
 import { widgetEs } from './widget';
+import { audiobookEs } from './audiobook';
 
 /** Dicionário es. Uma chave por mensagem, com o domínio no nome. */
 export const es = {
@@ -63,4 +64,5 @@ export const es = {
   ...reminderEs,
   ...firstStepsEs,
   ...widgetEs,
+  ...audiobookEs,
 };

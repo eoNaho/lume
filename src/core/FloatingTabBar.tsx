@@ -11,6 +11,7 @@ import { settle } from '@/ui/motion';
 import { haptic } from '@/ui/haptics';
 import { edgePad, FLOAT_MARGIN } from '@/ui/layout';
 import { registry } from './registry';
+import { Slot } from './Slot';
 
 const PAD = 8;
 const THUMB = 48;
@@ -33,7 +34,11 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
+  const barBottom = Math.max(insets.bottom, 8) + 14;
+
   return (
+    <>
+    <Slot name="tabs.above" props={{ bottom: barBottom + 66 + 8 }} />
     <View
       onLayout={onLayout}
       accessibilityRole="tablist"
@@ -41,7 +46,7 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         position: 'absolute',
         left: edgePad(insets.left, FLOAT_MARGIN),
         right: edgePad(insets.right, FLOAT_MARGIN),
-        bottom: Math.max(insets.bottom, 8) + 14,
+        bottom: barBottom,
         height: 66,
         borderRadius: 33,
         backgroundColor: c.surface2,
@@ -100,5 +105,6 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         );
       })}
     </View>
+    </>
   );
 }

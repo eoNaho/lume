@@ -29,6 +29,7 @@ import { queroLerEn } from './queroLer';
 import { reminderEn } from './reminder';
 import { firstStepsEn } from './firstSteps';
 import { widgetEn } from './widget';
+import { audiobookEn } from './audiobook';
 
 /** Dicionário en. Uma chave por mensagem, com o domínio no nome. */
 export const en = {
@@ -63,4 +64,5 @@ export const en = {
   ...reminderEn,
   ...firstStepsEn,
   ...widgetEn,
+  ...audiobookEn,
 };
