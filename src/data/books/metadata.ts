@@ -3,6 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { AudioInfo, BookFormat } from '@/domain/types';
 import { readAudioMeta, type AudioMeta } from './audioMeta';
 import { cbzPages, imageMime } from './cbz';
+import { comicSeriesIndex, comicTitle, parseComicInfo } from './comicInfo';
 import { estimatePages, parseEpub, spineWeights } from './epub';
 import { parsePdfInfo } from './pdfInfo';
 import { estimateTxtPages } from './txt';
@@ -19,6 +20,13 @@ export interface BookMeta {
   thumb?: string;
   /** Audiolivro: a faixa (com duração, se o arquivo informa) e os capítulos. */
   audio?: AudioInfo;
+  /** Do ComicInfo.xml do quadrinho. */
+  series?: string;
+  seriesIndex?: number;
+  description?: string;
+  genre?: string;
+  tags?: string[];
+  comic?: { rtl?: boolean; doublePages?: number[] };
 }
 
 /**
@@ -98,7 +106,23 @@ async function epubMeta(zip: ZipFile): Promise<BookMeta> {
 async function cbzMeta(zip: ZipFile): Promise<BookMeta> {
   const pages = cbzPages(zip);
   if (pages.length === 0) throw new Error('Nenhuma imagem encontrada neste arquivo.');
-  return { pages: pages.length, thumb: await thumbnail(await zip.read(pages[0]), pages[0]) };
+  const infoEntry = [...zip.entries.keys()].find((n) => /(^|\/)comicinfo\.xml$/i.test(n));
+  const info = infoEntry ? parseComicInfo(await zip.readText(infoEntry).catch(() => '')) : null;
+  const cover = pages[info && info.coverIndex < pages.length ? info.coverIndex : 0];
+  const meta: BookMeta = { pages: pages.length, thumb: await thumbnail(await zip.read(cover), cover) };
+  if (!info) return meta;
+  const doublePages = info.doublePages.filter((i) => i < pages.length);
+  return {
+    ...meta,
+    title: comicTitle(info),
+    author: info.writer ?? info.artist,
+    series: info.series,
+    seriesIndex: comicSeriesIndex(info),
+    description: info.summary,
+    genre: info.genre ?? (info.manga ? 'Mangá' : undefined),
+    tags: info.tags.length ? info.tags.slice(0, 12) : undefined,
+    comic: info.rtl || doublePages.length ? { ...(info.rtl ? { rtl: true } : {}), ...(doublePages.length ? { doublePages } : {}) } : undefined,
+  };
 }
 
 /** PDF: título, autor e páginas do texto simples do começo e do fim do arquivo. Sem capa (exigiria desenhar a 1ª página). */

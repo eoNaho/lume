@@ -67,6 +67,11 @@ export interface Book {
    * fica na coleção `listening`.
    */
   audio?: AudioInfo;
+  /**
+   * Quadrinho: direção de leitura e páginas que já são duplas (do ComicInfo.xml ou escolhidas na leitura).
+   * `rtl` ausente = segue o padrão do aparelho.
+   */
+  comic?: { rtl?: boolean; doublePages?: number[] };
   /** Quando entrou na fila "quero ler". Ausente = fora da fila. A fila anda por esta ordem. */
   queuedAt?: number;
   addedAt: number;

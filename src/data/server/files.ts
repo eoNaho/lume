@@ -130,6 +130,11 @@ async function importAsset(asset: Incoming, format: BookFormat, ext: string): Pr
     size: asset.size ?? undefined,
     addedAt: Date.now(),
     ...(meta.audio ? { audio: meta.audio, genre: 'Audiolivros' } : {}),
+    ...(meta.genre ? { genre: meta.genre.slice(0, 40) } : {}),
+    ...(meta.description ? { description: meta.description.slice(0, 4000) } : {}),
+    ...(meta.series ? { series: meta.series, ...(meta.seriesIndex !== undefined ? { seriesIndex: meta.seriesIndex } : {}) } : {}),
+    ...(meta.tags ? { tags: meta.tags } : {}),
+    ...(meta.comic ? { comic: meta.comic } : {}),
   };
   await docStore.put(COLL.books, book);
   return book;
