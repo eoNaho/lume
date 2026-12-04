@@ -15,6 +15,7 @@ export const bookDetailPt = {
   'bookDetail.removeFavorite': 'Remover dos favoritos',
   'bookDetail.addFavorite': 'Adicionar aos favoritos',
   'bookDetail.pages': 'Páginas',
+  'bookDetail.narratedBy': 'Narrado por {name}',
   'bookDetail.duration': 'Duração',
   'bookDetail.durationValue': ({ n }) => `${Math.floor(Number(n) / 60) ? `${Math.floor(Number(n) / 60)} h ` : ''}${Number(n) % 60} min`,
   'bookDetail.status': 'Status',

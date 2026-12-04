@@ -131,6 +131,7 @@ export function AudioPlayerScreen() {
       <View style={{ gap: 4, marginBottom: 8 }}>
         <Text variant="headline" numberOfLines={2}>{book.title}</Text>
         {book.author ? <Text variant="body" color="dim" numberOfLines={1}>{book.author}</Text> : null}
+        {book.narrator ? <Text variant="small" color="faint" numberOfLines={1}>{t('audiobook.narratedBy', { name: book.narrator })}</Text> : null}
         {chapter ? (
           <Text variant="small" color="accent" weight={700} numberOfLines={1}>
             {chapter.title}

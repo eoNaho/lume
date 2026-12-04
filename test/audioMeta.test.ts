@@ -182,3 +182,74 @@ test('M4B: com chpl e QuickTime, fica o que tem mais capítulos', async () => {
   const m = await readAudioMeta(src(m4b()), 'm4b');
   assert.equal(m.chapters.length, 2);
 });
+
+test('M4B: narrador, série, ano, idioma, sinopse e gênero (Audible/AAXClean e tags livres)', async () => {
+  const free = (name: string, value: string) =>
+    box(
+      '----',
+      box('mean', be32(0), ascii('com.apple.iTunes')),
+      box('name', be32(0), ascii(name)),
+      box('data', be32(1), be32(0), utf8(value)),
+    );
+  const ilst = box(
+    'ilst',
+    item('©nam', 1, utf8('O Alienista')),
+    item('©ART', 1, utf8('Machado de Assis')),
+    item('©wrt', 1, utf8('Compositor Qualquer')),
+    item('©nrt', 1, utf8('Ana Lima')),
+    item('©day', 1, utf8('2019-05-02T00:00:00Z')),
+    item('desc', 1, utf8('<p>Um médico <b>funda</b> a Casa Verde.</p>')),
+    item('©gen', 1, utf8('Clássicos')),
+    free('SERIES', 'Contos Fluminenses'),
+    free('SERIES-PART', '2,5'),
+    free('LANGUAGE', 'por'),
+  );
+  const file = cat(box('ftyp', ascii('M4B '), be32(0)), box('moov', box('udta', box('meta', be32(0), ilst))));
+  const m = await readAudioMeta(src(file), 'm4b');
+  assert.equal(m.author, 'Machado de Assis');
+  assert.equal(m.narrator, 'Ana Lima'); // ©nrt vence o compositor
+  assert.equal(m.series, 'Contos Fluminenses');
+  assert.equal(m.seriesIndex, 2.5);
+  assert.equal(m.year, 2019);
+  assert.equal(m.language, 'por');
+  assert.equal(m.description, 'Um médico funda a Casa Verde.');
+  assert.equal(m.genre, 'Clássicos');
+});
+
+test('M4B: compositor vira narrador; série pelo movimento do iTunes (©mvn/©mvi)', async () => {
+  const ilst = box(
+    'ilst',
+    item('©ART', 1, utf8('Autora')),
+    item('©wrt', 1, utf8('Narrador do Compositor')),
+    item('©mvn', 1, utf8('Saga')),
+    item('©mvi', 21, Uint8Array.of(0, 3)),
+  );
+  const file = cat(box('ftyp', ascii('M4A '), be32(0)), box('moov', box('udta', box('meta', be32(0), ilst))));
+  const m = await readAudioMeta(src(file), 'm4b');
+  assert.equal(m.narrator, 'Narrador do Compositor');
+  assert.deepEqual([m.series, m.seriesIndex], ['Saga', 3]);
+});
+
+test('MP3: narrador (TXXX), série, ano, idioma, comentário e gênero', async () => {
+  const txxx = (key: string, value: string) =>
+    frame3('TXXX', cat(Uint8Array.of(3), utf8(key), Uint8Array.of(0), utf8(value)));
+  const body = cat(
+    text3('TALB', 'Quincas Borba'),
+    text3('TCOM', 'Compositor'),
+    txxx('NARRATOR', 'Bia Souza'),
+    txxx('SERIES', 'Trilogia'),
+    txxx('SERIES-PART', 'Livro 2'),
+    text3('TYER', '1891'),
+    text3('TLAN', 'por'),
+    text3('TCON', '(101)Audiolivro'),
+    frame3('COMM', cat(Uint8Array.of(3), ascii('por'), Uint8Array.of(0), utf8('Rubião herda tudo.'))),
+  );
+  const file = cat(ascii('ID3'), Uint8Array.of(3, 0, 0), syncsafe(body.length), body);
+  const m = await readAudioMeta(src(file), 'mp3');
+  assert.equal(m.narrator, 'Bia Souza');
+  assert.deepEqual([m.series, m.seriesIndex], ['Trilogia', 2]);
+  assert.equal(m.year, 1891);
+  assert.equal(m.language, 'por');
+  assert.equal(m.description, 'Rubião herda tudo.');
+  assert.equal(m.genre, 'Audiolivro');
+});

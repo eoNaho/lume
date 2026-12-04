@@ -2,8 +2,10 @@ import type { ByteSource } from './zip';
 
 /**
  * Metadados de audiolivro lidos das tags do arquivo, sem carregar o áudio: só os cabeçalhos são lidos.
- *  - MP4 / M4B / M4A: duração (mvhd), título, autor, álbum e capa (ilst) e capítulos Nero (chpl).
- *  - MP3: ID3v2.3/2.4: título, autor, álbum, capa (APIC) e capítulos (CHAP).
+ *  - MP4 / M4B / M4A: duração (mvhd), tags do ilst e capítulos (trilha de texto do QuickTime ou Nero chpl).
+ *  - MP3: ID3v2.3/2.4: tags, capa (APIC) e capítulos (CHAP).
+ * Narrador, série, ano, idioma e sinopse seguem as convenções do Audible/AAXClean (©nrt), do Audiobookshelf
+ * (compositor = narrador; SERIES/SERIES-PART livres) e do iTunes (movimento = série).
  * Puro: recebe um ByteSource; testado em Node.
  */
 
@@ -11,6 +13,15 @@ export interface AudioMeta {
   title?: string;
   author?: string;
   album?: string;
+  narrator?: string;
+  series?: string;
+  seriesIndex?: number;
+  /** Ano de publicação. */
+  year?: number;
+  /** Idioma como veio na tag ("por", "pt-BR"...). */
+  language?: string;
+  description?: string;
+  genre?: string;
   /** Duração em segundos, quando o arquivo informa (MP4). */
   duration?: number;
   cover?: { mime: string; bytes: Uint8Array };
@@ -48,6 +59,54 @@ const clean = (s: string) =>
     .replace(/\u0000+$/g, '')
     .replace(/[\u0000-\u001f]/g, ' ')
     .trim() || undefined;
+
+/** Ano de "2005", "2005-03-01T00:00:00Z"... */
+const yearOf = (s?: string) => {
+  const y = Number(s?.match(/\b(1[5-9]\d\d|20\d\d)\b/)?.[1]);
+  return y || undefined;
+};
+/** Número da série: "3", "3.5", "3,5", "Livro 3" → 3. */
+const indexOf = (s?: string) => {
+  const n = Number(s?.replace(',', '.').match(/\d+(\.\d+)?/)?.[0]);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+/** Descrição sem marcação HTML (o Audible manda <p>, <b>...). */
+const plainText = (s?: string) =>
+  s
+    ?.replace(/<br\s*\/?>|<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim() || undefined;
+
+/** Monta os campos extras a partir das tags já lidas (chaves em minúsculas para as livres). */
+function extras(
+  meta: AudioMeta,
+  t: {
+    narrator?: string;
+    series?: string;
+    index?: string;
+    year?: string;
+    language?: string;
+    description?: string;
+    genre?: string;
+  },
+) {
+  meta.narrator = t.narrator;
+  meta.series = t.series;
+  meta.seriesIndex = t.series ? indexOf(t.index) : undefined;
+  meta.year = yearOf(t.year);
+  meta.language = t.language;
+  meta.description = plainText(t.description);
+  meta.genre = t.genre;
+  for (const k of Object.keys(meta) as (keyof AudioMeta)[]) if (meta[k] === undefined) delete meta[k];
+}
 
 // ---------------------------------------------------------------- MP4
 
@@ -256,20 +315,62 @@ async function readMp4(src: ByteSource): Promise<AudioMeta> {
   // "meta" é FullBox: 4 bytes de versão/flags antes dos filhos
   const ilst = child(await boxes(src, metaBox.start + 4, metaBox.end), 'ilst');
   if (!ilst) return meta;
+  const KEYS = [
+    '©nam',
+    '©ART',
+    'aART',
+    '©alb',
+    'covr',
+    '©wrt',
+    '©nrt',
+    '©mvn',
+    '©mvi',
+    '©day',
+    'ldes',
+    'desc',
+    '©cmt',
+    '©gen',
+    '©lan',
+  ];
   const text: Record<string, string | undefined> = {};
+  /** Tags livres ("----": mean + name + data), como com.apple.iTunes:SERIES. Chave em minúsculas. */
+  const free: Record<string, string | undefined> = {};
   for (const item of await boxes(src, ilst.start, ilst.end)) {
     const key = item.type;
-    if (!['©nam', '©ART', 'aART', '©alb', 'covr', '©wrt'].includes(key)) continue;
+    if (key === '----') {
+      const kids = await boxes(src, item.start, item.end);
+      const name = child(kids, 'name');
+      const nameBytes = name ? await readBox(src, name) : null;
+      const v = await ilstData(src, item);
+      if (nameBytes && nameBytes.length > 4 && v)
+        free[utf8(nameBytes.subarray(4)).trim().toLowerCase()] = clean(utf8(v.bytes));
+      continue;
+    }
+    if (!KEYS.includes(key)) continue;
     const v = await ilstData(src, item);
     if (!v) continue;
     if (key === 'covr') {
       if (v.bytes.length > 0) meta.cover = { mime: v.type === 14 ? 'image/png' : 'image/jpeg', bytes: v.bytes };
+    } else if (key === '©mvi' && v.type === 21) {
+      // número do "movimento": inteiro big-endian
+      let n = 0;
+      for (const byte of v.bytes) n = n * 256 + byte;
+      text[key] = n ? String(n) : undefined;
     } else text[key] = clean(utf8(v.bytes));
   }
   meta.title = text['©nam'];
-  // artista; senão artista do álbum; senão compositor (alguns audiolivros põem o autor ali)
-  meta.author = text['©ART'] ?? text.aART ?? text['©wrt'];
+  meta.author = text['©ART'] ?? text.aART;
   meta.album = text['©alb'];
+  extras(meta, {
+    // Audible/AAXClean grava ©nrt; o Audiobookshelf e muitos taggers usam o compositor
+    narrator: text['©nrt'] ?? free.narrator ?? text['©wrt'],
+    series: free.series ?? text['©mvn'],
+    index: free['series-part'] ?? free.seriespart ?? text['©mvi'],
+    year: text['©day'] ?? free.year,
+    language: free.language ?? text['©lan'],
+    description: text.ldes ?? text.desc ?? free.description ?? text['©cmt'],
+    genre: text['©gen'],
+  });
   return meta;
 }
 
@@ -333,8 +434,22 @@ async function readId3(src: ByteSource): Promise<AudioMeta> {
   if (h[5] & 0x40 && body.length >= 4) body = body.subarray(major === 4 ? syncsafe(body, 0) : u32(body, 0) + 4);
 
   const chapters: { title: string; start: number }[] = [];
+  const t: Record<string, string | undefined> = {};
+  /** TXXX: descrição (a chave, em minúsculas) e valor. */
+  const free: Record<string, string | undefined> = {};
   for (const f of frames(body, major)) {
-    if (f.id === 'TIT2') meta.title = textFrame(f.data);
+    if (['TCOM', 'TYER', 'TDRC', 'TLAN', 'TCON', 'MVNM', 'MVIN', 'TIT1'].includes(f.id)) t[f.id] = textFrame(f.data);
+    else if (f.id === 'TXXX' && f.data.length > 1) {
+      const enc = f.data[0];
+      const end = terminator(f.data, 1, enc);
+      const key = clean(decodeText(enc, f.data.subarray(1, end)))?.toLowerCase();
+      if (key) free[key] = clean(decodeText(enc, f.data.subarray(end + (enc === 1 || enc === 2 ? 2 : 1))));
+    } else if (f.id === 'COMM' && f.data.length > 4 && !t.COMM) {
+      // encoding, idioma (3 bytes), descrição curta terminada em zero, texto
+      const enc = f.data[0];
+      const end = terminator(f.data, 4, enc);
+      t.COMM = clean(decodeText(enc, f.data.subarray(end + (enc === 1 || enc === 2 ? 2 : 1))));
+    } else if (f.id === 'TIT2') meta.title = textFrame(f.data);
     else if (f.id === 'TPE1') meta.author = textFrame(f.data) ?? meta.author;
     else if (f.id === 'TPE2' && !meta.author) meta.author = textFrame(f.data);
     else if (f.id === 'TALB') meta.album = textFrame(f.data);
@@ -358,6 +473,16 @@ async function readId3(src: ByteSource): Promise<AudioMeta> {
     }
   }
   meta.chapters = chapters.sort((a, b) => a.start - b.start);
+  extras(meta, {
+    narrator: free.narrator ?? free.narratedby ?? t.TCOM,
+    series: free.series ?? free.mvnm ?? t.MVNM,
+    index: free['series-part'] ?? free.seriespart ?? t.MVIN,
+    year: t.TDRC ?? t.TYER ?? free.year,
+    language: t.TLAN ?? free.language,
+    description: free.description ?? free.desc ?? t.COMM,
+    // TCON pode vir como "(101)" ou "(101)Audiolivro": só o texto interessa
+    genre: t.TCON?.replace(/^\(\d+\)/, '').trim() || undefined,
+  });
   return meta;
 }
 

@@ -26,6 +26,24 @@ export interface BookMeta {
   genre?: string;
   tags?: string[];
   comic?: { rtl?: boolean; doublePages?: number[] };
+  narrator?: string;
+  year?: number;
+  language?: string;
+}
+
+/** Campos de livro que vêm das tags de um audiolivro (narrador, série, ano, idioma, sinopse, gênero). */
+export function audioBookFields(m: AudioMeta): Pick<BookMeta, 'narrator' | 'series' | 'seriesIndex' | 'year' | 'language' | 'description' | 'genre'> {
+  const out: Pick<BookMeta, 'narrator' | 'series' | 'seriesIndex' | 'year' | 'language' | 'description' | 'genre'> = {};
+  if (m.narrator) out.narrator = m.narrator.slice(0, 200);
+  if (m.series) {
+    out.series = m.series.slice(0, 200);
+    if (m.seriesIndex !== undefined) out.seriesIndex = m.seriesIndex;
+  }
+  if (m.year) out.year = m.year;
+  if (m.language) out.language = m.language.slice(0, 20);
+  if (m.description) out.description = m.description.slice(0, 4000);
+  if (m.genre) out.genre = m.genre.slice(0, 40);
+  return out;
 }
 
 /**
@@ -51,6 +69,7 @@ async function audioMeta(file: File): Promise<BookMeta> {
       author: m.author,
       pages: m.duration ? Math.max(1, Math.ceil(m.duration / 60)) : 0,
       thumb,
+      ...audioBookFields(m),
       audio: {
         tracks: [{ title: title ?? file.name, ext, ...(m.duration ? { duration: m.duration } : {}) }],
         ...(m.chapters.length > 1 ? { chapters: m.chapters } : {}),

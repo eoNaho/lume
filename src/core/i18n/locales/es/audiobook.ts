@@ -29,6 +29,7 @@ export const audiobookEs: LocaleDict = {
   'audiobook.speedLabel': 'Velocidad',
   'audiobook.sleepShort': 'Temporizador',
   'audiobook.sleepChapterShort': 'Fin del cap.',
+  'audiobook.narratedBy': 'Narración de {name}',
   'audiobook.chapterOf': 'Capítulo {n} de {total}',
   'audiobook.close': 'Cerrar el reproductor',
 };

@@ -56,6 +56,12 @@ export interface Book {
   series?: string;
   seriesIndex?: number;
   tags?: string[];
+  /** Audiolivro: quem narra (das tags do arquivo). */
+  narrator?: string;
+  /** Ano de publicação, quando o arquivo informa. */
+  year?: number;
+  /** Idioma como veio no arquivo ("por", "pt-BR"...). */
+  language?: string;
   /** Id deste livro no catálogo compartilhado do servidor (veio de lá ou foi publicado lá). Outro aparelho baixa o arquivo por esse id. */
   libraryId?: string;
   favorite?: boolean;

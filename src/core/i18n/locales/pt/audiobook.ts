@@ -29,6 +29,7 @@ export const audiobookPt = {
   'audiobook.speedLabel': 'Velocidade',
   'audiobook.sleepShort': 'Timer',
   'audiobook.sleepChapterShort': 'Fim do cap.',
+  'audiobook.narratedBy': 'Narração de {name}',
   'audiobook.chapterOf': 'Capítulo {n} de {total}',
   'audiobook.close': 'Fechar o player',
 } satisfies Dict;

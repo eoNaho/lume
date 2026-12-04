@@ -105,6 +105,14 @@ export function BookDetailScreen() {
       <Reveal i={2} style={{ alignItems: 'center', marginTop: 18 }}>
         <Text variant="headline" size={32} align="center">{book.title}</Text>
         <Text variant="body" color="dim">{book.author}</Text>
+        {book.narrator ? (
+          <Text variant="small" color="dim" align="center" style={{ marginTop: 2 }}>{t('bookDetail.narratedBy', { name: book.narrator })}</Text>
+        ) : null}
+        {book.series || book.year ? (
+          <Text variant="small" color="faint" align="center" style={{ marginTop: 4 }}>
+            {[book.series ? (book.seriesIndex ? `${book.series} #${book.seriesIndex}` : book.series) : null, book.year ? String(book.year) : null].filter(Boolean).join('  ·  ')}
+          </Text>
+        ) : null}
         {book.tags && book.tags.length > 0 ? (
           <Text variant="small" color="faint" align="center" style={{ marginTop: 4 }}>{book.tags.map((t) => `#${t}`).join('  ')}</Text>
         ) : null}

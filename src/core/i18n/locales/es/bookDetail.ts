@@ -15,6 +15,7 @@ export const bookDetailEs: LocaleDict = {
   'bookDetail.removeFavorite': 'Quitar de favoritos',
   'bookDetail.addFavorite': 'Añadir a favoritos',
   'bookDetail.pages': 'Páginas',
+  'bookDetail.narratedBy': 'Narrado por {name}',
   'bookDetail.duration': 'Duración',
   'bookDetail.durationValue': ({ n }) => `${Math.floor(Number(n) / 60) ? `${Math.floor(Number(n) / 60)} h ` : ''}${Number(n) % 60} min`,
   'bookDetail.status': 'Estado',

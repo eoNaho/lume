@@ -8,7 +8,7 @@ import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
 import { events } from '@/core/events';
 import { findDuplicate } from '../books/duplicates';
-import { readMetadata, readTrackTags, thumbnail } from '../books/metadata';
+import { audioBookFields, readMetadata, readTrackTags, thumbnail } from '../books/metadata';
 import { AUDIO_EXTS, audioProgress, commonTitle, isAudioExt, naturalCompare, totalDuration, trackTitle } from '@/domain/audiobook';
 import { titleFromFilename } from '../books/names';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
@@ -135,6 +135,9 @@ async function importAsset(asset: Incoming, format: BookFormat, ext: string): Pr
     ...(meta.series ? { series: meta.series, ...(meta.seriesIndex !== undefined ? { seriesIndex: meta.seriesIndex } : {}) } : {}),
     ...(meta.tags ? { tags: meta.tags } : {}),
     ...(meta.comic ? { comic: meta.comic } : {}),
+    ...(meta.narrator ? { narrator: meta.narrator } : {}),
+    ...(meta.year ? { year: meta.year } : {}),
+    ...(meta.language ? { language: meta.language } : {}),
   };
   await docStore.put(COLL.books, book);
   return book;
@@ -255,6 +258,7 @@ async function importAudioTracks(assets: Incoming[], result: ImportResult) {
       size: sorted.reduce((n, a) => n + (a.size ?? 0), 0) || undefined,
       addedAt: Date.now(),
       audio: { tracks: audioTracks },
+      ...(tags ? audioBookFields(tags) : {}),
     };
     await docStore.put(COLL.books, book);
     result.added.push(book);
