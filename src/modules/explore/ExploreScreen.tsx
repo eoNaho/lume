@@ -6,7 +6,7 @@ import { useDocs } from '@/data/hooks';
 import type { CuratedTopic, DiscoverFeedMode, RecommendedBook } from '@/data/discover/types';
 import { useServer } from '@/data/server/session';
 import { COLL, type DismissedRecommendation } from '@/domain/actions';
-import { matchesBookQuery, shelfPredicate } from '@/domain/shelves';
+import { bookQueryPredicate, shelfPredicate } from '@/domain/shelves';
 import { seriesGroups } from '@/domain/series';
 import type { Book, Collection, SmartShelf } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
@@ -71,10 +71,11 @@ export function ExploreScreen() {
 
   const localResults = useMemo(() => {
     const saved = shelfPredicate(activeShelf?.filter);
+    const matchesQuery = bookQueryPredicate(query);
     const matches = (activeSeries?.books ?? books).filter((book) => {
       if (!saved(book)) return false;
       if (genreId && normalizeGenre(book.genre) !== genreId) return false;
-      return matchesBookQuery(book, query);
+      return matchesQuery(book);
     });
     return activeSeries ? matches : matches.sort((a, b) => b.rating - a.rating);
   }, [books, query, genreId, activeShelf, activeSeries]);

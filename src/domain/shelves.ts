@@ -1,10 +1,11 @@
+import { bookQueryPredicate, plain } from './bookQuery';
 import { statusOf, type Book, type ShelfFilter } from './types';
 
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+export { bookQueryPredicate } from './bookQuery';
 
+/** Texto livre e campos (`autor:machado`, veja `bookQuery.ts`). Para filtrar muitos livros, use `bookQueryPredicate`. */
 export function matchesBookQuery(book: Book, query: string): boolean {
-  const term = plain(query);
-  return !term || plain([book.title, book.author, book.genre, book.series, book.isbn, ...(book.tags ?? [])].join(' ')).includes(term);
+  return bookQueryPredicate(query)(book);
 }
 
 export const SMART_SHELVES_COLLECTION = 'shelves';

@@ -129,7 +129,7 @@ No Android, o widget **Lume** mostra o livro em andamento e os minutos da meta d
 |---|---|---|
 | Início | `home` | continuar lendo, meta do dia e sequência (vêm do módulo `stats`), quero ler |
 | Estante | `library` | agrupe por gênero ou série e abra o próximo volume nos detalhes do livro. Segure uma capa para editar livros em lote com a opção **Desfazer** |
-| Explorar | `explore` | busca sem acento, listas e prateleiras inteligentes com filtros salvos por gênero, tag, status, nota, formato e série |
+| Explorar | `explore` | busca sem acento, com campos (`autor:machado`, `narrador:"Ana Lima"`, `serie:duna`, `ano:1990-2000`, `formato:audiolivro`, `idioma:pt`, `status:lido`, `tag:`, `titulo:`; `-campo:` exclui), listas e prateleiras inteligentes com filtros salvos por gênero, tag, status, nota, formato e série |
 | Buscar na biblioteca | `search` | encontre grifos, anotações, palavras salvas e passagens nos EPUBs, TXT de até 8 MiB e PDFs de até 40 MiB com camada de texto baixados no aparelho |
 | Adicionar por ISBN | `isbn-scan` | leia o código de barras ou digite o ISBN. Cadastre a edição da Open Library e anexe o arquivo nos detalhes do livro |
 | Detalhes | `book-detail` | capa gira em 3D, favoritar, progresso, atalho para notas, série e tags. O módulo `book-manage` acrescenta nota de 1 a 5, marcar como lido, editar dados e apagar com **Desfazer** |

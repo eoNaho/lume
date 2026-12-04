@@ -5,7 +5,7 @@ import { useLocale, useT } from '@/core/i18n';
 import { snippetMark, supportsLibrarySearch, type SearchHit } from '@/data/books/librarySearch';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
-import { matchesBookQuery } from '@/domain/shelves';
+import { bookQueryPredicate } from '@/domain/shelves';
 import type { Book, Note, VocabWord } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
@@ -85,7 +85,8 @@ export function SearchScreen() {
     if (term.length < 2) return [];
     const query = searchableText(term);
     const matches = (...fields: (string | undefined)[]) => fields.some((field) => field && searchableText(field).includes(query));
-    const matchingBooks: Result[] = books.filter((book) => matchesBookQuery(book, term)).slice(0, 30)
+    const matchesBook = bookQueryPredicate(term);
+    const matchingBooks: Result[] = books.filter(matchesBook).slice(0, 30)
       .map((book) => ({ kind: 'book', key: book.id, book }));
     const matchingNotes: Result[] = notes.filter((note) => matches(note.quote, note.text)).slice(0, 50)
       .map((note) => ({ kind: 'note', key: note.id, note, bookTitle: known.get(note.bookId)?.title }));
