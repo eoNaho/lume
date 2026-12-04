@@ -29,6 +29,13 @@ test('áudio: pela extensão e pelo conteúdo', () => {
   assert.equal(sniffFormat('1234', bytes('RIFF\0\0\0\0WAVEfmt '))?.format, 'audio');
 });
 
+test('CBT: pela extensão e pelo cabeçalho do TAR', () => {
+  assert.deepEqual(sniffFormat('gibi.CBT', bytes('')), { format: 'cbz', ext: 'cbt' });
+  const head = new Uint8Array(600);
+  head.set(Buffer.from('ustar', 'latin1'), 257);
+  assert.deepEqual(sniffFormat('1234', head), { format: 'cbz', ext: 'cbt' });
+});
+
 test('arquivo desconhecido devolve null', () => {
   assert.equal(sniffFormat('nota.docx', bytes('olá')), null);
   assert.deepEqual(sniffFormat('nota.txt', bytes('olá')), { format: 'txt', ext: 'txt' });

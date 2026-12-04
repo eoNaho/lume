@@ -12,6 +12,7 @@ const ALLOWED: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.cbz': 'application/vnd.comicbook+zip',
   '.cbr': 'application/vnd.comicbook-rar',
+  '.cbt': 'application/x-cbt',
   '.txt': 'text/plain; charset=utf-8',
   // audiolivros (um arquivo por livro; o tamanho máximo segue LUME_MAX_UPLOAD_MB)
   '.m4b': 'audio/mp4',

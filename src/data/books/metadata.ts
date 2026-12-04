@@ -2,14 +2,13 @@ import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { AudioInfo, BookFormat } from '@/domain/types';
 import { readAudioMeta, type AudioMeta } from './audioMeta';
-import { cbzPages, imageMime } from './cbz';
+import { comicPages, imageMime } from './cbz';
 import { comicSeriesIndex, comicTitle, parseComicInfo } from './comicInfo';
 import { estimatePages, parseEpub, spineWeights } from './epub';
 import { parsePdfInfo } from './pdfInfo';
 import { estimateTxtPages } from './txt';
 import { fileSource, openZipFile } from './source';
-import { openRarFile } from './source';
-import { rarImagePages } from './rar';
+import { openRarFile, openTarFile } from './source';
 import type { ZipFile } from './zip';
 
 export interface BookMeta {
@@ -103,13 +102,20 @@ async function epubMeta(zip: ZipFile): Promise<BookMeta> {
   return { title: pkg.title, author: pkg.author, pages: estimatePages(spineWeights(zip, pkg)), thumb };
 }
 
-async function cbzMeta(zip: ZipFile): Promise<BookMeta> {
-  const pages = cbzPages(zip);
+/** Quadrinho em qualquer pacote (CBZ, CBR armazenado, CBT): páginas, capa e ComicInfo.xml. */
+async function comicMeta(names: string[], read: (name: string) => Promise<Uint8Array>): Promise<BookMeta> {
+  const pages = comicPages(names);
   if (pages.length === 0) throw new Error('Nenhuma imagem encontrada neste arquivo.');
-  const infoEntry = [...zip.entries.keys()].find((n) => /(^|\/)comicinfo\.xml$/i.test(n));
-  const info = infoEntry ? parseComicInfo(await zip.readText(infoEntry).catch(() => '')) : null;
+  const infoEntry = names.find((n) => /(^|\/)comicinfo\.xml$/i.test(n));
+  const info = infoEntry ? parseComicInfo(await read(infoEntry).then((b) => new TextDecoder('utf-8').decode(b)).catch(() => '')) : null;
   const cover = pages[info && info.coverIndex < pages.length ? info.coverIndex : 0];
-  const meta: BookMeta = { pages: pages.length, thumb: await thumbnail(await zip.read(cover), cover) };
+  let thumb: string | undefined;
+  try {
+    thumb = await thumbnail(await read(cover), cover);
+  } catch {
+    /* capa comprimida (RAR) ou ilegível: segue sem */
+  }
+  const meta: BookMeta = { pages: pages.length, thumb };
   if (!info) return meta;
   const doublePages = info.doublePages.filter((i) => i < pages.length);
   return {
@@ -159,19 +165,26 @@ export async function readMetadata(file: File, format: BookFormat): Promise<Book
   let handle: Awaited<ReturnType<typeof openZipFile>> | null = null;
   try {
     handle = await openZipFile(file);
-    return format === 'epub' ? await epubMeta(handle.zip) : await cbzMeta(handle.zip);
+    const zip = handle.zip;
+    return format === 'epub' ? await epubMeta(zip) : await comicMeta([...zip.entries.keys()], (n) => zip.read(n));
   } catch {
     if (format !== 'cbz') return {};
     try {
       const rar = await openRarFile(file);
       try {
-        const pages = rarImagePages(rar.rar);
-        if (!pages.length) return {};
-        let thumb: string | undefined;
-        try { thumb = await thumbnail(await rar.rar.read(pages[0]), pages[0]); } catch { /* capa comprimida indisponível */ }
-        return { pages: pages.length, thumb };
+        return await comicMeta([...rar.rar.entries.keys()], (n) => rar.rar.read(n));
       } finally {
         rar.close();
+      }
+    } catch {
+      /* não é RAR: pode ser CBT */
+    }
+    try {
+      const tar = await openTarFile(file);
+      try {
+        return await comicMeta([...tar.tar.entries.keys()], (n) => tar.tar.read(n));
+      } finally {
+        tar.close();
       }
     } catch {
       return {};

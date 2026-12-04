@@ -55,7 +55,7 @@ export async function refreshRemoteFiles() {
 }
 
 const EXT_FORMAT: Record<string, BookFormat> = {
-  epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', txt: 'txt',
+  epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', cbt: 'cbz', txt: 'txt',
   ...Object.fromEntries(AUDIO_EXTS.map((ext) => [ext, 'audio' as const])),
 };
 export const SUPPORTED_EXTS = Object.keys(EXT_FORMAT);
@@ -147,7 +147,7 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
   try {
     const byName = EXT_FORMAT[extOf(asset.name)];
     const kind = sniffed ?? (byName ? { format: byName, ext: extOf(asset.name) } : null);
-    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR, TXT ou áudio (M4B, MP3...).');
+    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR, CBT, TXT ou áudio (M4B, MP3...).');
     const dup = findDuplicate(booksSnapshot(), asset.name, asset.size ?? undefined);
     if (dup) {
       // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho

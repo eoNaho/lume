@@ -30,6 +30,17 @@ export async function openZipFile(file: File): Promise<{ zip: ZipFile; close: ()
   }
 }
 
+export async function openTarFile(file: File): Promise<{ tar: import('./tar').TarFile; close: () => void }> {
+  const { TarFile } = await import('./tar');
+  const { src, close } = fileSource(file);
+  try {
+    return { tar: await TarFile.open(src), close };
+  } catch (e) {
+    close();
+    throw e;
+  }
+}
+
 export async function openRarFile(file: File): Promise<{ rar: import('./rar').RarFile; close: () => void }> {
   const { RarFile } = await import('./rar');
   const { src, close } = fileSource(file);

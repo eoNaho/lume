@@ -3,10 +3,10 @@ import { ActivityIndicator, Image, useWindowDimensions, View } from 'react-nativ
 import { Directory, File, Paths } from 'expo-file-system';
 import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
-import { cbzPages } from '@/data/books/cbz';
+import { cbzPages, comicPages } from '@/data/books/cbz';
 import { groupOf, singleGroups, spreadGroups } from '@/data/books/comicSpreads';
 import { rarImagePages } from '@/data/books/rar';
-import { openRarFile, openZipFile } from '@/data/books/source';
+import { openRarFile, openTarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
 import { setComicRtl, setPages } from '@/domain/actions';
 import { PressableScale } from '@/ui/Pressable';
@@ -59,10 +59,16 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
           setNames(list);
           setIndex(Math.min(list.length - 1, Math.max(0, (initialPage || 1) - 1)));
         } catch (zipErr) {
-          const h = await openRarFile(fileState.file);
+          // CBR (RAR) ou CBT (TAR): o mesmo leitor, outra forma de abrir o pacote
+          const h = await openRarFile(fileState.file)
+            .then((r) => ({ close: r.close, archive: r.rar, names: rarImagePages(r.rar) }))
+            .catch(async (rarErr) => {
+              const tar = await openTarFile(fileState.file).catch(() => { throw rarErr; });
+              return { close: tar.close, archive: tar.tar, names: comicPages(tar.tar.entries.keys()) };
+            });
           close = h.close;
-          zip.current = h.rar;
-          const list = rarImagePages(h.rar);
+          zip.current = h.archive;
+          const list = h.names;
           if (list.length === 0) throw zipErr instanceof Error ? zipErr : new Error(t('reader.engine.noImages'));
           if (cancelled) return;
           void setPages(book, list.length);

@@ -1,4 +1,5 @@
 import type { BookFormat } from '@/domain/types';
+import { looksLikeTar } from './tar';
 
 /**
  * Descobre o formato de um arquivo que veio de fora ("Abrir com..." de outro app). O nome nem sempre ajuda:
@@ -17,6 +18,7 @@ const EXT: Record<string, Sniffed> = {
   pdf: { format: 'pdf', ext: 'pdf' },
   cbz: { format: 'cbz', ext: 'cbz' },
   cbr: { format: 'cbz', ext: 'cbr' },
+  cbt: { format: 'cbz', ext: 'cbt' },
   txt: { format: 'txt', ext: 'txt' },
   ...Object.fromEntries(['m4b', 'm4a', 'mp3', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav'].map((ext) => [ext, { format: 'audio' as const, ext }])),
 };
@@ -31,6 +33,7 @@ export function sniffFormat(name: string, head: Uint8Array): Sniffed | null {
   if (known) return known;
   if (ascii(head, 0, 5) === '%PDF-') return EXT.pdf;
   if (ascii(head, 0, 4) === 'Rar!') return EXT.cbr;
+  if (looksLikeTar(head)) return EXT.cbt;
   // áudio: MP4 (ftyp M4B/M4A), MP3 (ID3 ou quadro MPEG), Ogg, FLAC e WAV
   if (ascii(head, 4, 8) === 'ftyp') return /^M4B/.test(ascii(head, 8, 12)) ? EXT.m4b : EXT.m4a;
   if (ascii(head, 0, 3) === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) return EXT.mp3;
