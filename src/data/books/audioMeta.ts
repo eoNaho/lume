@@ -39,10 +39,15 @@ const latin1 = (b: Uint8Array) => {
 };
 const utf16 = (b: Uint8Array, bigEndian: boolean) => {
   let s = '';
-  for (let i = 0; i + 1 < b.length; i += 2) s += String.fromCharCode(bigEndian ? (b[i] << 8) | b[i + 1] : b[i] | (b[i + 1] << 8));
+  for (let i = 0; i + 1 < b.length; i += 2)
+    s += String.fromCharCode(bigEndian ? (b[i] << 8) | b[i + 1] : b[i] | (b[i + 1] << 8));
   return s;
 };
-const clean = (s: string) => s.replace(/\u0000+$/g, '').replace(/[\u0000-\u001f]/g, ' ').trim() || undefined;
+const clean = (s: string) =>
+  s
+    .replace(/\u0000+$/g, '')
+    .replace(/[\u0000-\u001f]/g, ' ')
+    .trim() || undefined;
 
 // ---------------------------------------------------------------- MP4
 
@@ -108,6 +113,113 @@ function parseChpl(b: Uint8Array): { title: string; start: number }[] {
   return out;
 }
 
+const MAX_CHAPTERS = 2000;
+
+/** Desce por um caminho de caixas ("mdia", "minf", "stbl"...) a partir dos filhos dados. */
+async function path(src: ByteSource, list: Box[], ...types: string[]): Promise<Box | undefined> {
+  let cur: Box | undefined;
+  let here = list;
+  for (const t of types) {
+    cur = child(here, t);
+    if (!cur) return undefined;
+    here = await boxes(src, cur.start, cur.end);
+  }
+  return cur;
+}
+
+/**
+ * Capítulos do QuickTime: a trilha de áudio aponta (tref → chap) para uma trilha de texto; cada amostra dela é
+ * o título de um capítulo (2 bytes de tamanho + texto), e o começo vem somando as durações da tabela stts.
+ */
+async function quickTimeChapters(src: ByteSource, inMoov: Box[]): Promise<{ title: string; start: number }[]> {
+  const traks = inMoov.filter((b) => b.type === 'trak');
+  const ids = new Set<number>();
+  for (const trak of traks) {
+    const chap = await path(src, await boxes(src, trak.start, trak.end), 'tref', 'chap');
+    if (!chap) continue;
+    const b = await src.read(chap.start, Math.min(64, chap.end - chap.start));
+    for (let o = 0; o + 4 <= b.length; o += 4) ids.add(u32(b, o));
+  }
+  if (!ids.size) return [];
+
+  for (const trak of traks) {
+    const kids = await boxes(src, trak.start, trak.end);
+    const tkhd = child(kids, 'tkhd');
+    if (!tkhd) continue;
+    const th = await src.read(tkhd.start, 24);
+    if (!ids.has(th[0] === 1 ? u32(th, 20) : u32(th, 12))) continue;
+
+    const mdia = child(kids, 'mdia');
+    if (!mdia) continue;
+    const inMdia = await boxes(src, mdia.start, mdia.end);
+    const mdhd = child(inMdia, 'mdhd');
+    if (!mdhd) continue;
+    const mh = await src.read(mdhd.start, 24);
+    const timescale = mh[0] === 1 ? u32(mh, 20) : u32(mh, 12);
+    if (!timescale) continue;
+    const stbl = await path(src, inMdia, 'minf', 'stbl');
+    if (!stbl) continue;
+    const inStbl = await boxes(src, stbl.start, stbl.end);
+    const read = async (t: string) => {
+      const box = child(inStbl, t);
+      return box ? readBox(src, box) : null;
+    };
+    const [stts, stsz, stsc, stco, co64] = await Promise.all([
+      read('stts'),
+      read('stsz'),
+      read('stsc'),
+      read('stco'),
+      read('co64'),
+    ]);
+    if (!stts || !stsz || !stsc || !(stco || co64)) continue;
+
+    // começo de cada amostra
+    const starts: number[] = [];
+    let t = 0;
+    for (let i = 0, n = u32(stts, 4); i < n && starts.length < MAX_CHAPTERS; i++) {
+      const count = u32(stts, 8 + i * 8);
+      const delta = u32(stts, 12 + i * 8);
+      for (let k = 0; k < count && starts.length < MAX_CHAPTERS; k++) {
+        starts.push(t / timescale);
+        t += delta;
+      }
+    }
+    // tamanho de cada amostra
+    const fixed = u32(stsz, 4);
+    const total = Math.min(u32(stsz, 8), starts.length);
+    const sizeOf = (i: number) => fixed || u32(stsz, 12 + i * 4);
+    // onde cada pedaço (chunk) começa no arquivo
+    const chunks: number[] = [];
+    if (co64) for (let i = 0, n = u32(co64, 4); i < n; i++) chunks.push(u64(co64, 8 + i * 8));
+    else if (stco) for (let i = 0, n = u32(stco, 4); i < n; i++) chunks.push(u32(stco, 8 + i * 4));
+    // quantas amostras em cada pedaço (stsc vem em faixas: a partir do pedaço X, Y amostras por pedaço)
+    const runs: { first: number; per: number }[] = [];
+    for (let i = 0, n = u32(stsc, 4); i < n; i++)
+      runs.push({ first: u32(stsc, 8 + i * 12), per: u32(stsc, 12 + i * 12) });
+
+    const out: { title: string; start: number }[] = [];
+    let sample = 0;
+    for (let c = 0; c < chunks.length && sample < total; c++) {
+      const run = [...runs].reverse().find((r) => r.first <= c + 1);
+      let at = chunks[c];
+      for (let k = 0; k < (run?.per ?? 1) && sample < total; k++, sample++) {
+        const size = sizeOf(sample);
+        const body = size >= 2 ? await src.read(at, Math.min(size, 1024)) : new Uint8Array();
+        at += size;
+        const len = body.length >= 2 ? (body[0] << 8) | body[1] : 0;
+        const raw = body.subarray(2, 2 + len);
+        const text = raw[0] === 0xfe && raw[1] === 0xff ? utf16(raw.subarray(2), true) : utf8(raw);
+        out.push({
+          title: clean(text) ?? `Capítulo ${out.length + 1}`,
+          start: Math.round(starts[sample] * 1000) / 1000,
+        });
+      }
+    }
+    if (out.length) return out;
+  }
+  return [];
+}
+
 async function readMp4(src: ByteSource): Promise<AudioMeta> {
   const meta: AudioMeta = { chapters: [] };
   const moov = child(await boxes(src, 0, src.size), 'moov');
@@ -123,13 +235,21 @@ async function readMp4(src: ByteSource): Promise<AudioMeta> {
     if (timescale > 0 && duration > 0) meta.duration = duration / timescale;
   }
 
+  // capítulos: trilha de texto do QuickTime (iTunes, Apple Books, Libation/AAXClean) ou Nero (chpl, ffmpeg)
+  try {
+    meta.chapters = await quickTimeChapters(src, inMoov);
+  } catch {
+    /* trilha de capítulos quebrada: tenta o chpl */
+  }
+
   const udta = child(inMoov, 'udta');
   if (!udta) return meta;
   const inUdta = await boxes(src, udta.start, udta.end);
 
   const chpl = child(inUdta, 'chpl');
   const chplBytes = chpl ? await readBox(src, chpl) : null;
-  if (chplBytes) meta.chapters = parseChpl(chplBytes);
+  const nero = chplBytes ? parseChpl(chplBytes) : [];
+  if (nero.length > meta.chapters.length) meta.chapters = nero;
 
   const metaBox = child(inUdta, 'meta');
   if (!metaBox) return meta;
@@ -155,7 +275,8 @@ async function readMp4(src: ByteSource): Promise<AudioMeta> {
 
 // ---------------------------------------------------------------- ID3
 
-const syncsafe = (b: Uint8Array, o: number) => ((b[o] & 0x7f) << 21) | ((b[o + 1] & 0x7f) << 14) | ((b[o + 2] & 0x7f) << 7) | (b[o + 3] & 0x7f);
+const syncsafe = (b: Uint8Array, o: number) =>
+  ((b[o] & 0x7f) << 21) | ((b[o + 1] & 0x7f) << 14) | ((b[o + 2] & 0x7f) << 7) | (b[o + 3] & 0x7f);
 
 function decodeText(enc: number, b: Uint8Array): string {
   if (enc === 1) {
@@ -230,7 +351,10 @@ async function readId3(src: ByteSource): Promise<AudioMeta> {
       if (idEnd < 0 || idEnd + 17 > f.data.length) continue;
       const startMs = u32(f.data, idEnd + 1);
       const sub = frames(f.data.subarray(idEnd + 17), major).find((x) => x.id === 'TIT2');
-      chapters.push({ title: (sub && textFrame(sub.data)) ?? `Capítulo ${chapters.length + 1}`, start: startMs / 1000 });
+      chapters.push({
+        title: (sub && textFrame(sub.data)) ?? `Capítulo ${chapters.length + 1}`,
+        start: startMs / 1000,
+      });
     }
   }
   meta.chapters = chapters.sort((a, b) => a.start - b.start);
