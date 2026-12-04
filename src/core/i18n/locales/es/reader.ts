@@ -49,6 +49,12 @@ export const readerEs: LocaleDict = {
   // Cómics y manga
   'reader.comic.pageOfTotal': 'Página {page} de {total}',
   'reader.comic.manga': 'Manga ← ',
+  'reader.comic.cbrTitle': 'Este CBR necesita conversión',
+  'reader.comic.cbrConvert': 'Está comprimido en RAR, que Lume no abre. Tu servidor lo convierte a CBZ (el archivo va y vuelve; el servidor no guarda nada).',
+  'reader.comic.cbrLogin': 'Está comprimido en RAR, que Lume no abre. Entra en tu servidor Lume (Ajustes → Cuenta y servidor) para convertirlo, o conviértelo a CBZ en una computadora.',
+  'reader.comic.convert': 'Convertir en el servidor',
+  'reader.comic.converting': 'Convirtiendo…',
+  'reader.comic.convertFailed': 'No se pudo convertir. Inténtalo de nuevo.',
   'reader.comic.webtoon': 'Desplazamiento',
   'reader.comic.paged': 'Páginas',
   'reader.comic.a11y.webtoon': 'Modo desplazamiento continuo (webtoon). Toca para leer por páginas',

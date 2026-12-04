@@ -49,6 +49,12 @@ export const readerEn: LocaleDict = {
   // Comics and manga
   'reader.comic.pageOfTotal': 'Page {page} of {total}',
   'reader.comic.manga': 'Manga ← ',
+  'reader.comic.cbrTitle': 'This CBR needs converting',
+  'reader.comic.cbrConvert': 'It is compressed with RAR, which Lume cannot open. Your server converts it to CBZ (the file goes and comes back; the server keeps nothing).',
+  'reader.comic.cbrLogin': 'It is compressed with RAR, which Lume cannot open. Sign in to your Lume server (Settings → Account and server) to convert it, or convert it to CBZ on a computer.',
+  'reader.comic.convert': 'Convert on the server',
+  'reader.comic.converting': 'Converting…',
+  'reader.comic.convertFailed': 'Could not convert. Try again.',
   'reader.comic.webtoon': 'Scroll',
   'reader.comic.paged': 'Pages',
   'reader.comic.a11y.webtoon': 'Continuous scroll mode (webtoon). Tap to read by pages',

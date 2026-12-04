@@ -9,6 +9,9 @@ import { rarImagePages } from '@/data/books/rar';
 import { openRarFile, openTarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
 import { setComicMode, setComicRtl, setPages } from '@/domain/actions';
+import { convertCbrOnServer, isUnreadableCbr } from '@/data/server/files';
+import { useServer } from '@/data/server/session';
+import { Button } from '@/ui/Button';
 import { effectiveComicMode, looksLikeWebtoon } from '@/data/books/webtoon';
 import { PressableScale } from '@/ui/Pressable';
 import { ZoomView } from '@/ui/ZoomView';
@@ -40,6 +43,10 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   const [detectedWebtoon, setDetectedWebtoon] = useState(false);
   const mode = effectiveComicMode(book.comic?.mode, detectedWebtoon);
   const webtoon = useRef<WebtoonHandle>(null);
+  const loggedIn = useServer((s) => !!s.token);
+  const [converting, setConverting] = useState(false);
+  /** Reabre o arquivo (depois de converter o CBR, o livro aponta para o CBZ novo). */
+  const [attempt, setAttempt] = useState(0);
   const zip = useRef<{ read: (name: string) => Promise<Uint8Array> } | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
   const dir = useRef<Directory | null>(null);
@@ -98,7 +105,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileState.state, book.id]);
+  }, [fileState.state, book.id, attempt]);
 
   const load = useCallback(
     (i: number): Promise<string> => {
@@ -212,6 +219,36 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   };
 
   if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
+  if (error && isUnreadableCbr(error)) {
+    // CBR comprimido (a maioria): o servidor converte em CBZ
+    return (
+      <View style={{ flex: 1 }}>
+        <EngineMessage theme={theme} title={t('reader.comic.cbrTitle')} body={t(loggedIn ? 'reader.comic.cbrConvert' : 'reader.comic.cbrLogin')} />
+        {loggedIn ? (
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 48, alignItems: 'center' }}>
+            <Button
+              label={t(converting ? 'reader.comic.converting' : 'reader.comic.convert')}
+              variant="accent"
+              onPress={async () => {
+                if (converting) return;
+                setConverting(true);
+                try {
+                  await convertCbrOnServer(book);
+                  setError(null);
+                  setNames(null);
+                  setAttempt((a) => a + 1);
+                } catch (e) {
+                  setError(e instanceof Error && !isUnreadableCbr(e.message) ? e.message : t('reader.comic.convertFailed'));
+                } finally {
+                  setConverting(false);
+                }
+              }}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   if (error) return <EngineMessage theme={theme} title={t('reader.engine.cbzError')} body={error} />;
   if (!names) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 

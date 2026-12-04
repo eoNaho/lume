@@ -384,6 +384,54 @@ export async function downloadBook(book: Book) {
   }
 }
 
+/** O quadrinho é um CBR que o app não consegue ler (RAR comprimido ou RAR5)? Pela mensagem do leitor de RAR. */
+export const isUnreadableCbr = (message: string) => /compressão RAR|RAR5/i.test(message);
+
+/**
+ * CBR comprimido → CBZ, pelo servidor (o app não descompacta RAR). Envia o arquivo deste aparelho, baixa o CBZ,
+ * troca o arquivo local e o nome guardado no livro (.cbr → .cbz). O original some só depois que o novo chegou.
+ */
+export async function convertCbrOnServer(book: Book): Promise<void> {
+  if (!isLoggedIn()) throw new Error('Entre no seu servidor Lume para converter este CBR.');
+  const src = localFileOf(book);
+  if (!src.exists) throw new Error('Este aparelho não tem o arquivo do livro.');
+  setBusy(book.id, 0);
+  try {
+    const res = await src.upload(buildUrl('/v1/convert/cbz'), {
+      httpMethod: 'POST',
+      uploadType: UploadType.MULTIPART,
+      fieldName: 'file',
+      headers: authHeader(),
+      onProgress: (p: { bytesSent: number; totalBytes: number }) => setBusy(book.id, p.totalBytes ? (p.bytesSent / p.totalBytes) * 0.6 : 0),
+    });
+    let body: { id?: string; message?: string } = {};
+    try {
+      body = JSON.parse(res.body);
+    } catch {
+      /* corpo sem JSON */
+    }
+    if (res.status === 401) throw new Error('Sua sessão acabou. Entre de novo.');
+    if (res.status === 404) throw new Error('Este servidor não converte CBR. Atualize o servidor Lume.');
+    if (res.status >= 300 || !body.id) throw new Error(body.message ?? `O servidor recusou a conversão (${res.status}).`);
+
+    const dest = new File(booksDir(), `${book.id}.cbz`);
+    const task = File.createDownloadTask(buildUrl(`/v1/convert/${encodeURIComponent(body.id)}`), dest, {
+      headers: authHeader(),
+      onProgress: (p: { bytesWritten: number; totalBytes: number }) => setBusy(book.id, 0.6 + (p.totalBytes ? (p.bytesWritten / p.totalBytes) * 0.4 : 0)),
+    });
+    if (!(await task.downloadAsync())) throw new Error('Download interrompido.');
+
+    const current = docStore.get<Book>(COLL.books, book.id);
+    if (!current) throw new Error('Este livro foi removido da estante.');
+    const uri = (current.uri ?? 'quadrinho.cbr').replace(/\.[^.]+$/, '') + '.cbz';
+    await docStore.put(COLL.books, { ...current, uri, size: dest.size, format: 'cbz' });
+    if (src.uri !== dest.uri && src.exists) src.delete();
+    events.emit('book:file-changed', { bookId: book.id });
+  } finally {
+    setBusy(book.id, null);
+  }
+}
+
 /** Remove só a cópia deste aparelho (o servidor continua com o arquivo). */
 export function removeLocalFile(book: Book) {
   const tracks = book.audio?.tracks.length ?? 0;

@@ -49,6 +49,12 @@ export const readerPt = {
   // Quadrinhos e mangá
   'reader.comic.pageOfTotal': 'Página {page} de {total}',
   'reader.comic.manga': 'Mangá ← ',
+  'reader.comic.cbrTitle': 'Este CBR precisa ser convertido',
+  'reader.comic.cbrConvert': 'Ele está comprimido em RAR, que o Lume não abre. O seu servidor converte em CBZ (o arquivo vai e volta; o servidor não guarda nada).',
+  'reader.comic.cbrLogin': 'Ele está comprimido em RAR, que o Lume não abre. Entre no seu servidor Lume (Ajustes → Conta e servidor) para converter, ou converta em CBZ no computador.',
+  'reader.comic.convert': 'Converter no servidor',
+  'reader.comic.converting': 'Convertendo…',
+  'reader.comic.convertFailed': 'Não deu para converter. Tente de novo.',
   'reader.comic.webtoon': 'Rolagem',
   'reader.comic.paged': 'Páginas',
   'reader.comic.a11y.webtoon': 'Modo rolagem contínua (webtoon). Toque para ler por páginas',

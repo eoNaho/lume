@@ -171,7 +171,9 @@ Fica só com os últimos `LUME_BACKUP_KEEP` (14).
 `POST /v1/library/publish` · `DELETE /v1/library/:id` (admin ou quem publicou) ·
 `GET /v1/providers` · `GET /v1/providers/search?q=&page=&language=&format=&fromYear=&toYear=` (busca global) ·
 `GET /v1/providers/:id/search?q=&page=&language=&format=&fromYear=&toYear=` · `GET /v1/providers/:id/cover?u=` · `POST /v1/providers/:id/import` · `GET /v1/stats/me?today=` ·
-`GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `POST /v1/diagnostics` · `GET/PUT/DELETE /v1/kosync/key` · `/kosync/*` (KOReader) · `/v1/admin/*` (convites, usuários, backups, diagnósticos).
+`GET /v1/leaderboard?period=week|month|year|all&today=` · `GET /v1/feed` · `POST /v1/diagnostics` · `POST /v1/convert/cbz` + `GET /v1/convert/:id` (CBR → CBZ) · `GET/PUT/DELETE /v1/kosync/key` · `/kosync/*` (KOReader) · `/v1/admin/*` (convites, usuários, backups, diagnósticos).
+
+`POST /v1/convert/cbz` recebe um CBR (RAR, inclusive RAR5) em multipart e o converte em CBZ com o unRAR (node-unrar-js); o app baixa o resultado em `GET /v1/convert/:id`. Nada fica guardado: o CBZ some em 15 minutos e só quem enviou pode baixar. Uma conversão por pessoa de cada vez, 20 por hora; até 1 GB descompactado.
 
 `POST /v1/diagnostics` recebe o diagnóstico que a pessoa decidiu enviar pelo app (Ajustes → suporte → "Enviar ao meu servidor"; nunca é automático). Limite de 5 envios por minuto; os relatórios ficam 30 dias (no máximo 500) e só admins os veem em `GET /v1/admin/diagnostics`.
 
