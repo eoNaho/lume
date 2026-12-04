@@ -71,7 +71,7 @@ export interface Book {
    * Quadrinho: direção de leitura e páginas que já são duplas (do ComicInfo.xml ou escolhidas na leitura).
    * `rtl` ausente = segue o padrão do aparelho.
    */
-  comic?: { rtl?: boolean; doublePages?: number[] };
+  comic?: { rtl?: boolean; doublePages?: number[]; /** Páginas ou rolagem contínua (webtoon). Ausente = detecta. */ mode?: 'pages' | 'webtoon' };
   /** Quando entrou na fila "quero ler". Ausente = fora da fila. A fila anda por esta ordem. */
   queuedAt?: number;
   addedAt: number;

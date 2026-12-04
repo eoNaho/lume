@@ -49,6 +49,10 @@ export const readerPt = {
   // Quadrinhos e mangá
   'reader.comic.pageOfTotal': 'Página {page} de {total}',
   'reader.comic.manga': 'Mangá ← ',
+  'reader.comic.webtoon': 'Rolagem',
+  'reader.comic.paged': 'Páginas',
+  'reader.comic.a11y.webtoon': 'Modo rolagem contínua (webtoon). Toque para ler por páginas',
+  'reader.comic.a11y.paged': 'Modo páginas. Toque para ler em rolagem contínua (webtoon)',
   'reader.comic.comic': 'Quadrinho → ',
   'reader.comic.a11y.manga': 'Modo mangá: direita para esquerda. Tocar para trocar',
   'reader.comic.a11y.comic': 'Modo quadrinho: esquerda para direita. Tocar para trocar',

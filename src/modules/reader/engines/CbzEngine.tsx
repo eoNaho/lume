@@ -8,12 +8,14 @@ import { groupOf, singleGroups, spreadGroups } from '@/data/books/comicSpreads';
 import { rarImagePages } from '@/data/books/rar';
 import { openRarFile, openTarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
-import { setComicRtl, setPages } from '@/domain/actions';
+import { setComicMode, setComicRtl, setPages } from '@/domain/actions';
+import { effectiveComicMode, looksLikeWebtoon } from '@/data/books/webtoon';
 import { PressableScale } from '@/ui/Pressable';
 import { ZoomView } from '@/ui/ZoomView';
 import { Text } from '@/ui/Text';
 import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
+import { WebtoonView, type WebtoonHandle } from './WebtoonView';
 
 /** Padrão antigo do aparelho (antes a direção valia para todos os quadrinhos). Hoje só vale para livro sem marcação. */
 const RTL_KEY = 'reader.cbz.rtl';
@@ -34,6 +36,10 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   const rtl = book.comic?.rtl ?? deviceRtl;
   /** Páginas que se mostraram largas ao abrir (já são duplas): ficam sozinhas no modo de página dupla. */
   const [wide, setWide] = useState<ReadonlySet<number>>(() => new Set());
+  /** As primeiras páginas são tiras compridas: o quadrinho é webtoon (vale enquanto a pessoa não escolhe). */
+  const [detectedWebtoon, setDetectedWebtoon] = useState(false);
+  const mode = effectiveComicMode(book.comic?.mode, detectedWebtoon);
+  const webtoon = useRef<WebtoonHandle>(null);
   const zip = useRef<{ read: (name: string) => Promise<Uint8Array> } | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
   const dir = useRef<Directory | null>(null);
@@ -119,6 +125,17 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     [names, book.id],
   );
 
+  useEffect(() => {
+    if (!names || book.comic?.mode) return;
+    let alive = true;
+    const size = (u: string) => new Promise<{ width: number; height: number }>((res) => Image.getSize(u, (w, h) => res({ width: w, height: h }), () => res({ width: 0, height: 0 })));
+    void Promise.all(names.slice(0, 3).map((_, i) => load(i).then(size).catch(() => ({ width: 0, height: 0 }))))
+      .then((sizes) => alive && setDetectedWebtoon(looksLikeWebtoon(sizes)));
+    return () => {
+      alive = false;
+    };
+  }, [names, load, book.comic?.mode]);
+
   const doublePages = book.comic?.doublePages;
   const groups = useMemo(() => {
     if (!names) return [];
@@ -135,7 +152,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     }, () => {});
 
   useEffect(() => {
-    if (!names) return;
+    if (!names || mode === 'webtoon') return;
     let alive = true;
     setUri(null);
     setNextUri(null);
@@ -161,7 +178,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first, second, names, load]);
+  }, [first, second, names, load, mode]);
 
   const go = (d: number) => {
     if (!names) return;
@@ -175,13 +192,15 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       toc: [],
       goTo: (page) => {
         if (!names) return;
-        setIndex(Math.min(names.length - 1, Math.max(0, page - 1)));
+        if (mode === 'webtoon') webtoon.current?.goTo(page);
+        else setIndex(Math.min(names.length - 1, Math.max(0, page - 1)));
       },
-      turn: (d) => go(rtl ? -d : d),
+      // na rolagem, "virar a página" (volume) rola uma tela; webtoon é sempre de cima para baixo
+      turn: (d) => (mode === 'webtoon' ? webtoon.current?.scrollBy(d) : go(rtl ? -d : d)),
       pageImage: (page) => load(page - 1),
     });
     return () => onTools?.(null);
-  }, [names, rtl, onTools, index, groups, load]);
+  }, [names, rtl, onTools, index, groups, load, mode]);
 
   /** Toque simples (sem zoom): borda esquerda volta, o resto avança; o modo mangá inverte os lados. Centro esconde a moldura. */
   const onTap = (x: number) => {
@@ -195,6 +214,36 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
   if (error) return <EngineMessage theme={theme} title={t('reader.engine.cbzError')} body={error} />;
   if (!names) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
+
+  const modeButton = (
+    <PressableScale
+      accessibilityLabel={t(mode === 'webtoon' ? 'reader.comic.a11y.webtoon' : 'reader.comic.a11y.paged')}
+      onPress={() => void setComicMode(book.id, mode === 'webtoon' ? 'pages' : 'webtoon')}
+      style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}
+    >
+      <View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: theme.chip, justifyContent: 'center' }}>
+        <Text variant="caption" color={theme.fg}>{t(mode === 'webtoon' ? 'reader.comic.webtoon' : 'reader.comic.paged')}</Text>
+      </View>
+    </PressableScale>
+  );
+
+  if (mode === 'webtoon') {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <WebtoonView
+          ref={webtoon}
+          count={names.length}
+          initialPage={initialPage || 1}
+          load={load}
+          onPage={(page) => onPage(page, names.length)}
+          onTap={() => onChrome?.()}
+          pageLabel={(page) => t('reader.comic.pageOfTotal', { page, total: names.length })}
+          theme={theme}
+        />
+        <View style={{ position: 'absolute', top: 0, right: 8 }}>{modeButton}</View>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -213,15 +262,18 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         )}
       </ZoomView>
       {/* só deste livro: alternar aqui não muda os outros quadrinhos */}
+      <View style={{ position: 'absolute', top: 0, right: 8, flexDirection: 'row' }}>
+      {modeButton}
       <PressableScale
         accessibilityLabel={t(rtl ? 'reader.comic.a11y.manga' : 'reader.comic.a11y.comic')}
         onPress={() => void setComicRtl(book.id, !rtl)}
-        style={{ position: 'absolute', top: 0, right: 8, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}
+        style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}
       >
         <View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: theme.chip, justifyContent: 'center' }}>
           <Text variant="caption" color={theme.fg}>{t(rtl ? 'reader.comic.manga' : 'reader.comic.comic')}</Text>
         </View>
       </PressableScale>
+      </View>
     </View>
   );
 }

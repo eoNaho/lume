@@ -49,6 +49,10 @@ export const readerEs: LocaleDict = {
   // Cómics y manga
   'reader.comic.pageOfTotal': 'Página {page} de {total}',
   'reader.comic.manga': 'Manga ← ',
+  'reader.comic.webtoon': 'Desplazamiento',
+  'reader.comic.paged': 'Páginas',
+  'reader.comic.a11y.webtoon': 'Modo desplazamiento continuo (webtoon). Toca para leer por páginas',
+  'reader.comic.a11y.paged': 'Modo páginas. Toca para leer en desplazamiento continuo (webtoon)',
   'reader.comic.comic': 'Cómic → ',
   'reader.comic.a11y.manga': 'Modo manga: de derecha a izquierda. Toca para cambiar',
   'reader.comic.a11y.comic': 'Modo cómic: de izquierda a derecha. Toca para cambiar',

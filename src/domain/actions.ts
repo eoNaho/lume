@@ -443,6 +443,13 @@ export async function setComicRtl(bookId: string, rtl: boolean) {
   await docStore.put(COLL.books, { ...current, comic: { ...current.comic, rtl } });
 }
 
+/** Páginas ou rolagem contínua (webtoon), só deste quadrinho. */
+export async function setComicMode(bookId: string, mode: 'pages' | 'webtoon') {
+  const current = docStore.get<Book>(COLL.books, bookId);
+  if (!current) return;
+  await docStore.put(COLL.books, { ...current, comic: { ...current.comic, mode } });
+}
+
 // ---------- audiolivro ----------
 
 /** Onde a pessoa parou no audiolivro (faixa e segundos). Sincroniza; vence a gravação mais recente. */
