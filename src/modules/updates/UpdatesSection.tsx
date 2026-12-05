@@ -162,10 +162,14 @@ export function UpdatesSection() {
       <View style={{ borderRadius: 20, padding: 14, gap: 10, backgroundColor: c.surface2 }}>
         <Text variant="body" weight={700}>{t('updates.logs.title')}</Text>
         <Text variant="small" color="dim">{t('updates.logs.hint')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Button label={showLogs ? t('updates.logs.hide') : t('updates.logs.show', { n: logs.length })} variant="ghost" onPress={() => setShowLogs((value) => !value)} />
-          <Button label={t('updates.logs.issue')} variant="accent" onPress={() => void openIssue()} />
-          {loggedIn && logs.length ? <Button label={t('updates.logs.send')} variant="ghost" onPress={() => void sendToServer()} /> : null}
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Button label={showLogs ? t('updates.logs.hide') : t('updates.logs.show', { n: logs.length })} variant="ghost" onPress={() => setShowLogs((value) => !value)} />
+            <Button label={t('updates.logs.issue')} variant="accent" onPress={() => void openIssue()} />
+          </View>
+          {loggedIn && logs.length ? (
+            <Button label={t('updates.logs.send')} variant="ghost" style={{ alignSelf: 'flex-start' }} onPress={() => void sendToServer()} />
+          ) : null}
         </View>
         {showLogs ? <>
           {logs.length ? logs.slice(0, 12).map((entry) => (
