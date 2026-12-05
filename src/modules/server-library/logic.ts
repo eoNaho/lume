@@ -1,4 +1,5 @@
 import type { Book } from '@/domain/types';
+import { mix } from '@/theme/packs';
 
 /** Lógica da tela de download do servidor, sem React Native para poder testar em Node. */
 
@@ -54,4 +55,15 @@ export function metaLine(parts: { format?: string; size?: number | null; by?: st
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** Cor verde legível para o indicador "Na estante" (contraste AA no claro e no escuro, sem hex em telas .tsx). */
+export const shelfBadgeColor = (isLight: boolean) => (isLight ? '#1F7A43' : '#6EC98A');
+
+/** Cores suaves derivadas do acento para os chips de filtro ativos (ex.: "Português ×", "CBZ ×"). */
+export function activeFilterChipTone(bg: string, text: string, accent: string, isLight: boolean) {
+  return {
+    bg: mix(bg, accent, isLight ? 0.14 : 0.24),
+    fg: mix(text, accent, isLight ? 0.55 : 0.34),
+  };
 }

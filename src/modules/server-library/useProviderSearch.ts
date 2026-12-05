@@ -28,7 +28,7 @@ export function useProviderSearch(token: string | null, tab: number, q: string, 
     toYear: /^\d{4}$/.test(toYearInput) && Number(toYearInput) >= 1000 && Number(toYearInput) <= 2100 ? Number(toYearInput) : undefined,
   }), [languageFilter, formatFilter, fromYearInput, toYearInput]);
   const appliedSearchFilters = useDebounced(searchFilters, 250);
-  const filterCount = [languageFilter, formatFilter, searchFilters.fromYear, searchFilters.toYear].filter(Boolean).length;
+  const filterCount = [languageFilter, formatFilter, searchFilters.fromYear || searchFilters.toYear].filter(Boolean).length;
   const [items, setItems] = useState<ProviderItem[]>([]);
   const listedItems = useMemo(
     () => (hideUndownloadable ? items.filter(canOfferDownload) : items),
@@ -43,7 +43,7 @@ export function useProviderSearch(token: string | null, tab: number, q: string, 
 
   const [providerRetry, setProviderRetry] = useState(0);
   const chooseProvider = (id: string) => {
-    if (id === ALL_PROVIDERS || id === 'openlibrary') setFormatFilter(undefined);
+    if (id === 'openlibrary') setFormatFilter(undefined);
     setProvider(id);
   };
   useEffect(() => {

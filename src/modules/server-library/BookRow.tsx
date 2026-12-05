@@ -1,9 +1,11 @@
 import { Image, View, type ImageSourcePropType } from 'react-native';
 import { useT } from '@/core/i18n';
 import { useTheme } from '@/theme/useTheme';
-import { Button, IconButton } from '@/ui/Button';
+import { IconButton } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
+import { PressableScale } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
-import type { RowState } from './logic';
+import { shelfBadgeColor, type RowState } from './logic';
 
 interface Props {
   /** Capa remota (com o login no cabeçalho) ou nada. */
@@ -21,46 +23,120 @@ interface Props {
   onRemove?: () => void;
 }
 
-/** Uma linha de livro nas listas do servidor: capa, dados e o botão de baixar / abrir. */
+/** Linha editorial limpa de livro avulso nas listas do servidor (alinhada aos cards de série). */
 export function BookRow({ cover, title, subtitle, meta, state, locked, unavailable, onDownload, onOpen, onCancel, onRemove }: Props) {
-  const { c } = useTheme();
+  const { c, accent, isLight } = useTheme();
   const t = useT();
+  const shelfGreen = shelfBadgeColor(isLight);
+  const barPct = state.kind === 'busy' ? Math.max(12, state.pct ?? 42) : 0;
+
   return (
     <View
       accessible={false}
-      style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center' }}
+      style={{
+        flexDirection: 'row',
+        gap: 12,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: c.border,
+        alignItems: 'center',
+      }}
     >
       {cover ? (
-        <Image accessible={false} source={cover as ImageSourcePropType} resizeMode="cover" style={{ width: 56, height: 84, borderRadius: 6, backgroundColor: c.surface3 }} />
+        <Image
+          accessible={false}
+          source={cover as ImageSourcePropType}
+          resizeMode="cover"
+          style={{ width: 50, height: 70, borderRadius: 8, backgroundColor: c.surface3 }}
+        />
       ) : (
-        <View style={{ width: 56, height: 84, borderRadius: 6, backgroundColor: c.surface3, alignItems: 'center', justifyContent: 'center', padding: 4 }}>
-          <Text variant="caption" color="faint" align="center" numberOfLines={3}>{title}</Text>
+        <View
+          style={{
+            width: 50,
+            height: 70,
+            borderRadius: 8,
+            backgroundColor: c.surface3,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="shelf" size={20} color={c.faint} stroke={1.6} />
         </View>
       )}
 
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="body" weight={700} numberOfLines={2}>{title}</Text>
-        {subtitle ? <Text variant="small" color="dim" numberOfLines={1}>{subtitle}</Text> : null}
-        {meta ? <Text variant="caption" color="faint" numberOfLines={1}>{meta}</Text> : null}
-        {state.kind === 'busy' ? (
-          <Text variant="caption" color="accent" weight={700} accessibilityLiveRegion="polite">
-            {state.label}{state.pct !== null ? ` · ${state.pct}%` : '…'}
+        <Text variant="body" weight={700} numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text variant="small" color="dim" numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+        {meta ? (
+          <Text variant="caption" color="faint" numberOfLines={1}>
+            {meta}
           </Text>
         ) : null}
       </View>
 
-      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         {state.kind === 'busy' ? (
-          onCancel ? <Button label={t('common.cancel')} accessibilityLabel={t('serverLibrary.a11y.cancelDownload', { title })} variant="ghost" size="sm" onPress={onCancel} /> : null
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t('serverLibrary.a11y.cancelDownload', { title })}
+            onPress={onCancel}
+            style={{ minHeight: 44, justifyContent: 'center', alignItems: 'flex-end', gap: 4, minWidth: 82 }}
+          >
+            <View style={{ width: 82, height: 5, borderRadius: 3, backgroundColor: c.surface3, overflow: 'hidden' }}>
+              <View style={{ width: `${barPct}%`, height: '100%', borderRadius: 3, backgroundColor: accent }} />
+            </View>
+            <Text variant="caption" color="dim" numberOfLines={1}>
+              {state.pct !== null ? `${state.pct}%` : state.label}
+            </Text>
+          </PressableScale>
         ) : state.kind === 'open' ? (
-          <Button label={t('common.open')} accessibilityLabel={t('serverLibrary.a11y.openBook', { title })} variant="ghost" size="sm" onPress={onOpen} />
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t('serverLibrary.a11y.openBook', { title })}
+            onPress={onOpen}
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 4 }}
+          >
+            <Icon name="check" size={15} color={shelfGreen} stroke={2.4} />
+            <Text variant="small" weight={600} color={shelfGreen}>
+              {t('serverLibrary.onShelf')}
+            </Text>
+          </PressableScale>
         ) : locked ? (
-          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 72 }}>{t('serverLibrary.adminOnly')}</Text>
+          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 72 }}>
+            {t('serverLibrary.adminOnly')}
+          </Text>
         ) : unavailable ? (
-          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 88 }}>{t('serverLibrary.noPublicDownload')}</Text>
+          <Text variant="caption" color="faint" align="center" style={{ maxWidth: 84 }}>
+            {t('serverLibrary.noPublicDownload')}
+          </Text>
         ) : (
-          <Button label={t('serverLibrary.download')} accessibilityLabel={t('serverLibrary.a11y.downloadBook', { title })} icon="download" variant="accent" size="sm" onPress={onDownload} />
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t('serverLibrary.a11y.downloadBook', { title })}
+            onPress={onDownload}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: c.surface2,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="download" size={18} color={c.text} stroke={2} />
+            </View>
+          </PressableScale>
         )}
+
         {onRemove && state.kind !== 'busy' ? (
           <IconButton icon="more" label={t('serverLibrary.a11y.catalogOptions', { title })} tone="ghost" onPress={onRemove} />
         ) : null}

@@ -10,7 +10,19 @@ import { edgePad } from './layout';
 import { Text } from './Text';
 
 /** Folha que sobe de baixo (Modal nativo). Fecha tocando fora ou no botão voltar do Android. */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  headerRight,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  headerRight?: ReactNode;
+  children: ReactNode;
+}) {
   const t = useT();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -46,7 +58,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text variant="headline" accessibilityRole="header" size={24} maxFontSizeMultiplier={0} style={{ flex: 1 }}>{title}</Text>
-            <IconButton icon="close" label={t('common.a11y.close')} tone="ghost" onPress={onClose} />
+            {headerRight ?? <IconButton icon="close" label={t('common.a11y.close')} tone="ghost" onPress={onClose} />}
           </View>
           {children}
         </View>

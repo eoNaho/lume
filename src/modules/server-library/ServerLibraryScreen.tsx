@@ -7,7 +7,6 @@ import { logFailure } from '@/core/diagnostics';
 import { askNotifyPermissionOnce, notifyInBackground } from '@/core/notify';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
-import { useDocs } from '@/data/hooks';
 import { hasLocalFile, useRemoteFiles } from '@/data/server/files';
 import {
   downloadFromLibrary,
@@ -22,7 +21,7 @@ import {
   type ProviderItem,
 } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
-import { COLL } from '@/domain/actions';
+import { useBooks } from '@/domain/books';
 import type { Book, BookFormat } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
@@ -33,12 +32,13 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { BookRow } from './BookRow';
-import { ProviderFilterPanel } from './ProviderFilterPanel';
 import { EMPTY_STEPS, queueOf, setDownloadStep, useDownloadSteps } from './downloadQueue';
 import { metaLine, rowState } from './logic';
+import { ProviderFilterPanel } from './ProviderFilterPanel';
+import { SeriesGroupCard, type SeriesEditionRowData } from './SeriesGroupCard';
+import { groupCatalogBooks, groupProviderItems } from './series';
 import { useCatalog } from './useCatalog';
 import { ALL_PROVIDERS, useProviderSearch } from './useProviderSearch';
-import { useBooks } from '@/domain/books';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -57,7 +57,7 @@ function useDebounced<T>(value: T, ms: number): T {
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Baixar livros do servidor: o catálogo compartilhado e as fontes permitidas (que o servidor baixa para o catálogo). */
+/** Baixar livros do servidor: catálogo compartilhado e fontes com agrupamento por série e modal de filtros. */
 export function ServerLibraryScreen() {
   const nav = useNav();
   const t = useT();
@@ -117,10 +117,12 @@ export function ServerLibraryScreen() {
     loadItems,
   } = useProviderSearch(token, tab, q, hideUndownloadable);
 
+  const groupedCatalog = useMemo(() => groupCatalogBooks(books), [books]);
+  const groupedSources = useMemo(() => groupProviderItems(listedItems, provider), [listedItems, provider]);
+
   const openBook = (book: Book) => nav.navigate('BookDetail', { bookId: book.id });
   const announce = (book: Book) => {
     toast.show(t('serverLibrary.inLibrary', { title: book.title }), { label: t('common.open'), onPress: () => openBook(book) });
-    // com o app em segundo plano, o aviso vira notificação
     notifyInBackground(t('serverLibrary.arrivedTitle'), t('serverLibrary.arrived', { title: book.title })).catch(logFailure('aviso de download'));
   };
 
@@ -208,12 +210,23 @@ export function ServerLibraryScreen() {
   const title = (
     <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
-      <Text variant="display" size={34}>{t('serverLibrary.title')}</Text>
+      <Text variant="display" size={30}>{t('serverLibrary.title')}</Text>
     </Reveal>
   );
 
+  const summaryLine = (count: number, seriesCount: number) => {
+    if (count <= 0) return null;
+    return (
+      <Text variant="small" color="dim" style={{ marginTop: 2 }}>
+        {seriesCount > 0
+          ? t('serverLibrary.summary.withSeries', { n: count, series: seriesCount })
+          : t('serverLibrary.summary.results', { n: count })}
+      </Text>
+    );
+  };
+
   const header = (
-    <View style={{ gap: 12, paddingBottom: 12 }}>
+    <View style={{ gap: 12, paddingBottom: 8 }}>
       {title}
       <View style={{ alignItems: 'center' }}>
         <Segmented options={[t('serverLibrary.tab.catalog'), t('serverLibrary.tab.sources')]} index={tab} onChange={setTab} width={260} />
@@ -224,8 +237,8 @@ export function ServerLibraryScreen() {
         </Text>
       ) : null}
 
-      <View style={{ minHeight: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
-        <Icon name="search" size={19} color={c.dim} />
+      <View style={{ minHeight: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
+        <Icon name="search" size={18} color={c.dim} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -266,13 +279,19 @@ export function ServerLibraryScreen() {
             setToYearInput('');
           }}
           onChooseProvider={chooseProvider}
+          resultCount={groupedSources.totalItems}
+          hasQuery={q.length >= 2}
         />
       ) : null}
+
+      {tab === 0
+        ? summaryLine(total || groupedCatalog.totalItems, groupedCatalog.seriesCount)
+        : summaryLine(groupedSources.totalItems, groupedSources.seriesCount)}
     </View>
   );
 
   const footer = (loading: boolean, more: boolean, load: () => void, error: string | null, loadMore?: () => void) => (
-    <View style={{ paddingTop: 8, gap: 10, alignItems: 'center' }}>
+    <View style={{ paddingTop: 14, gap: 10, alignItems: 'center' }}>
       {loading ? <ActivityIndicator color={accent} /> : null}
       {error ? <Text variant="small" color="accent" align="center">{error}</Text> : null}
       {(error || more) && !loading ? <Button label={t(error ? 'serverLibrary.retry' : 'serverLibrary.loadMore')} size="sm" onPress={load} /> : null}
@@ -280,7 +299,7 @@ export function ServerLibraryScreen() {
     </View>
   );
 
-  const contentPad = { paddingBottom: 28 + insets.bottom, gap: 10 } as const;
+  const contentPad = { paddingBottom: 28 + insets.bottom } as const;
 
   if (!token) {
     return (
@@ -298,8 +317,8 @@ export function ServerLibraryScreen() {
     <Screen glow="right" scroll={false} contentStyle={{ paddingBottom: 0 }}>
       {tab === 0 ? (
         <FlatList
-          data={books}
-          keyExtractor={(b) => b.id}
+          data={groupedCatalog.rows}
+          keyExtractor={(row) => row.id}
           ListHeaderComponent={header}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -308,7 +327,7 @@ export function ServerLibraryScreen() {
           windowSize={7}
           ListEmptyComponent={
             bookState === 'loading' || bookError ? undefined : (
-              <View>
+              <View style={{ paddingTop: 8 }}>
                 <Text variant="body" color="dim">
                   {q ? t('serverLibrary.empty.search') : t('serverLibrary.empty.catalog')}
                 </Text>
@@ -317,7 +336,45 @@ export function ServerLibraryScreen() {
             )
           }
           ListFooterComponent={footer(bookState !== 'idle', nextOffset < total, () => void loadBooks(nextOffset), bookError)}
-          renderItem={({ item: b }) => {
+          renderItem={({ item: row, index }) => {
+            if (row.kind === 'series') {
+              const first = row.editions[0].item;
+              const editions: SeriesEditionRowData[] = row.editions.map((ed) => {
+                const b = ed.item;
+                const local = localByLib.get(b.id);
+                return {
+                  key: ed.key,
+                  label: ed.label,
+                  title: b.title,
+                  state: rowState(local, !!local && hasLocalFile(local), busy[libraryKey(b.id)], steps[libraryKey(b.id)]),
+                  onDownload: () => void downloadEntry(b),
+                  onCancel: () => cancelWork(libraryKey(b.id)),
+                  onOpen: () => (local ? openBook(local) : undefined),
+                };
+              });
+              const subtitle = [
+                row.author,
+                t('serverLibrary.series.editions', { n: row.editions.length }),
+                row.format?.toUpperCase(),
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <SeriesGroupCard
+                  cover={libraryCoverSource(first)}
+                  title={row.title}
+                  subtitle={subtitle}
+                  editions={editions}
+                  defaultExpanded={index === 0}
+                  onDownloadAll={() => {
+                    for (const ed of editions) {
+                      if (ed.state.kind === 'download') ed.onDownload();
+                    }
+                  }}
+                />
+              );
+            }
+            const b = row.item;
             const local = localByLib.get(b.id);
             return (
               <BookRow
@@ -336,8 +393,8 @@ export function ServerLibraryScreen() {
         />
       ) : (
         <FlatList
-          data={listedItems}
-          keyExtractor={(i) => `${i.providerId ?? provider}:${i.ref}`}
+          data={groupedSources.rows}
+          keyExtractor={(row) => row.id}
           ListHeaderComponent={header}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -370,7 +427,56 @@ export function ServerLibraryScreen() {
             providerError ?? itemError,
             () => void loadItems('more'),
           )}
-          renderItem={({ item }) => {
+          renderItem={({ item: row, index }) => {
+            if (row.kind === 'series') {
+              const sourceId = row.providerId ?? provider;
+              const p = providers?.find((x) => x.id === sourceId);
+              if (!p) return null;
+              const editions: SeriesEditionRowData[] = row.editions.map((ed) => {
+                const item = ed.item;
+                const local = item.libraryId ? localByLib.get(item.libraryId) : undefined;
+                const key = item.libraryId ? libraryKey(item.libraryId) : `${p.id}:${item.ref}`;
+                const step = steps[`${p.id}:${item.ref}`] ?? steps[key];
+                return {
+                  key: ed.key,
+                  label: ed.label,
+                  title: item.title,
+                  state: rowState(local, !!local && hasLocalFile(local), item.libraryId ? busy[libraryKey(item.libraryId)] : undefined, step),
+                  locked: !canImport && !item.libraryId,
+                  unavailable: item.canDownload === false && !item.libraryId,
+                  onDownload: () => {
+                    if (!item.libraryId && item.formats.length > 1) setFormatChoice({ provider: p, item });
+                    else downloadItem(p, item);
+                  },
+                  onCancel: () => cancelWork(`${p.id}:${item.ref}`),
+                  onOpen: () => (local ? openBook(local) : undefined),
+                };
+              });
+              const subtitle = [
+                provider === ALL_PROVIDERS ? (row.providerName ?? p.name) : null,
+                row.author,
+                t('serverLibrary.series.editions', { n: row.editions.length }),
+                row.format?.toUpperCase(),
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <SeriesGroupCard
+                  cover={providerCoverSource(row.cover ?? null)}
+                  title={row.title}
+                  subtitle={subtitle}
+                  editions={editions}
+                  defaultExpanded={index === 0}
+                  onDownloadAll={() => {
+                    for (const ed of editions) {
+                      if (ed.state.kind === 'download' && !ed.locked && !ed.unavailable) ed.onDownload();
+                    }
+                  }}
+                />
+              );
+            }
+
+            const item = row.item;
             const sourceId = item.providerId ?? provider;
             const p = providers?.find((x) => x.id === sourceId);
             if (!p) return null;
