@@ -2,6 +2,33 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.3 · 2026-12-05
+
+### Novidades
+
+- **servidor:** Converte MOBI/AZW em EPUB
+- **servidor:** TOTP no login e redefinicao de senha pelo admin
+- **opds:** Abre catalogos OPDS externos no aparelho
+- **backup:** Importa a pasta da biblioteca do Calibre
+- **hq:** Descompacta CBR e CB7 no aparelho, com o servidor de reserva
+- **pdf:** Lê PDFs grandes por faixas e sobe o teto para 2 GB
+- **catalogo:** Agrupa séries e melhora filtros de fontes
+
+### Correções
+
+- **android:** Deixa o R8 ignorar o binder opcional do slf4j
+- **gitignore:** Adiciona o diretório build/ ao .gitignore
+- **servidor:** Inclui totpEnabled no tipo publico do usuario
+- **ajustes:** Tira o envio de logs de baixo do cartao de widgets
+- **mangadex:** Numera blocos sem volume e entrega volumes com capitulo externo
+- **mangadex:** Inclui erotica por padrão e corrige filtro de idiomas na busca
+
+### Outras mudanças
+
+- Atualiza formatos, Calibre, OPDS, TOTP e MOBI
+- **pdf:** Extrai os limites de tamanho para um modulo testavel
+- **e2e:** Adiciona fluxo de CBZ e livro de teste
+
 ## 0.2.2 · 2026-12-04
 
 ### Novidades
