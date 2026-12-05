@@ -40,7 +40,7 @@ export const readerPt = {
   'reader.engine.epubError': 'Não consegui abrir este EPUB',
   'reader.engine.txtError': 'Não consegui abrir este texto',
   'reader.engine.pdfError': 'Não consegui abrir este PDF',
-  'reader.engine.pdfTooBig': 'PDF maior que 200 MB. Divida o arquivo para ler aqui.',
+  'reader.engine.pdfTooBig': 'PDF maior que 2 GB. Abra uma versão menor ou divida o arquivo.',
   'reader.engine.pdfReadError': 'Erro ao ler o PDF.',
   'reader.engine.cbzError': 'Não consegui abrir este arquivo',
   'reader.engine.cbzInvalid': 'Não consegui abrir este quadrinho. Se for CBR comprimido, converta para CBZ.',

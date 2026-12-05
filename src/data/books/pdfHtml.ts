@@ -1,11 +1,12 @@
 import { highlightColors, highlightPalette } from '../../theme/highlights';
 import type { PdfHighlightRange } from '../../domain/types';
 import { PDF_PAGE_TEXT_JS } from './pdfExtractionHtml';
+import { PDF_RANGE_BYTES, PDF_RANGE_JS } from './pdfRange';
 import { SELECTION_BRIDGE, selectionCss } from './selectionBridge';
 
 /**
  * Página HTML que desenha um PDF com pdf.js dentro da WebView. O pdf.js é embutido (funciona offline).
- * App → página: `__load(base64, pagina)`, `__goto(n)`, `__turn(±1)`.
+ * App → página: `__load(base64, pagina)`, `__loadRange(tamanho, pagina)`, `__goto(n)`, `__turn(±1)`.
  * App → página também: `__search(id, texto)`.
  * Página → app: pages, page, toc, search, word, highlight (trecho e âncora) e error.
  */
@@ -68,6 +69,7 @@ ${SEARCH_JS}
 ${WORD_AT_JS}
 ${CROP_JS}
 ${PDF_PAGE_TEXT_JS}
+${PDF_RANGE_JS}
 (function(){
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   var layer=document.getElementById('text'), paint=document.getElementById('marks');
@@ -224,8 +226,13 @@ ${PDF_PAGE_TEXT_JS}
       }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
     }catch(e){post({t:'error',m:String(e&&e.message||e)});}
   };
-  window.__loadUrl=function(url,page){
-    pdfjsLib.getDocument({url:url}).promise.then(function(d){
+  // PDF grande: o app entrega as faixas sob demanda. O arquivo não passa inteiro pela ponte.
+  window.__loadRange=function(size,page){
+    var bridge=lumePdfTransport(size,function(begin,end){
+      post({t:'range',b:begin,e:end});
+    },${PDF_RANGE_BYTES});
+    window.__lumeRange=bridge.receive;
+    pdfjsLib.getDocument(bridge.options).promise.then(function(d){
       pdf=d; post({t:'pages',n:d.numPages}); show(page||1); loadOutline();
     }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
   };

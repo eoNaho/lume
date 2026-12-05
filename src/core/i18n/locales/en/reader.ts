@@ -40,7 +40,7 @@ export const readerEn: LocaleDict = {
   'reader.engine.epubError': "Couldn't open this EPUB",
   'reader.engine.txtError': "Couldn't open this text",
   'reader.engine.pdfError': "Couldn't open this PDF",
-  'reader.engine.pdfTooBig': 'PDF larger than 200 MB. Split the file to read it here.',
+  'reader.engine.pdfTooBig': 'PDF larger than 2 GB. Open a smaller version or split the file.',
   'reader.engine.pdfReadError': 'Error reading the PDF.',
   'reader.engine.cbzError': "Couldn't open this file",
   'reader.engine.cbzInvalid': "Couldn't open this comic. If it is a compressed CBR, convert it to CBZ.",

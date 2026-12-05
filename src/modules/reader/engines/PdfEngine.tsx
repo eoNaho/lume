@@ -5,13 +5,16 @@ import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { base64Chunks } from '@/data/books/base64';
 import { buildPdfDocument, isPdfHighlightRange } from '@/data/books/pdfHtml';
+import { sendPdfRange } from '@/data/books/pdfRange';
+import { fileSource } from '@/data/books/source';
 import { setPages } from '@/domain/actions';
 import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
-/** Base64 no JS da WebView. Acima disto o arquivo entra por URL (`file://`), até o teto. */
+/** Base64 no JS da WebView. Acima disto o arquivo entra por faixas, lidas do disco sob demanda. */
 const MAX_INLINE = 12 * 1024 * 1024;
-const MAX_FILE = 200 * 1024 * 1024;
+/** Teto de sanidade: acima disso o pdf.js leva tempo demais para indexar no aparelho. */
+const MAX_FILE = 2 * 1024 * 1024 * 1024;
 
 const isDark = (hex: string) => {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
@@ -27,7 +30,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   const web = useRef<WebViewHandle>(null);
   /** Base64 do arquivo em pedaços (PDFs até MAX_INLINE). Mandados um a um para a WebView. */
   const bytes = useRef<string[] | null>(null);
-  const fileUrl = useRef<string | null>(null);
+  /** PDF grande: o pdf.js pede faixas e o app lê só o trecho pedido do disco. */
+  const range = useRef<ReturnType<typeof fileSource> | null>(null);
+  const rangeSize = useRef(0);
   const currentPage = useRef(Math.max(1, initialPage || 1));
   const sendHighlights = useCallback(() => {
     const items = (pdfHighlights ?? [])
@@ -106,10 +111,12 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
           const parts = await base64Chunks(raw, { yieldFn: () => new Promise((r) => setTimeout(r, 0)), isCancelled: () => cancelled });
           if (!parts || cancelled) return;
           bytes.current = parts;
-          fileUrl.current = null;
+          range.current = null;
+          rangeSize.current = 0;
         } else {
           bytes.current = null;
-          fileUrl.current = fileState.file.uri;
+          range.current = fileSource(fileState.file);
+          rangeSize.current = fileState.file.size;
         }
         if (!cancelled) setReady(true);
       } catch (e) {
@@ -118,22 +125,24 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
     })();
     return () => {
       cancelled = true;
+      range.current?.close();
+      range.current = null;
     };
   }, [fileState.state, book.id]);
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; n?: number; p?: number; m?: string; id?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string; r?: unknown; rebase?: boolean };
+      let m: { t: string; n?: number; p?: number; m?: string; id?: number; b?: number; e?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string; r?: unknown; rebase?: boolean };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
         return;
       }
-      if (m.t === 'ready' && (bytes.current || fileUrl.current)) {
+      if (m.t === 'ready' && (bytes.current || range.current)) {
         sendHighlights();
         const setup = `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});`;
-        if (fileUrl.current) {
-          web.current?.injectJavaScript(`${setup}window.__loadUrl(${JSON.stringify(fileUrl.current)},${currentPage.current});true;`);
+        if (range.current) {
+          web.current?.injectJavaScript(`${setup}window.__loadRange(${rangeSize.current},${currentPage.current});true;`);
         } else {
           // vários envios pequenos em vez de uma string de dezenas de MB atravessando a ponte de uma vez
           const parts = bytes.current ?? [];
@@ -146,6 +155,11 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
             web.current?.injectJavaScript(`${setup}window.__load(window.__parts.join(''),${currentPage.current});window.__parts=null;true;`);
           })();
         }
+      } else if (m.t === 'range' && typeof m.b === 'number' && typeof m.e === 'number' && range.current) {
+        // o pdf.js pediu [b, e): lê do disco em partes pequenas e entrega pela ponte
+        const src = range.current.src;
+        void sendPdfRange(src, m.b, m.e, (js) => web.current?.injectJavaScript(js), () => web.current !== null)
+          .catch((e) => setError(e instanceof Error ? e.message : String(e)));
       } else if (m.t === 'pages' && m.n) {
         void setPages(book, m.n);
         publishTools();
@@ -189,9 +203,6 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
         originWhitelist={['*']}
         onMessage={onMessage}
         javaScriptEnabled
-        allowFileAccess
-        allowFileAccessFromFileURLs
-        allowingReadAccessToURL={fileState.state === 'ready' ? fileState.file.uri : undefined}
         scalesPageToFit
         setSupportMultipleWindows={false}
         overScrollMode="never"
