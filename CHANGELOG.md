@@ -2,6 +2,14 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.5 · 2026-12-05
+
+### Correções
+
+- **atualizacoes:** Evita repouso durante download do APK
+- **interface:** Melhora largura de textos na estante
+- **estante:** Agrupa variações do nome do autor
+
 ## 0.2.4 · 2026-12-05
 
 ### Novidades
