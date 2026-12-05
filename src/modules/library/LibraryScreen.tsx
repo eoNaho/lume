@@ -245,9 +245,9 @@ export function LibraryScreen() {
         </View>}
         renderItem={({ item: [label, list], index: si }) => (
           <View style={{ marginTop: 18 }}>
-            <Reveal i={si} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Text variant="body" weight={700}>{label}</Text>
-              <Text variant="small" color="dim">{t('library.group.count', { n: list.length })}</Text>
+            <Reveal i={si} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+              <Text variant="body" weight={700} style={{ flex: 1 }}>{label}</Text>
+              <Text variant="small" color="dim" style={{ flexShrink: 0 }}>{t('library.group.count', { n: list.length })}</Text>
             </Reveal>
 
             {viewMode === 'spines' ? (
