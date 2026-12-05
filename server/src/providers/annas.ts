@@ -5,6 +5,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { load, type CheerioAPI } from 'cheerio';
 import { detectFormat, type BookFormat } from '../library/format.js';
+import { looksLikeMobi, mobiToEpub } from '../library/mobi.js';
 import { matchesSearchFilters } from './filters.js';
 import { NetError, assertSafeUrl, hostAllowed, readLimited, type NetDeps } from './net.js';
 import type { Provider, ProviderBook, SearchFilters, SearchResult } from './types.js';
@@ -23,7 +24,10 @@ const DOWNLOAD_TIMEOUT_MS = 180_000;
 const MAX_SEARCH_BYTES = 4 * 1024 * 1024;
 const MAX_JSON_BYTES = 256 * 1024;
 const MD5 = /^[a-f0-9]{32}$/i;
-const FORMATS: Record<string, BookFormat | undefined> = { epub: 'epub', pdf: 'pdf', cbz: 'cbz' };
+const FORMATS: Record<string, BookFormat | undefined> = {
+  epub: 'epub', pdf: 'pdf', cbz: 'cbz',
+  mobi: 'epub', azw: 'epub', azw3: 'epub',
+};
 const HEADERS = {
   'user-agent':
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
@@ -466,7 +470,14 @@ export function annasProvider(baseUrl: string, key: string | undefined, deps: Ne
         } finally {
           await handle.close();
         }
-        if (detectFormat(head.subarray(0, read), expected) !== expected) {
+        let format = detectFormat(head.subarray(0, read), expected);
+        if (format !== expected && expected === 'epub' && looksLikeMobi(head.subarray(0, read))) {
+          const converted = mobiToEpub(new Uint8Array(await fsp.readFile(destination)));
+          await fsp.writeFile(destination, converted);
+          hash.update(converted);
+          return { size: converted.length, sha256: createHash('sha256').update(converted).digest('hex') };
+        }
+        if (format !== expected) {
           throw new NetError('no_file', 'O arquivo baixado não corresponde ao formato anunciado.');
         }
         return { size, sha256: hash.digest('hex') };

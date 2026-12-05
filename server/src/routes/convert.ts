@@ -5,6 +5,7 @@ import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import { CbrError, cbrToCbz } from '../library/cbr.js';
 import { is7z, cb7ToCbz } from '../library/seven.js';
+import { MobiError, looksLikeMobi, mobiToEpub } from '../library/mobi.js';
 import { sendFile } from './stream.js';
 
 /** Quanto tempo o CBZ convertido fica esperando o app baixar. */
@@ -72,6 +73,33 @@ export default async function convertRoutes(app: FastifyInstance) {
     } catch (e) {
       if (e instanceof CbrError) return reply.code(e.code === 'too_big' ? 413 : 422).send({ error: e.code, message: e.message });
       if ((e as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') return reply.code(413).send({ error: 'too_big', message: 'Arquivo maior que o limite do servidor.' });
+      throw e;
+    } finally {
+      busy.delete(req.user.id);
+    }
+  });
+
+  app.post('/v1/convert/epub', { preHandler: app.authenticate, config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req, reply) => {
+    if (busy.has(req.user.id)) return reply.code(429).send({ error: 'busy', message: 'Já há uma conversão sua em andamento. Espere terminar.' });
+    const part = await req.file();
+    if (!part) return reply.code(400).send({ error: 'invalid', message: 'Envie o arquivo no campo "file".' });
+    busy.add(req.user.id);
+    try {
+      const data = new Uint8Array(await part.toBuffer());
+      if (part.file.truncated) return reply.code(413).send({ error: 'too_big', message: 'Arquivo maior que o limite do servidor.' });
+      if (!looksLikeMobi(data.subarray(0, 78))) return reply.code(422).send({ error: 'not_mobi', message: 'O arquivo não é MOBI/AZW.' });
+      const epub = mobiToEpub(data);
+      sweep();
+      const id = randomUUID();
+      const file = path.join(dir, `${id}.epub`);
+      fs.writeFileSync(file, epub);
+      jobs.set(id, {
+        owner: req.user.id, file, size: epub.length, expiresAt: Date.now() + KEEP_MS,
+        mime: 'application/epub+zip', filename: 'convertido.epub',
+      });
+      return reply.code(201).send({ id, size: epub.length });
+    } catch (e) {
+      if (e instanceof MobiError) return reply.code(422).send({ error: e.code, message: e.message });
       throw e;
     } finally {
       busy.delete(req.user.id);

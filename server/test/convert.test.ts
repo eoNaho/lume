@@ -65,6 +65,18 @@ describe('conversão de CBR em CBZ', () => {
     assert.equal((await app.inject({ method: 'GET', url: `/v1/convert/${id}` })).statusCode, 401);
   });
 
+  test('MOBI que não é MOBI volta 422', async () => {
+    const m = multipart('livro.mobi', Buffer.from('PK\x03\x04 isto não é mobi'));
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/convert/epub',
+      headers: { authorization: `Bearer ${ana}`, 'content-type': m.type },
+      payload: m.body,
+    });
+    assert.equal(res.statusCode, 422);
+    assert.equal(res.json().error, 'not_mobi');
+  });
+
   test('o que não é RAR e RAR com senha voltam com erro claro', async () => {
     const zip = await send(ana, 'falso.cbr', Buffer.from('PK\x03\x04 isto não é rar'));
     assert.equal(zip.statusCode, 422);
