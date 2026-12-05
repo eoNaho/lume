@@ -9,6 +9,7 @@ import { docStore } from '@/data/docStore';
 import { removeLocalFile } from '@/data/server/files';
 import { applyToMany, COLL } from '@/domain/actions';
 import type { BookBatchAction } from '@/domain/bookBatch';
+import { libraryGenreShelves } from '@/domain/libraryShelves';
 import { seriesGroups, seriesKey, volumeOf } from '@/domain/series';
 import { statusOf, type Book } from '@/domain/types';
 import { Icon } from '@/ui/Icon';
@@ -63,25 +64,18 @@ export function LibraryScreen() {
       if (filter === 4 && !b.favorite) return false;
       return !q || plain(`${b.title} ${b.author} ${b.genre} ${b.series ?? ''} ${(b.tags ?? []).join(' ')}`).includes(q);
     });
-    const sorted = visible.sort(
+    const sorted = [...visible].sort(
       sort === 1 ? (a, b) => byText(a.title, b.title)
       : sort === 2 ? (a, b) => byText(a.author, b.author)
       : (a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt),
     );
     if (bySeries) {
-      const groups: [string, Book[], string][] = seriesGroups(sorted).map(({ key, name, books }) => [name, books, `series:${key}`]);
+      const groups: [string, Book[], string][] = seriesGroups(sorted).map(({ key, name, books: group }) => [name, group, `series:${key}`]);
       const standalone = sorted.filter((book) => !seriesKey(book.series));
       if (standalone.length) groups.push([t('library.group.standalone'), standalone, 'standalone']);
       return groups;
     }
-    const map = new Map<string, Book[]>();
-    for (const b of sorted) {
-      const list = map.get(b.genre);
-      if (list) list.push(b);
-      else map.set(b.genre, [b]);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => byText(a, b))
-      .map(([genre, group]): [string, Book[], string] => [genre, group, `genre:${genre}`]);
+    return libraryGenreShelves(sorted, locale);
   }, [books, sort, query, filter, bySeries, t, locale]);
 
   const ledge = [accent, c.surface3, c.text, c.surface2];
