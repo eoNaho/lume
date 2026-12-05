@@ -49,7 +49,7 @@ export const toPublic = (u: AuthUser | (PublicUser & { sessionId?: string })): P
   avatarColor: u.avatarColor,
   share: u.share,
   isAdmin: u.isAdmin,
-  totpEnabled: u.totpEnabled,
+  totpEnabled: 'totpEnabled' in u ? u.totpEnabled : undefined,
 });
 
 /** YYYY-MM-DD do dia local do cliente. */
