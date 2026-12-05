@@ -6,15 +6,14 @@ import type { ReaderEngineProps } from '@/core/module';
 import { base64Chunks } from '@/data/books/base64';
 import { buildPdfDocument, isPdfHighlightRange } from '@/data/books/pdfHtml';
 import { sendPdfRange } from '@/data/books/pdfRange';
+import { MAX_PDF_FILE, MAX_PDF_INLINE } from '@/data/books/pdfLimits';
 import { fileSource } from '@/data/books/source';
 import { setPages } from '@/domain/actions';
 import { EngineMessage, MissingFileMessage } from './EngineMessage';
 import { useBookFile } from './useBookFile';
 
-/** Base64 no JS da WebView. Acima disto o arquivo entra por faixas, lidas do disco sob demanda. */
-const MAX_INLINE = 12 * 1024 * 1024;
-/** Teto de sanidade: acima disso o pdf.js leva tempo demais para indexar no aparelho. */
-const MAX_FILE = 2 * 1024 * 1024 * 1024;
+const MAX_INLINE = MAX_PDF_INLINE;
+const MAX_FILE = MAX_PDF_FILE;
 
 const isDark = (hex: string) => {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
