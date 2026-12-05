@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Switch, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Application from 'expo-application';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
-import { clearDiagnosticLogs, diagnosticPayload, diagnosticReport, readDiagnosticLogs, recordDiagnostic, type DiagnosticLog } from '@/core/diagnostics';
+import { clearDiagnosticLogs, diagnosticPayload, diagnosticReport, logFailure, readDiagnosticLogs, recordDiagnostic, type DiagnosticLog } from '@/core/diagnostics';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Reveal } from '@/ui/Screen';
@@ -12,7 +13,7 @@ import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { checkForUpdates, dismissUpdate, installedVersion, setAutomatic, updatesEnabled, useUpdates } from './store';
 import { ReleaseNotes } from './ReleaseNotes';
-import { prepareUpdateFile } from '@/data/updates/download';
+import { isInterruptedUpdateDownload, prepareUpdateFile } from '@/data/updates/download';
 import { updateErrorKey } from './errorMessage';
 import { api } from '@/data/server/api';
 import { useServer } from '@/data/server/session';
@@ -44,7 +45,14 @@ export function UpdatesSection() {
     setDownloading(true);
     setDownloadError(null);
     setDownloadProgress(0);
+    let keepAwake = false;
     try {
+      try {
+        await activateKeepAwakeAsync('lume-update-download');
+        keepAwake = true;
+      } catch (error) {
+        await recordDiagnostic('manter tela ligada durante atualização', error);
+      }
       const destination = new File(Paths.cache, offer.apk);
       const apk = await prepareUpdateFile(destination, offer.sha256, async () => {
         const controller = new AbortController();
@@ -66,11 +74,19 @@ export function UpdatesSection() {
           });
         } catch (error) {
           if (timedOut) throw new Error(t('updates.download.timeout'));
+          if (isInterruptedUpdateDownload(error)) {
+            await recordDiagnostic('download de atualização', error);
+            throw new Error(t('updates.download.interrupted'));
+          }
           throw error;
         } finally {
           clearTimeout(timer!);
         }
       }, setDownloadPhase);
+      if (keepAwake) {
+        await deactivateKeepAwake('lume-update-download').catch(logFailure('restaurar desligamento da tela'));
+        keepAwake = false;
+      }
       setDownloadPhase('install');
       try {
         await apk.preview({ title: `Lume ${offer.version}`, mimeType: 'application/vnd.android.package-archive' });
@@ -82,6 +98,7 @@ export function UpdatesSection() {
       await recordDiagnostic('atualização e instalação', e);
       setDownloadError(e instanceof Error ? e.message : t('updates.download.error'));
     } finally {
+      if (keepAwake) await deactivateKeepAwake('lume-update-download').catch(logFailure('restaurar desligamento da tela'));
       downloadLock.current = false;
       setDownloading(false);
       setDownloadProgress(null);

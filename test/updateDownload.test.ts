@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { prepareUpdateFile } from '../src/data/updates/download';
+import { isInterruptedUpdateDownload, prepareUpdateFile } from '../src/data/updates/download';
+
+test('identifica interrupção de rede sem ocultar falhas de outro tipo', () => {
+  assert.equal(isInterruptedUpdateDownload(new Error('Call to function FileSystem.downloadFileAsync has been rejected. Caused by: java.net.SocketException: Software caused connection abort')), true);
+  assert.equal(isInterruptedUpdateDownload(new Error('Unable to resolve host')), true);
+  assert.equal(isInterruptedUpdateDownload(new Error('O APK falhou na verificação')), false);
+});
 
 const hash = 'a'.repeat(64);
 function fakeFile(exists: boolean, digest = hash) {

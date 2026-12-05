@@ -6,6 +6,12 @@ export interface UpdateFile {
   digest(algorithm: 'SHA-256'): Promise<string>;
 }
 
+/** Erros de transporte do Android/Expo que indicam interrupção da conexão. */
+export function isInterruptedUpdateDownload(error: unknown): boolean {
+  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+  return /SocketException|connection (?:abort|reset|closed)|network (?:error|request failed)|failed to connect|unable to resolve host|unknownhostexception|software caused connection abort/i.test(text);
+}
+
 export async function prepareUpdateFile<T extends UpdateFile>(
   file: T,
   expectedHash: string,

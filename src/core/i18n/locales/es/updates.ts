@@ -20,6 +20,7 @@ export const updatesEs = {
   'updates.download.installing': 'Abriendo instalador…',
   'updates.download.progress': ({ percent }) => `Descarga · ${percent}%`,
   'updates.download.timeout': 'La descarga dejó de responder. Comprueba la conexión e inténtalo de nuevo.',
+  'updates.download.interrupted': 'La conexión se interrumpió durante la descarga. Comprueba tu conexión a internet y toca Intentar de nuevo.',
   'updates.download.installError': 'No se pudo abrir el instalador de Android. Comprueba que el instalador de paquetes esté activado e inténtalo de nuevo.',
   'updates.download.error': 'No se pudo descargar la actualización o abrir el instalador.',
   'updates.integrity': 'Lume verifica la integridad del APK antes de abrir el instalador de Android.',

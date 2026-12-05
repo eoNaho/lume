@@ -20,6 +20,7 @@ export const updatesEn = {
   'updates.download.installing': 'Opening installer…',
   'updates.download.progress': ({ percent }) => `Download · ${percent}%`,
   'updates.download.timeout': 'The download stopped responding. Check your connection and try again.',
+  'updates.download.interrupted': 'The connection was interrupted during the download. Check your internet connection and tap Try again.',
   'updates.download.installError': 'Could not open the Android installer. Check that the package installer is enabled and try again.',
   'updates.download.error': 'Could not download the update or open the installer.',
   'updates.integrity': 'Lume checks the APK integrity before opening the Android installer.',
