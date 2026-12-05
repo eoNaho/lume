@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { runBackup, listBackups } from '../backup.js';
-import { newInviteCode } from '../security.js';
+import { hashPassword, newInviteCode } from '../security.js';
 
 interface AdminUserRow {
   id: string;
@@ -12,6 +12,7 @@ interface AdminUserRow {
   is_admin: number;
   disabled: number;
   created_at: number;
+  totp: number;
   bytes: number;
   minutes: number;
 }
@@ -49,6 +50,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     const rows = db
       .prepare(
         `SELECT u.id, u.username, u.display_name, u.is_admin, u.disabled, u.created_at,
+                (u.totp_secret IS NOT NULL AND u.totp_secret != '') AS totp,
                 COALESCE((SELECT SUM(size) FROM files f WHERE f.user_id = u.id), 0) AS bytes,
                 COALESCE((SELECT SUM(minutes) FROM reading_days r WHERE r.user_id = u.id), 0) AS minutes
            FROM users u ORDER BY u.created_at`,
@@ -61,6 +63,7 @@ export default async function adminRoutes(app: FastifyInstance) {
         displayName: r.display_name,
         isAdmin: r.is_admin === 1,
         disabled: r.disabled === 1,
+        totpEnabled: r.totp === 1,
         createdAt: r.created_at,
         storageBytes: r.bytes,
         totalMinutes: r.minutes,
@@ -79,6 +82,21 @@ export default async function adminRoutes(app: FastifyInstance) {
       id,
     );
     if (body.data.disabled) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    return { ok: true };
+  });
+
+  app.post('/v1/admin/users/:id/password', { preHandler: app.requireAdmin, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const body = z.object({ password: z.string().min(8).max(200), clearTotp: z.boolean().optional() }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid', message: 'A senha precisa de pelo menos 8 caracteres.' });
+    const row = db.prepare('SELECT id FROM users WHERE id = ?').get(id) as { id: string } | undefined;
+    if (!row) return reply.code(404).send({ error: 'not_found', message: 'Pessoa não encontrada.' });
+    const hash = await hashPassword(body.data.password);
+    db.transaction(() => {
+      db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hash, id);
+      if (body.data.clearTotp !== false) db.prepare('UPDATE users SET totp_secret = NULL, totp_pending = NULL WHERE id = ?').run(id);
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    })();
     return { ok: true };
   });
 

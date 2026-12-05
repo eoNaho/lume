@@ -15,6 +15,7 @@ export interface ServerUser {
   avatarColor: string;
   share: boolean;
   isAdmin: boolean;
+  totpEnabled?: boolean;
 }
 
 interface Saved {

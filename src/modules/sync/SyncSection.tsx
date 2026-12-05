@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Switch, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { config } from '@/config';
 import { api, type ServerInfo } from '@/data/server/api';
-import { connect, login, logout, register } from '@/data/server/auth';
+import { connect, login, loginTotp, logout, register, TotpRequiredError } from '@/data/server/auth';
 import { updateServerUser, useServer, type ServerUser } from '@/data/server/session';
 import { syncEngine, useSyncState } from '@/data/sync/engine';
 import { useTheme } from '@/theme/useTheme';
@@ -33,6 +34,8 @@ export function SyncSection() {
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [totpTicket, setTotpTicket] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
 
   const field = {
     height: 52,
@@ -117,6 +120,7 @@ export function SyncSection() {
             <Button label={t('sync.syncNow')} variant="accent" onPress={() => void syncEngine.sync()} />
             <Button label={t('sync.logout')} variant="ghost" onPress={() => void run(logout)} />
           </View>
+          <TotpBox user={user} />
           <OpdsAccess key={`${savedUrl}:${user.id}`} serverUrl={savedUrl} />
           <KosyncAccess key={`kosync:${savedUrl}:${user.id}`} serverUrl={savedUrl} />
         </View>
@@ -203,6 +207,20 @@ export function SyncSection() {
         accessibilityLabel={t('sync.password')}
         style={field}
       />
+      {totpTicket ? (
+        <>
+          <Text variant="small" color="dim">{t('sync.totp.hint')}</Text>
+          <TextInput
+            value={totpCode}
+            onChangeText={setTotpCode}
+            placeholder={t('sync.totp.code')}
+            placeholderTextColor={c.faint}
+            keyboardType="number-pad"
+            accessibilityLabel={t('sync.totp.code')}
+            style={field}
+          />
+        </>
+      ) : null}
       {creating && needsInvite ? (
         <TextInput
           value={invite}
@@ -218,12 +236,26 @@ export function SyncSection() {
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
-          label={t(busy ? 'sync.wait' : creating ? 'sync.register' : 'sync.login')}
+          label={t(busy ? 'sync.wait' : creating ? 'sync.register' : totpTicket ? 'sync.totp.confirm' : 'sync.login')}
           variant="accent"
           onPress={() =>
             void run(async () => {
               if (creating) await register(url, { username, password, displayName, invite });
-              else await login(url, username, password);
+              else if (totpTicket) {
+                await loginTotp(url, totpTicket, totpCode);
+                setTotpTicket(null);
+                setTotpCode('');
+              } else {
+                try {
+                  await login(url, username, password);
+                } catch (e) {
+                  if (e instanceof TotpRequiredError) {
+                    setTotpTicket(e.ticket);
+                    return;
+                  }
+                  throw e;
+                }
+              }
               setPassword('');
               setInfo(null);
             })
@@ -232,9 +264,135 @@ export function SyncSection() {
         {canRegister && !info.needsFirstUser ? (
           <Button label={t(creating ? 'sync.haveAccount' : 'sync.register')} variant="ghost" onPress={() => setCreating((v) => !v)} />
         ) : null}
-        <Button label={t('sync.changeServer')} variant="ghost" onPress={() => setInfo(null)} />
+        <Button
+          label={t('sync.changeServer')}
+          variant="ghost"
+          onPress={() => {
+            setInfo(null);
+            setTotpTicket(null);
+            setTotpCode('');
+          }}
+        />
       </View>
       {message ? <Text variant="small" color="accent">{message}</Text> : null}
     </Reveal>
+  );
+}
+
+function TotpBox({ user }: { user: ServerUser }) {
+  const t = useT();
+  const { c } = useTheme();
+  const [secret, setSecret] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const field = {
+    height: 48,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    backgroundColor: c.surface3,
+    color: c.text,
+    fontSize: 15,
+  } as const;
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 8, alignSelf: 'stretch' }}>
+      <Text variant="body" weight={700}>{t('sync.totp.title')}</Text>
+      <Text variant="small" color="dim">{user.totpEnabled ? t('sync.totp.on') : t('sync.totp.off')}</Text>
+      {user.totpEnabled ? (
+        <>
+          <Text variant="caption" color="dim">{t('sync.totp.disableHint')}</Text>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder={t('sync.password')}
+            placeholderTextColor={c.faint}
+            secureTextEntry
+            accessibilityLabel={t('sync.password')}
+            style={field}
+          />
+          <TextInput
+            value={code}
+            onChangeText={setCode}
+            placeholder={t('sync.totp.code')}
+            placeholderTextColor={c.faint}
+            keyboardType="number-pad"
+            accessibilityLabel={t('sync.totp.code')}
+            style={field}
+          />
+          <Button
+            label={t(busy ? 'sync.wait' : 'sync.totp.disable')}
+            variant="ghost"
+            onPress={() =>
+              void run(async () => {
+                await api('/v1/me/totp/disable', { body: { password, code } });
+                await updateServerUser({ ...user, totpEnabled: false });
+                setPassword('');
+                setCode('');
+              })
+            }
+          />
+        </>
+      ) : secret ? (
+        <>
+          <Text selectable variant="small">{t('sync.totp.secret', { secret })}</Text>
+          <Button
+            label={t('sync.totp.copy')}
+            variant="ghost"
+            onPress={() =>
+              void Clipboard.setStringAsync(secret).then(() => setMsg(t('sync.totp.copied'))).catch(() => {
+                /* copiar cancelado */
+              })
+            }
+          />
+          <TextInput
+            value={code}
+            onChangeText={setCode}
+            placeholder={t('sync.totp.code')}
+            placeholderTextColor={c.faint}
+            keyboardType="number-pad"
+            accessibilityLabel={t('sync.totp.code')}
+            style={field}
+          />
+          <Button
+            label={t(busy ? 'sync.wait' : 'sync.totp.enable')}
+            variant="accent"
+            onPress={() =>
+              void run(async () => {
+                await api('/v1/me/totp/confirm', { body: { code } });
+                await updateServerUser({ ...user, totpEnabled: true });
+                setSecret(null);
+                setCode('');
+              })
+            }
+          />
+        </>
+      ) : (
+        <Button
+          label={t(busy ? 'sync.wait' : 'sync.totp.start')}
+          variant="ghost"
+          onPress={() =>
+            void run(async () => {
+              const r = await api<{ secret: string }>('/v1/me/totp/start', { body: {} });
+              setSecret(r.secret);
+            })
+          }
+        />
+      )}
+      {msg ? <Text variant="small" color="accent">{msg}</Text> : null}
+    </View>
   );
 }

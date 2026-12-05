@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: { N: number; r: number; p: number }) => Promise<Buffer>;
@@ -33,6 +33,55 @@ export function newToken(): string {
 /** O servidor só guarda o hash do token; vazar o banco não vaza sessões. */
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function randomTotpSecret(): string {
+  const bytes = randomBytes(20);
+  let bits = '';
+  for (const b of bytes) bits += b.toString(2).padStart(8, '0');
+  let out = '';
+  for (let i = 0; i + 5 <= bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5), 2)];
+  return out;
+}
+
+export function totpOtpauth(username: string, secret: string, issuer = 'Lume') {
+  return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(username)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+}
+
+function b32decode(s: string): Buffer {
+  const clean = s.toUpperCase().replace(/=+$/, '');
+  let bits = '';
+  for (const ch of clean) {
+    const i = B32.indexOf(ch);
+    if (i < 0) continue;
+    bits += i.toString(2).padStart(5, '0');
+  }
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+}
+
+export function totpCode(secret: string, at = Date.now()): string {
+  const counter = Math.floor(at / 30_000);
+  const buf = Buffer.alloc(8);
+  buf.writeUInt32BE(Math.floor(counter / 0x1_0000_0000), 0);
+  buf.writeUInt32BE(counter >>> 0, 4);
+  const digest = createHmac('sha1', b32decode(secret)).update(buf).digest();
+  const off = digest[digest.length - 1] & 0xf;
+  const bin = ((digest[off] & 0x7f) << 24) | (digest[off + 1] << 16) | (digest[off + 2] << 8) | digest[off + 3];
+  return String(bin % 1_000_000).padStart(6, '0');
+}
+
+/** Aceita o código atual e os dos 30 s vizinhos (relógio do celular um pouco atrasado/adiantado). */
+export function verifyTotp(secret: string, code: string, at = Date.now()): boolean {
+  const trimmed = code.replace(/\s/g, '');
+  if (!/^\d{6}$/.test(trimmed)) return false;
+  for (const delta of [-1, 0, 1]) {
+    if (totpCode(secret, at + delta * 30_000) === trimmed) return true;
+  }
+  return false;
 }
 
 export function newInviteCode(): string {

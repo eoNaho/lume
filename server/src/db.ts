@@ -196,6 +196,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX kosync_hashes_md5 ON kosync_hashes(md5);
   `,
+
+  /* 8 — TOTP (2FA) */ `
+  ALTER TABLE users ADD COLUMN totp_secret TEXT;
+  ALTER TABLE users ADD COLUMN totp_pending TEXT;
+  `,
 ];
 
 export function openDb(file: string): DB {

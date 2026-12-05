@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, RefreshControl, Share, View } from 'react-native';
+import { Alert, RefreshControl, Share, TextInput, View } from 'react-native';
 import { formatDate, useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useServer } from '@/data/server/session';
@@ -8,7 +8,7 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { createInvite, deleteDiagnostic, deleteInvite, fmtBytes, listBackups, listDiagnostics, listInvites, listUsers, patchUser, runBackup, storage } from './api';
+import { createInvite, deleteDiagnostic, deleteInvite, fmtBytes, listBackups, listDiagnostics, listInvites, listUsers, patchUser, resetUserPassword, runBackup, storage } from './api';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -30,6 +30,8 @@ export function AdminScreen() {
   const diagnostics = useServerQuery(listDiagnostics, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [resetId, setResetId] = useState<string | null>(null);
+  const [resetPass, setResetPass] = useState('');
 
   const when = (ts: number) =>
     formatDate(ts, locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -152,31 +154,73 @@ export function AdminScreen() {
       <Reveal i={3} style={card}>
         <Text variant="label" color="faint">{t('admin.people')}</Text>
         {(users.data?.users ?? []).map((u) => (
-          <View key={u.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="body" weight={700} style={{ opacity: u.disabled ? 0.45 : 1 }}>
-                {u.displayName}
-                {u.isAdmin ? ` · ${t('admin.role.admin')}` : ''}
-                {u.disabled ? ` · ${t('admin.user.disabledTag')}` : ''}
-              </Text>
-              <Text variant="caption" color="dim">
-                {t('admin.people.line', { username: u.username, time: hours(u.totalMinutes), size: fmtBytes(u.storageBytes) })}
-              </Text>
+          <View key={u.id} style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text variant="body" weight={700} style={{ opacity: u.disabled ? 0.45 : 1 }}>
+                  {u.displayName}
+                  {u.isAdmin ? ` · ${t('admin.role.admin')}` : ''}
+                  {u.totpEnabled ? ` · ${t('admin.user.totp')}` : ''}
+                  {u.disabled ? ` · ${t('admin.user.disabledTag')}` : ''}
+                </Text>
+                <Text variant="caption" color="dim">
+                  {t('admin.people.line', { username: u.username, time: hours(u.totalMinutes), size: fmtBytes(u.storageBytes) })}
+                </Text>
+              </View>
+              {u.id !== me.id ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    label={t('admin.user.reset')}
+                    onPress={() => {
+                      setResetId((cur) => (cur === u.id ? null : u.id));
+                      setResetPass('');
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    label={u.disabled ? t('admin.user.enable') : t('admin.user.disable')}
+                    onPress={() =>
+                      u.disabled
+                        ? void run('user', async () => { await patchUser(u.id, { disabled: false }); await users.reload(); })
+                        : Alert.alert(t('admin.user.disableTitle', { name: u.displayName }), t('admin.user.disableBody'), [
+                            { text: t('common.cancel'), style: 'cancel' },
+                            { text: t('admin.user.disable'), style: 'destructive', onPress: () => void run('user', async () => { await patchUser(u.id, { disabled: true }); await users.reload(); }) },
+                          ])
+                    }
+                  />
+                </View>
+              ) : null}
             </View>
-            {u.id !== me.id ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                label={u.disabled ? t('admin.user.enable') : t('admin.user.disable')}
-                onPress={() =>
-                  u.disabled
-                    ? void run('user', async () => { await patchUser(u.id, { disabled: false }); await users.reload(); })
-                    : Alert.alert(t('admin.user.disableTitle', { name: u.displayName }), t('admin.user.disableBody'), [
-                        { text: t('common.cancel'), style: 'cancel' },
-                        { text: t('admin.user.disable'), style: 'destructive', onPress: () => void run('user', async () => { await patchUser(u.id, { disabled: true }); await users.reload(); }) },
-                      ])
-                }
-              />
+            {resetId === u.id ? (
+              <View style={{ gap: 8 }}>
+                <Text variant="small" color="dim">{t('admin.user.resetBody')}</Text>
+                <TextInput
+                  value={resetPass}
+                  onChangeText={setResetPass}
+                  placeholder={t('admin.user.resetPlaceholder')}
+                  placeholderTextColor={c.faint}
+                  secureTextEntry
+                  accessibilityLabel={t('admin.user.resetPlaceholder')}
+                  style={{ height: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: c.bg, color: c.text, fontSize: 15 }}
+                />
+                <Button
+                  size="sm"
+                  variant="accent"
+                  label={busy === `reset-${u.id}` ? t('sync.wait') : t('admin.user.resetConfirm')}
+                  onPress={() =>
+                    void run(`reset-${u.id}`, async () => {
+                      await resetUserPassword(u.id, resetPass);
+                      setResetId(null);
+                      setResetPass('');
+                      setMessage(t('admin.user.resetDone'));
+                      await users.reload();
+                    })
+                  }
+                />
+              </View>
             ) : null}
           </View>
         ))}

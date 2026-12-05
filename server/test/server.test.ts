@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { runBackup } from '../src/backup.js';
 import { storageKind } from '../src/routes/admin.js';
+import { totpCode } from '../src/security.js';
 import type { Config } from '../src/config.js';
 import type { DB } from '../src/db.js';
 
@@ -114,6 +115,42 @@ describe('contas', () => {
     assert.equal(r.statusCode, 200);
     assert.equal((await get('/v1/me', u.token)).statusCode, 401);
     assert.equal((await post('/v1/auth/login', { username: 'temp', password: 'senha-forte-4' })).statusCode, 401);
+  });
+});
+
+describe('totp e recuperação de senha', () => {
+  test('login pede código; senha errada no código; admin redefine e desliga o totp', async () => {
+    const inv = (await post('/v1/admin/invites', {}, admin)).json().code;
+    const u = await post('/v1/auth/register', { username: 'cia', password: 'senha-forte-5', invite: inv });
+    assert.equal(u.statusCode, 201);
+    let cia = u.json().token as string;
+    const ciaId = u.json().user.id as string;
+
+    const start = await post('/v1/me/totp/start', {}, cia);
+    assert.equal(start.statusCode, 200);
+    const secret = start.json().secret as string;
+    assert.ok(secret.length >= 16);
+    assert.equal((await post('/v1/me/totp/confirm', { code: totpCode(secret) }, cia)).statusCode, 200);
+
+    const step1 = await post('/v1/auth/login', { username: 'cia', password: 'senha-forte-5' });
+    assert.equal(step1.statusCode, 202);
+    assert.equal(step1.json().totpRequired, true);
+    const ticket = step1.json().ticket as string;
+    assert.equal((await post('/v1/auth/login/totp', { ticket, code: '000000' })).statusCode, 401);
+    const step2 = await post('/v1/auth/login/totp', { ticket, code: totpCode(secret), deviceName: 'Pixel' });
+    assert.equal(step2.statusCode, 200);
+    cia = step2.json().token;
+    assert.equal(step2.json().user.totpEnabled, true);
+
+    const people = (await get('/v1/admin/users', admin)).json().users as { id: string; totpEnabled: boolean }[];
+    assert.equal(people.find((p) => p.id === ciaId)?.totpEnabled, true);
+
+    const reset = await post(`/v1/admin/users/${ciaId}/password`, { password: 'senha-nova-88' }, admin);
+    assert.equal(reset.statusCode, 200);
+    assert.equal((await get('/v1/me', cia)).statusCode, 401);
+    const after = await post('/v1/auth/login', { username: 'cia', password: 'senha-nova-88' });
+    assert.equal(after.statusCode, 200);
+    assert.equal(after.json().user.totpEnabled, false);
   });
 });
 

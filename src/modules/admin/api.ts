@@ -6,6 +6,7 @@ export interface AdminUser {
   displayName: string;
   isAdmin: boolean;
   disabled: boolean;
+  totpEnabled?: boolean;
   createdAt: number;
   storageBytes: number;
   totalMinutes: number;
@@ -26,6 +27,8 @@ export interface Backup {
 export const listUsers = () => api<{ users: AdminUser[] }>('/v1/admin/users');
 export const patchUser = (id: string, body: { disabled?: boolean; isAdmin?: boolean }) =>
   api(`/v1/admin/users/${id}`, { method: 'PATCH', body });
+export const resetUserPassword = (id: string, password: string) =>
+  api(`/v1/admin/users/${id}/password`, { method: 'POST', body: { password, clearTotp: true } });
 export const listInvites = () => api<{ invites: Invite[] }>('/v1/admin/invites');
 export const createInvite = (days = 7) => api<{ code: string; expiresAt: number }>('/v1/admin/invites', { method: 'POST', body: { days } });
 export const deleteInvite = (code: string) => api(`/v1/admin/invites/${code}`, { method: 'DELETE' });

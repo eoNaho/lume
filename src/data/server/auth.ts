@@ -16,12 +16,30 @@ export async function connect(rawUrl: string): Promise<{ url: string; info: Serv
   return { url, info: await probe(url) };
 }
 
+export class TotpRequiredError extends Error {
+  constructor(readonly ticket: string) {
+    super('totp');
+  }
+}
+
 export async function login(rawUrl: string, username: string, password: string) {
   const url = normalizeUrl(rawUrl);
-  const r = await api<AuthResponse>('/v1/auth/login', {
+  const r = await api<AuthResponse & { totpRequired?: boolean; ticket?: string }>('/v1/auth/login', {
     baseUrl: url,
     auth: false,
     body: { username: username.trim(), password, deviceName: deviceName() },
+  });
+  if (r.totpRequired && r.ticket) throw new TotpRequiredError(r.ticket);
+  await setServerSession(url, r.token, r.user);
+  syncEngine.setAdapter(serverAdapter);
+}
+
+export async function loginTotp(rawUrl: string, ticket: string, code: string) {
+  const url = normalizeUrl(rawUrl);
+  const r = await api<AuthResponse>('/v1/auth/login/totp', {
+    baseUrl: url,
+    auth: false,
+    body: { ticket, code: code.trim(), deviceName: deviceName() },
   });
   await setServerSession(url, r.token, r.user);
   syncEngine.setAdapter(serverAdapter);

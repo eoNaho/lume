@@ -22,6 +22,7 @@ export interface PublicUser {
   avatarColor: string;
   share: boolean;
   isAdmin: boolean;
+  totpEnabled?: boolean;
 }
 
 declare module 'fastify' {
@@ -48,6 +49,7 @@ export const toPublic = (u: AuthUser | (PublicUser & { sessionId?: string })): P
   avatarColor: u.avatarColor,
   share: u.share,
   isAdmin: u.isAdmin,
+  totpEnabled: u.totpEnabled,
 });
 
 /** YYYY-MM-DD do dia local do cliente. */
