@@ -31,6 +31,7 @@ import homeWidget from './home-widget';
 import pdfCovers from './pdf-covers';
 import audiobook from './audiobook';
 import audiobookshelf from './audiobookshelf';
+import opdsClient from './opds-client';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -70,4 +71,5 @@ export const modules: LumeModule[] = [
   pdfCovers,
   audiobook,
   audiobookshelf,
+  opdsClient,
 ];
