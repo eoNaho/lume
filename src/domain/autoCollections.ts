@@ -1,4 +1,5 @@
 import { canonicalLanguage, plain } from './bookQuery';
+import { authorKey, displayAuthor } from './author';
 import { seriesGroups } from './series';
 import type { Book, BookFormat } from './types';
 
@@ -86,8 +87,8 @@ export function deriveAutoCollections(
       if (key) add('genre', key, name, book.id);
     }
     if (rules.author) {
-      const name = book.author.trim();
-      const key = plain(name);
+      const name = displayAuthor(book.author);
+      const key = authorKey(name);
       if (key) add('author', key, name, book.id);
     }
     if (rules.tag) {

@@ -1,4 +1,5 @@
 import { plain } from './bookQuery';
+import { authorKey, displayAuthor } from './author';
 import { seriesGroups, seriesKey } from './series';
 import type { Book } from './types';
 
@@ -94,7 +95,7 @@ function splitPlaceholder(books: Book[]): { promoted: LibraryShelf[]; rest: Book
   const byAuthor = new Map<string, Book[]>();
   for (const book of books) {
     if (taken.has(book.id)) continue;
-    const key = plain(book.author);
+    const key = authorKey(book.author);
     if (!key) continue;
     const list = byAuthor.get(key);
     if (list) list.push(book);
@@ -127,8 +128,8 @@ function splitPlaceholder(books: Book[]): { promoted: LibraryShelf[]; rest: Book
   const afterTitle = new Map<string, { label: string; books: Book[] }>();
   for (const book of books) {
     if (taken.has(book.id)) continue;
-    const key = plain(book.author);
-    const label = book.author.trim();
+    const key = authorKey(book.author);
+    const label = displayAuthor(book.author);
     if (!key) continue;
     const group = afterTitle.get(key);
     if (group) group.books.push(book);

@@ -61,3 +61,13 @@ test('mesmo autor sem título em comum vira prateleira do autor', () => {
     ['Importados', ['3']],
   ]);
 });
+
+test('agrupa livros da mesma série com variações de autor e de caixa', () => {
+  const books = [
+    book({ id: '1', title: 'Harry Potter e a Pedra Filosofal', author: 'J. K. Rowling' }),
+    book({ id: '2', title: 'Harry potter e a Câmara Secreta', author: 'J.K. Rowling' }),
+    book({ id: '3', title: 'Harry Potter e o Prisioneiro de Azkaban', author: 'Rowling, J K' }),
+    book({ id: '4', title: 'Harry Potter e o Cálice de Fogo', author: 'J.K. Rowling [Rowling, J.K.]' }),
+  ];
+  assert.deepEqual(labels(libraryGenreShelves(books)), [['Harry Potter', ['1', '2', '3', '4']]]);
+});

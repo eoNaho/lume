@@ -64,3 +64,23 @@ test('livro sem metadados não inventa grupo; um livro sozinho ainda forma séri
   const groups = deriveAutoCollections([lone, empty], { series: true, genre: false, author: false, tag: false, format: false, language: false, year: false });
   assert.deepEqual(groups.map((g) => g.bookIds), [['x']]);
 });
+
+test('autores com iniciais e nome invertido equivalentes ficam na mesma coleção', () => {
+  const authors = ['J. K. Rowling', 'J.K. Rowling', 'Rowling, J K', 'J.K. Rowling [Rowling, J.K.]', 'J.R.R. Tolkien [Tolkien, J.R.R.]'];
+  const books = authors.map((author, i) => book({ id: String(i), title: String(i), author }));
+  const groups = deriveAutoCollections(books).filter((g) => g.kind === 'author');
+  assert.deepEqual(groups.map((g) => [g.name, g.bookIds]), [
+    ['J. K. Rowling', ['0', '1', '2', '3']],
+    ['J.R.R. Tolkien', ['4']],
+  ]);
+  assert.equal(books[3].author, authors[3]);
+});
+
+test('autores diferentes e qualificadores diferentes não se misturam', () => {
+  const books = [
+    book({ id: '1', title: 'Um', author: 'J. K. Rowling' }),
+    book({ id: '2', title: 'Dois', author: 'J. R. Rowling' }),
+    book({ id: '3', title: 'Três', author: 'J. K. Rowling [Editora]' }),
+  ];
+  assert.equal(deriveAutoCollections(books).filter((g) => g.kind === 'author').length, 3);
+});
