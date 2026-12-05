@@ -26,6 +26,11 @@ export const backupPt = {
   'backup.csv.done': ({ n, skipped }) =>
     `${n} ${Number(n) === 1 ? 'livro importado' : 'livros importados'}${Number(skipped) > 0 ? ` · ${skipped} ${Number(skipped) === 1 ? 'pulado' : 'pulados'}` : ''}`,
   'backup.csvError': 'Não deu para importar a planilha',
+  'backup.calibre.hint': 'Pasta do Calibre: metadados, capas e arquivos (metadata.opf em cada livro).',
+  'backup.calibre.import': 'Importar pasta do Calibre',
+  'backup.calibre.done': ({ n, skipped, failed }) =>
+    `${n} ${Number(n) === 1 ? 'livro importado' : 'livros importados'}${Number(skipped) > 0 ? ` · ${skipped} pulados` : ''}${Number(failed) > 0 ? ` · ${failed} com erro` : ''}`,
+  'backup.calibreError': 'Não deu para importar a pasta do Calibre',
   'backup.kindle.hint': 'Destaques do Kindle: copie o arquivo "My Clippings.txt" (pasta documents do Kindle) e importe. Só entram os livros que já estão na estante.',
   'backup.kindle.import': 'Importar destaques do Kindle',
   'backup.kindle.done': ({ n, dup }) =>

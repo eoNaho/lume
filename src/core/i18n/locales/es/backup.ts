@@ -15,6 +15,11 @@ export const backupEs: LocaleDict = {
   'backup.csv.import': ({ source }) => `Importar CSV de ${source}`, 'backup.csv.none': 'No hay libros nuevos en la hoja',
   'backup.csv.done': ({ n, skipped }) => `${n} ${Number(n) === 1 ? 'libro importado' : 'libros importados'}${Number(skipped) > 0 ? ` · ${skipped} omitidos` : ''}`,
   'backup.csvError': 'No se pudo importar la hoja',
+  'backup.calibre.hint': 'Carpeta de Calibre: metadatos, portadas y archivos (metadata.opf en cada libro).',
+  'backup.calibre.import': 'Importar carpeta de Calibre',
+  'backup.calibre.done': ({ n, skipped, failed }) =>
+    `${n} ${Number(n) === 1 ? 'libro importado' : 'libros importados'}${Number(skipped) > 0 ? ` · ${skipped} omitidos` : ''}${Number(failed) > 0 ? ` · ${failed} con error` : ''}`,
+  'backup.calibreError': 'No se pudo importar la carpeta de Calibre',
   'backup.kindle.hint': 'Subrayados del Kindle: copia "My Clippings.txt" (carpeta documents del Kindle) e impórtalo. Solo entran los libros que ya están en tu estante.',
   'backup.kindle.import': 'Importar subrayados del Kindle',
   'backup.kindle.done': ({ n, dup }) => `${n} ${Number(n) === 1 ? 'subrayado importado' : 'subrayados importados'}${Number(dup) > 0 ? ` · ${dup} ya existían` : ''}`,

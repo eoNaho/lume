@@ -16,6 +16,7 @@ import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { dayKey } from '@/core/date';
 import { AUTOMATIC_BACKUP_AVAILABLE, BACKUP_COLLECTIONS, backupJson, configureAutomaticBackup, runAutomaticBackup, useAutomaticBackup } from './automatic';
+import { importCalibreFolder } from './calibreImport';
 import { booksSnapshot } from '@/domain/books';
 
 const fail = (title: string, e: unknown) => Alert.alert(title, e instanceof Error ? e.message : String(e));
@@ -108,6 +109,20 @@ export function BackupSection() {
     }
   };
 
+  const importCalibre = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await importCalibreFolder();
+      toast.show(t('backup.calibre.done', { n: r.added, skipped: r.skipped, failed: r.failed }));
+    } catch (e) {
+      if (e instanceof Error && /cancel/i.test(e.message)) return;
+      fail(t('backup.calibreError'), e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const importKindle = async () => {
     if (busy) return;
     setBusy(true);
@@ -146,6 +161,8 @@ export function BackupSection() {
               variant="ghost" onPress={() => void importCsv(source)} />
           ))}
         </View>
+        <Text variant="small" color="dim">{t('backup.calibre.hint')}</Text>
+        <Button label={t('backup.calibre.import')} icon="shelf" variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => void importCalibre()} />
         <Text variant="small" color="dim">{t('backup.kindle.hint')}</Text>
         <Button label={t('backup.kindle.import')} icon="note" variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => void importKindle()} />
       </View>

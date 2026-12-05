@@ -15,6 +15,11 @@ export const backupEn: LocaleDict = {
   'backup.csv.import': ({ source }) => `Import CSV from ${source}`, 'backup.csv.none': 'No new books in the spreadsheet',
   'backup.csv.done': ({ n, skipped }) => `${n} ${Number(n) === 1 ? 'book imported' : 'books imported'}${Number(skipped) > 0 ? ` · ${skipped} skipped` : ''}`,
   'backup.csvError': 'Could not import the spreadsheet',
+  'backup.calibre.hint': 'Calibre library folder: metadata, covers and files (metadata.opf in each book folder).',
+  'backup.calibre.import': 'Import Calibre folder',
+  'backup.calibre.done': ({ n, skipped, failed }) =>
+    `${n} ${Number(n) === 1 ? 'book imported' : 'books imported'}${Number(skipped) > 0 ? ` · ${skipped} skipped` : ''}${Number(failed) > 0 ? ` · ${failed} failed` : ''}`,
+  'backup.calibreError': 'Could not import the Calibre folder',
   'backup.kindle.hint': 'Kindle highlights: copy "My Clippings.txt" (the Kindle documents folder) and import it. Only books already on your shelf are included.',
   'backup.kindle.import': 'Import Kindle highlights',
   'backup.kindle.done': ({ n, dup }) => `${n} ${Number(n) === 1 ? 'highlight imported' : 'highlights imported'}${Number(dup) > 0 ? ` · ${dup} already there` : ''}`,
