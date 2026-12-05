@@ -58,10 +58,12 @@ const LANGUAGES: Record<string, string[]> = {
   fr: ['fr', 'fre', 'fra', 'frances', 'french'], de: ['de', 'ger', 'deu', 'alemao', 'german'], it: ['it', 'ita', 'italiano', 'italian'],
   ja: ['ja', 'jpn', 'japones', 'japanese'],
 };
-const languageKey = (s: string) => {
+/** Código curto do idioma (`pt`, `en`…) a partir do que veio no arquivo. */
+export const canonicalLanguage = (s: string) => {
   const p = plain(s).split(/[-_]/)[0];
   return Object.entries(LANGUAGES).find(([, names]) => names.includes(p))?.[0] ?? p;
 };
+const languageKey = canonicalLanguage;
 
 export function parseBookQuery(query: string): BookQuery {
   const filters: QueryFilter[] = [];

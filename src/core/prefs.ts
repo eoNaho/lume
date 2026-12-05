@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { docStore, type Doc } from '@/data/docStore';
 import { DEFAULT_ACCENT, type ThemeMode } from '@/theme/tokens';
 import type { CoverEffect } from '@/theme/fx';
+import { DEFAULT_AUTO_COLLECTION_RULES, normalizeAutoCollectionRules, type AutoCollectionRules } from '@/domain/autoCollections';
 import type { HighlightColor } from '@/domain/types';
 import type { ReaderFont } from './module';
 import type { LocalePref } from './i18n/core';
@@ -56,6 +57,8 @@ export interface Prefs extends Doc {
   themeId: string;
   /** Nas fontes, esconde obras sem arquivo público para baixar. */
   hideUndownloadable: boolean;
+  /** Quais eixos viram coleção automática na tela Coleções. */
+  autoCollections: AutoCollectionRules;
 }
 
 export const defaultPrefs: Prefs = {
@@ -93,7 +96,17 @@ export const defaultPrefs: Prefs = {
   coverEffect: 'vhs',
   themeId: '',
   hideUndownloadable: false,
+  autoCollections: DEFAULT_AUTO_COLLECTION_RULES,
 };
+
+function mergePrefs(saved?: Partial<Prefs> | null): Prefs {
+  return {
+    ...defaultPrefs,
+    ...saved,
+    id: 'prefs',
+    autoCollections: normalizeAutoCollectionRules(saved?.autoCollections),
+  };
+}
 
 interface PrefsStore {
   prefs: Prefs;
@@ -105,15 +118,15 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   prefs: defaultPrefs,
   hydrate: () => {
     const saved = docStore.get<Prefs>('settings', 'prefs');
-    set({ prefs: { ...defaultPrefs, ...saved } });
+    set({ prefs: mergePrefs(saved) });
     // se outra origem (a nuvem) alterar, reflete na hora
     docStore.subscribe('settings', () => {
       const next = docStore.get<Prefs>('settings', 'prefs');
-      if (next) set({ prefs: { ...defaultPrefs, ...next } });
+      if (next) set({ prefs: mergePrefs(next) });
     });
   },
   set: (patch) => {
-    const next = { ...get().prefs, ...patch };
+    const next = mergePrefs({ ...get().prefs, ...patch });
     set({ prefs: next });
     void docStore.put('settings', next);
   },
