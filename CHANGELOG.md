@@ -2,6 +2,13 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.4 · 2026-12-05
+
+### Novidades
+
+- **colecoes:** Coleções automáticas por série, gênero, autor e mais
+- **estante:** Divide Importados em série, título comum e autor
+
 ## 0.2.3 · 2026-12-05
 
 ### Novidades
