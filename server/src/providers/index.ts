@@ -17,7 +17,7 @@ export function createProviders(cfg: ProvidersConfig, deps: NetDeps = {}): Map<s
   if (cfg.enabled.includes('zlib')) map.set('zlib', zlibProvider(cfg.zlibBinary, cfg.zlibHome));
   if (cfg.enabled.includes('annas')) map.set('annas', annasProvider(cfg.annasBaseUrl, cfg.annasKey, deps));
   if (cfg.enabled.includes('hqnow')) map.set('hqnow', hqnowProvider(deps));
-  if (cfg.enabled.includes('mangadex')) map.set('mangadex', mangadexProvider(deps));
+  if (cfg.enabled.includes('mangadex')) map.set('mangadex', mangadexProvider(deps, undefined, cfg.mangadexRatings));
   for (const feed of cfg.opds) map.set(feed.id, opds(feed.id, feed.url, deps));
   return map;
 }

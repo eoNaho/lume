@@ -35,6 +35,7 @@ test('MangaDex busca capítulos por idioma, preserva créditos e importa CBZ', a
   assert.equal(result.items[0].ref, `${mangaId}|pt-br|v:1`);
   assert.equal(result.items[0].author, 'Author');
   assert.ok(calls.some((url) => url.includes('translatedLanguage[]=pt-br') || url.includes('translatedLanguage%5B%5D=pt-br')));
+  assert.ok(calls.some((url) => url.includes('/manga?') && url.includes('contentRating[]=erotica') && url.includes('availableTranslatedLanguage[]=pt-br') && url.includes('availableTranslatedLanguage[]=pt')));
   assert.deepEqual(await provider.search('A story', 1, { format: 'pdf' }), { items: [], hasMore: false });
   assert.equal((await provider.resolve(result.items[0].ref)).title, result.items[0].title);
   const dir = await mkdtemp(join(tmpdir(), 'lume-mangadex-'));

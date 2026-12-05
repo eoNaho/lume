@@ -19,7 +19,7 @@ const API = 'https://api.mangadex.org';
 const UPLOADS = 'https://uploads.mangadex.org';
 const HOSTS = ['=api.mangadex.org', '=uploads.mangadex.org', 'mangadex.network'];
 const HEADERS = { 'user-agent': 'Lume-Server (leitor pessoal; https://mangadex.org/about)' };
-const RATINGS = 'contentRating[]=safe&contentRating[]=suggestive';
+const DEFAULT_RATINGS = ['safe', 'suggestive', 'erotica'] as const;
 const MANGA_PER_PAGE = 3;
 export const CHUNK = 10;
 const API_GAP_MS = 250;
@@ -176,7 +176,13 @@ function bookOf(m: MdManga, lang: string, unit: MdUnit, cover?: string): Provide
 
 const imageExt = (mime: string) => (mime === 'image/png' ? '.png' : mime === 'image/gif' ? '.gif' : mime === 'image/webp' ? '.webp' : '.jpg');
 
-export function mangadexProvider(deps: NetDeps = {}, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Provider {
+export function mangadexProvider(
+  deps: NetDeps = {},
+  wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  ratings: readonly string[] = DEFAULT_RATINGS,
+): Provider {
+  const activeRatings = ratings.length ? ratings : DEFAULT_RATINGS;
+  const ratingsQuery = activeRatings.map((r) => `contentRating[]=${encodeURIComponent(r)}`).join('&');
   let nextApi = 0;
   let nextAtHome = 0;
   /** Fila simples: respeita o intervalo mínimo entre pedidos (a API do MangaDex limita por IP). */
@@ -238,10 +244,9 @@ export function mangadexProvider(deps: NetDeps = {}, wait = (ms: number) => new 
         'offset=' + (page - 1) * MANGA_PER_PAGE,
         'includes[]=cover_art',
         'includes[]=author',
-        RATINGS,
+        ratingsQuery,
         query.trim() ? `title=${encodeURIComponent(query.trim())}&order[relevance]=desc` : 'order[followedCount]=desc',
-        // com língua escolhida, o próprio MangaDex filtra; sem, aceita pt-br ou en (filtrado abaixo)
-        ...(filters?.language ? [`availableTranslatedLanguage[]=${langs[0]}`] : []),
+        ...langs.map((l) => `availableTranslatedLanguage[]=${encodeURIComponent(l)}`),
       ];
       const r = await api<{ data?: MdManga[]; total?: number }>(`/manga?${params.join('&')}`);
       const items: ProviderBook[] = [];
@@ -268,7 +273,7 @@ export function mangadexProvider(deps: NetDeps = {}, wait = (ms: number) => new 
       if (unit.chapters.length > 100) throw new NetError('too_big', 'Este volume tem mais capítulos do que o servidor consegue importar de uma vez.');
       // dados dos capítulos (título, páginas, grupo); externos (editoras oficiais) não têm páginas aqui
       const info = await api<{ data?: { id: string; attributes?: { chapter?: string; pages?: number; externalUrl?: string | null }; relationships?: { type: string; attributes?: { name?: string } }[] }[] }>(
-        `/chapter?${unit.chapters.map((c) => `ids[]=${c.id}`).join('&')}&limit=100&includes[]=scanlation_group&includeExternalUrl=0&${RATINGS}`,
+        `/chapter?${unit.chapters.map((c) => `ids[]=${c.id}`).join('&')}&limit=100&includes[]=scanlation_group&includeExternalUrl=0&${ratingsQuery}`,
       );
       const byId = new Map((info.data ?? []).map((c) => [c.id, c]));
       const chapters = unit.chapters.filter((c) => {

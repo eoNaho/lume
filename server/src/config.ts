@@ -31,6 +31,8 @@ export interface ProvidersConfig {
   hourlyLimit: number;
   /** Contato opcional enviado à Open Library no User-Agent das buscas. */
   openLibraryContact?: string;
+  /** Classificações de conteúdo aceitas no MangaDex (`safe`, `suggestive`, `erotica`, `pornographic`). */
+  mangadexRatings: string[];
 }
 
 export interface Config {
@@ -58,6 +60,16 @@ function num(v: string | undefined, fallback: number): number {
 }
 
 const KNOWN_PROVIDERS = ['gutenberg', 'openlibrary', 'zlib', 'annas', 'hqnow', 'mangadex'];
+const KNOWN_MANGADEX_RATINGS = ['safe', 'suggestive', 'erotica', 'pornographic'];
+
+export function parseMangadexRatings(raw: string | undefined): string[] {
+  const list = (raw ?? 'safe,suggestive,erotica')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => KNOWN_MANGADEX_RATINGS.includes(s));
+  const unique = [...new Set(list)];
+  return unique.length ? unique : ['safe', 'suggestive', 'erotica'];
+}
 
 /**
  * A chave da conta viaja no login e no link do download rápido, então um endereço http a exporia em
@@ -127,6 +139,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
       maxBytes: num(env.LUME_PROVIDER_MAX_MB, 100) * MB,
       hourlyLimit: Math.max(0, num(env.LUME_PROVIDER_HOURLY_LIMIT, 20)),
       openLibraryContact: env.LUME_OPEN_LIBRARY_CONTACT?.trim().replace(/[\r\n]+/g, ' '),
+      mangadexRatings: parseMangadexRatings(env.LUME_MANGADEX_RATINGS),
     },
     opdsServer: env.LUME_OPDS_SERVER === 'true',
     logLevel: env.LUME_LOG_LEVEL ?? 'info',
