@@ -89,8 +89,10 @@ export interface MdUnit {
   /** `v:<volume>` ou `n:<bloco>` (capítulos sem volume, em blocos de 10). */
   key: string;
   label: string;
-  /** Volume ou número do bloco, para série + número. */
+  /** Volume ou bloco, usado só para ordenar. */
   index: number;
+  /** Número real que vai no ComicInfo.xml: o volume ou o primeiro capítulo do bloco. */
+  number: number;
   chapters: { chapter: string; id: string }[];
 }
 
@@ -101,14 +103,22 @@ export function unitsOf(volumes: MdAggregate): MdUnit[] {
   const named = Object.values(volumes).filter((v) => v.volume !== 'none' && Number.isFinite(num(v.volume)));
   for (const v of named.sort((a, b) => num(a.volume) - num(b.volume))) {
     const chapters = sortChapters(v.chapters);
-    if (chapters.length) out.push({ key: `v:${v.volume}`, label: `Vol. ${v.volume}`, index: num(v.volume), chapters });
+    const index = num(v.volume);
+    if (chapters.length) out.push({ key: `v:${v.volume}`, label: `Vol. ${v.volume}`, index, number: index, chapters });
   }
   const loose = sortChapters(volumes.none?.chapters ?? {});
   for (let i = 0; i * CHUNK < loose.length; i++) {
     const chapters = loose.slice(i * CHUNK, (i + 1) * CHUNK);
     const a = chapters[0].chapter;
     const b = chapters[chapters.length - 1].chapter;
-    out.push({ key: `n:${i}`, label: a === b ? `Cap. ${a}` : `Cap. ${a}–${b}`, index: i + 1, chapters });
+    const first = num(a);
+    out.push({
+      key: `n:${i}`,
+      label: a === b ? `Cap. ${a}` : `Cap. ${a}–${b}`,
+      index: i + 1,
+      number: Number.isFinite(first) ? first : i + 1,
+      chapters,
+    });
   }
   return out;
 }
@@ -136,9 +146,12 @@ export function comicInfoXml(info: {
   groups: string[];
   web: string;
   pages: number;
+  /** Capítulos que só existem em sites oficiais e por isso ficaram fora do arquivo. */
+  missing?: string[];
 }): string {
   const tag = (name: string, value: string | number | undefined) => (value === undefined || value === '' ? '' : `  <${name}>${escapeXml(String(value))}</${name}>\n`);
   const credit = `Tradução: ${info.groups.length ? info.groups.join(', ') : 'grupo não informado'}. Via MangaDex.`;
+  const skipped = info.missing?.length ? `${credit} Capítulos fora deste arquivo (só em sites oficiais): ${info.missing.join(', ')}.` : credit;
   return (
     '<?xml version="1.0" encoding="utf-8"?>\n<ComicInfo>\n' +
     tag('Title', info.title) +
@@ -148,7 +161,7 @@ export function comicInfoXml(info: {
     tag('Writer', info.writers.join(', ')) +
     tag('Penciller', info.artists.join(', ')) +
     tag('Translator', info.groups.join(', ')) +
-    tag('Notes', credit) +
+    tag('Notes', skipped) +
     tag('Web', info.web) +
     tag('LanguageISO', info.language) +
     tag('PageCount', info.pages) +
@@ -276,12 +289,14 @@ export function mangadexProvider(
         `/chapter?${unit.chapters.map((c) => `ids[]=${c.id}`).join('&')}&limit=100&includes[]=scanlation_group&includeExternalUrl=0&${ratingsQuery}`,
       );
       const byId = new Map((info.data ?? []).map((c) => [c.id, c]));
-      const chapters = unit.chapters.filter((c) => {
+      const usable = (c: { id: string }) => {
         const a = byId.get(c.id)?.attributes;
-        return a && !a.externalUrl && (a.pages ?? 0) > 0;
-      });
+        return !!a && !a.externalUrl && (a.pages ?? 0) > 0;
+      };
+      const chapters = unit.chapters.filter(usable);
       if (!chapters.length) throw new NetError('no_file', 'Este volume só tem capítulos em sites oficiais; não há páginas no MangaDex.');
-      if (chapters.length !== unit.chapters.length) throw new NetError('no_file', 'Alguns capítulos deste volume não estão disponíveis no MangaDex; a importação foi cancelada para evitar um volume incompleto.');
+      // capítulos que só estão em sites oficiais (ou sem páginas) ficam de fora, mas o resto do volume é entregue
+      const missing = unit.chapters.filter((c) => !usable(c)).map((c) => c.chapter);
       const groups = [...new Set((info.data ?? []).flatMap((c) => (c.relationships ?? []).filter((r) => r.type === 'scanlation_group').map((r) => r.attributes?.name?.trim())).filter((n): n is string => !!n))];
 
       const deadline = Date.now() + DOWNLOAD_TIMEOUT_MS;
@@ -312,8 +327,8 @@ export function mangadexProvider(
       files['ComicInfo.xml'] = strToU8(
         comicInfoXml({
           series,
-          title: `${series} — ${unit.label}`,
-          number: unit.index,
+          title: `${series} — ${unit.label}${missing.length ? ' (parcial)' : ''}`,
+          number: unit.number,
           volume: unit.key.startsWith('v:'),
           writers: people(m, 'author'),
           artists: people(m, 'artist'),
@@ -324,6 +339,7 @@ export function mangadexProvider(
           groups,
           web: `https://mangadex.org/title/${m.id}`,
           pages,
+          missing,
         }),
       );
       const zip = zipSync(files);
