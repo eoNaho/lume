@@ -1,0 +1,20 @@
+# CBZ: importa, abre o quadrinho, confere as duas páginas e vira a página.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn:
+    text: "Pular primeiros passos|Skip first steps|Saltar primeros pasos"
+    optional: true
+- runFlow:
+    file: subflows/importa-e-abre.yaml
+    env:
+      FILE: lume-e2e.cbz
+      TITLE: Lume E2E CBZ
+- assertVisible: "Páginas|Pages"
+- assertVisible: "Página 1 de 2|Page 1 of 2"
+- tapOn:
+    point: "90%,50%"
+- assertVisible: "Página 2 de 2|Page 2 of 2"
+- assertNotVisible: "Não consegui abrir este arquivo|Couldn't open this file|No pude abrir este archivo"
+- back
+- back

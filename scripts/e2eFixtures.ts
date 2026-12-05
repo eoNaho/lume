@@ -1,5 +1,5 @@
 /**
- * Livros mínimos para os testes de ponta a ponta (e2e/): um EPUB, um PDF e um TXT pequenos e válidos.
+ * Livros mínimos para os testes de ponta a ponta (e2e/): um EPUB, um PDF, um TXT, um CBZ e um WAV pequenos e válidos.
  * Uso: `npm run e2e:fixtures` (grava em e2e/fixtures). As funções são puras para o teste conferir que o
  * próprio app consegue ler o que é gerado (test/e2eFixtures.test.ts).
  */
@@ -49,7 +49,8 @@ export function buildEpub(): Uint8Array {
 /** PDF de duas páginas com texto, escrito à mão (com a tabela xref correta). */
 export function buildPdf(): Uint8Array {
   const objs: string[] = [];
-  const page = (contentId: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents ${contentId} 0 R /Resources << /Font << /F1 7 0 R >> >> >>`;
+  const page = (contentId: number) =>
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents ${contentId} 0 R /Resources << /Font << /F1 7 0 R >> >> >>`;
   const stream = (text: string) => {
     const s = `BT /F1 18 Tf 40 340 Td (${text}) Tj ET`;
     return `<< /Length ${s.length} >>\nstream\n${s}\nendstream`;
@@ -77,8 +78,37 @@ export function buildPdf(): Uint8Array {
 }
 
 export function buildTxt(): Uint8Array {
-  const body = Array.from({ length: 40 }, (_, i) => `Parágrafo ${i + 1}. A luz entrava pela janela e iluminava a estante.`).join('\n\n');
+  const body = Array.from(
+    { length: 40 },
+    (_, i) => `Parágrafo ${i + 1}. A luz entrava pela janela e iluminava a estante.`,
+  ).join('\n\n');
   return strToU8(`${E2E_TITLE} TXT\n\n${body}\n`);
+}
+
+/** CBZ de duas páginas (PNGs 1×1) com ComicInfo.xml, para o teste do leitor de quadrinhos. */
+export function buildCbz(): Uint8Array {
+  // PNGs 1×1 opacos: o suficiente para o leitor medir as páginas e não confundir com webtoon
+  const png = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'));
+  return zipSync(
+    {
+      '001.png': png(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      ),
+      '002.png': png(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      ),
+      'ComicInfo.xml': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<ComicInfo>
+  <Title>${E2E_TITLE} CBZ</Title>
+  <Series>${E2E_TITLE}</Series>
+  <Number>1</Number>
+  <PageCount>2</PageCount>
+  <LanguageISO>pt</LanguageISO>
+  <Manga>No</Manga>
+</ComicInfo>`),
+    },
+    { level: 0 },
+  );
 }
 
 /** WAV de 3 s (tom baixo de 440 Hz, mono, 8 kHz, 16 bits) para o teste do audiolivro. */
@@ -101,7 +131,8 @@ export function buildWav(seconds = 3): Uint8Array {
   v.setUint16(34, 16, true); // bits
   str(36, 'data');
   v.setUint32(40, samples * 2, true);
-  for (let i = 0; i < samples; i++) v.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 3000), true);
+  for (let i = 0; i < samples; i++)
+    v.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 3000), true);
   return out;
 }
 
@@ -111,6 +142,7 @@ if (process.argv[1] && /e2eFixtures\.ts$/.test(process.argv[1])) {
   fs.writeFileSync(path.join(dir, 'lume-e2e.epub'), buildEpub());
   fs.writeFileSync(path.join(dir, 'lume-e2e.pdf'), buildPdf());
   fs.writeFileSync(path.join(dir, 'lume-e2e.txt'), buildTxt());
+  fs.writeFileSync(path.join(dir, 'lume-e2e.cbz'), buildCbz());
   fs.writeFileSync(path.join(dir, 'lume-e2e.wav'), buildWav());
   console.log(`Livros de teste em ${path.relative(process.cwd(), dir)}`);
 }

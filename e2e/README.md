@@ -21,6 +21,7 @@ Downloads do aparelho e roda os fluxos.
 | `03-pdf` | importa e abre sem erro (envio em pedaços para a WebView) |
 | `04-txt` | importa e mostra o primeiro parágrafo |
 | `05-audiolivro` | importa um WAV, abre o player, toca, pausa, troca a velocidade e confere o mini player |
+| `06-cbz` | importa um quadrinho, abre em páginas e vira da primeira para a segunda |
 
 Os textos procurados aceitam português, inglês e espanhol, então o idioma do aparelho não importa.
 Se mudar um texto de botão em `src/core/i18n`, atualize o fluxo correspondente.

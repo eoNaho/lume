@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { buildCbz, buildEpub, buildPdf, buildTxt, buildWav, E2E_TITLE } from '../scripts/e2eFixtures';
+import { cbzPages } from '../src/data/books/cbz';
+import { comicTitle, parseComicInfo } from '../src/data/books/comicInfo';
 import { parseEpub } from '../src/data/books/epub';
 import { parsePdfInfo } from '../src/data/books/pdfInfo';
 import { sniffFormat } from '../src/data/books/sniff';
 import { decodeText, textToHtml } from '../src/data/books/txt';
 import { ZipFile } from '../src/data/books/zip';
-import { E2E_TITLE, buildEpub, buildPdf, buildTxt, buildWav } from '../scripts/e2eFixtures';
 
 // os livros dos testes de ponta a ponta precisam abrir no próprio app; aqui o app os lê como faria no aparelho
 
@@ -25,6 +27,16 @@ test('PDF de teste: cabeçalho, título e páginas', () => {
   const info = parsePdfInfo(bytes.subarray(0, 1024), bytes.subarray(Math.max(0, bytes.length - 4096)));
   assert.equal(info.title, `${E2E_TITLE} PDF`);
   assert.equal(info.pages, 2);
+});
+
+test('CBZ de teste: o app reconhece como quadrinho, lê as duas páginas e o título', async () => {
+  const bytes = buildCbz();
+  assert.equal(sniffFormat('sem-nome', bytes.subarray(0, 100))?.ext, 'cbz');
+  const zip = await ZipFile.open({ size: bytes.length, read: async (o, n) => bytes.subarray(o, o + n) });
+  assert.deepEqual(cbzPages(zip), ['001.png', '002.png']);
+  const info = parseComicInfo(new TextDecoder().decode(await zip.read('ComicInfo.xml')));
+  assert.ok(info);
+  assert.equal(comicTitle(info), `${E2E_TITLE} CBZ`);
 });
 
 test('WAV de teste: o app reconhece como audiolivro e o cabeçalho bate com o tamanho', () => {
