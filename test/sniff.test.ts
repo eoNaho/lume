@@ -29,6 +29,12 @@ test('áudio: pela extensão e pelo conteúdo', () => {
   assert.equal(sniffFormat('1234', bytes('RIFF\0\0\0\0WAVEfmt '))?.format, 'audio');
 });
 
+test('CB7: pela extensão e pelo magic do 7z', () => {
+  assert.deepEqual(sniffFormat('gibi.CB7', bytes('')), { format: 'cbz', ext: 'cb7' });
+  const head = new Uint8Array([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 0]);
+  assert.deepEqual(sniffFormat('1234', head), { format: 'cbz', ext: 'cb7' });
+});
+
 test('CBT: pela extensão e pelo cabeçalho do TAR', () => {
   assert.deepEqual(sniffFormat('gibi.CBT', bytes('')), { format: 'cbz', ext: 'cbt' });
   const head = new Uint8Array(600);

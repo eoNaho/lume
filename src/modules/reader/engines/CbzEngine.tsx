@@ -9,7 +9,8 @@ import { rarImagePages } from '@/data/books/rar';
 import { openRarFile, openTarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
 import { setComicMode, setComicRtl, setPages } from '@/domain/actions';
-import { convertCbrOnServer, isUnreadableCbr } from '@/data/server/files';
+import { convertComicOnDevice, convertCbrOnServer, isUnreadableCbr } from '@/data/server/files';
+import { comicNativeAvailable } from '@/data/books/comicArchive';
 import { useServer } from '@/data/server/session';
 import { Button } from '@/ui/Button';
 import { effectiveComicMode, looksLikeWebtoon } from '@/data/books/webtoon';
@@ -50,6 +51,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   const zip = useRef<{ read: (name: string) => Promise<Uint8Array> } | null>(null);
   const cache = useRef(new Map<number, Promise<string>>());
   const dir = useRef<Directory | null>(null);
+  const triedNative = useRef(false);
 
   useEffect(() => {
     void docStore.getMeta(RTL_KEY).then((v) => setDeviceRtl(v === '1'));
@@ -76,8 +78,12 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
           const h = await openRarFile(fileState.file)
             .then((r) => ({ close: r.close, archive: r.rar, names: rarImagePages(r.rar) }))
             .catch(async (rarErr) => {
-              const tar = await openTarFile(fileState.file).catch(() => { throw rarErr; });
-              return { close: tar.close, archive: tar.tar, names: comicPages(tar.tar.entries.keys()) };
+              try {
+                const tar = await openTarFile(fileState.file);
+                return { close: tar.close, archive: tar.tar, names: comicPages(tar.tar.entries.keys()) };
+              } catch {
+                throw rarErr;
+              }
             });
           close = h.close;
           zip.current = h.archive;
@@ -90,7 +96,26 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (!cancelled) setError(/inválido|diretório/i.test(msg) ? t('reader.engine.cbzInvalid') : msg);
+        if (cancelled) return;
+        if (comicNativeAvailable() && !triedNative.current) {
+          triedNative.current = true;
+          setConverting(true);
+          try {
+            if (await convertComicOnDevice(book)) {
+              if (!cancelled) {
+                setError(null);
+                setNames(null);
+                setAttempt((a) => a + 1);
+              }
+              return;
+            }
+          } catch {
+            /* cai no cartão de conversão / servidor */
+          } finally {
+            if (!cancelled) setConverting(false);
+          }
+        }
+        setError(/inválido|diretório/i.test(msg) ? t('reader.engine.cbzInvalid') : msg);
       }
     })();
     return () => {
@@ -220,20 +245,29 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
 
   if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
   if (error && isUnreadableCbr(error)) {
-    // CBR comprimido (a maioria): o servidor converte em CBZ
+    const native = comicNativeAvailable();
     return (
       <View style={{ flex: 1 }}>
-        <EngineMessage theme={theme} title={t('reader.comic.cbrTitle')} body={t(loggedIn ? 'reader.comic.cbrConvert' : 'reader.comic.cbrLogin')} />
-        {loggedIn ? (
+        <EngineMessage
+          theme={theme}
+          title={t('reader.comic.cbrTitle')}
+          body={t(native ? 'reader.comic.cbrNative' : loggedIn ? 'reader.comic.cbrConvert' : 'reader.comic.cbrLogin')}
+        />
+        {native || loggedIn ? (
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 48, alignItems: 'center' }}>
             <Button
-              label={t(converting ? 'reader.comic.converting' : 'reader.comic.convert')}
+              label={t(converting ? 'reader.comic.converting' : native ? 'reader.comic.convertDevice' : 'reader.comic.convert')}
               variant="accent"
               onPress={async () => {
                 if (converting) return;
                 setConverting(true);
                 try {
-                  await convertCbrOnServer(book);
+                  if (native) {
+                    const ok = await convertComicOnDevice(book);
+                    if (!ok) await convertCbrOnServer(book);
+                  } else {
+                    await convertCbrOnServer(book);
+                  }
                   setError(null);
                   setNames(null);
                   setAttempt((a) => a + 1);

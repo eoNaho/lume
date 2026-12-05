@@ -19,6 +19,7 @@ const EXT: Record<string, Sniffed> = {
   cbz: { format: 'cbz', ext: 'cbz' },
   cbr: { format: 'cbz', ext: 'cbr' },
   cbt: { format: 'cbz', ext: 'cbt' },
+  cb7: { format: 'cbz', ext: 'cb7' },
   txt: { format: 'txt', ext: 'txt' },
   ...Object.fromEntries(['m4b', 'm4a', 'mp3', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav'].map((ext) => [ext, { format: 'audio' as const, ext }])),
 };
@@ -33,6 +34,9 @@ export function sniffFormat(name: string, head: Uint8Array): Sniffed | null {
   if (known) return known;
   if (ascii(head, 0, 5) === '%PDF-') return EXT.pdf;
   if (ascii(head, 0, 4) === 'Rar!') return EXT.cbr;
+  if (head[0] === 0x37 && head[1] === 0x7a && head[2] === 0xbc && head[3] === 0xaf && head[4] === 0x27 && head[5] === 0x1c) {
+    return EXT.cb7;
+  }
   if (looksLikeTar(head)) return EXT.cbt;
   // áudio: MP4 (ftyp M4B/M4A), MP3 (ID3 ou quadro MPEG), Ogg, FLAC e WAV
   if (ascii(head, 4, 8) === 'ftyp') return /^M4B/.test(ascii(head, 8, 12)) ? EXT.m4b : EXT.m4a;

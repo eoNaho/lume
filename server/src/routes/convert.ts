@@ -4,6 +4,7 @@ import path from 'node:path';
 import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import { CbrError, cbrToCbz } from '../library/cbr.js';
+import { is7z, cb7ToCbz } from '../library/seven.js';
 import { sendFile } from './stream.js';
 
 /** Quanto tempo o CBZ convertido fica esperando o app baixar. */
@@ -14,6 +15,8 @@ interface Job {
   file: string;
   size: number;
   expiresAt: number;
+  mime: string;
+  filename: string;
 }
 
 /**
@@ -56,12 +59,15 @@ export default async function convertRoutes(app: FastifyInstance) {
     try {
       const data = new Uint8Array(await part.toBuffer());
       if (part.file.truncated) return reply.code(413).send({ error: 'too_big', message: 'Arquivo maior que o limite do servidor.' });
-      const { zip, files } = await cbrToCbz(data);
+      const { zip, files } = is7z(data) ? await cb7ToCbz(data) : await cbrToCbz(data);
       sweep();
       const id = randomUUID();
       const file = path.join(dir, `${id}.cbz`);
       fs.writeFileSync(file, zip);
-      jobs.set(id, { owner: req.user.id, file, size: zip.length, expiresAt: Date.now() + KEEP_MS });
+      jobs.set(id, {
+        owner: req.user.id, file, size: zip.length, expiresAt: Date.now() + KEEP_MS,
+        mime: 'application/vnd.comicbook+zip', filename: 'convertido.cbz',
+      });
       return reply.code(201).send({ id, files, size: zip.length });
     } catch (e) {
       if (e instanceof CbrError) return reply.code(e.code === 'too_big' ? 413 : 422).send({ error: e.code, message: e.message });
@@ -79,6 +85,6 @@ export default async function convertRoutes(app: FastifyInstance) {
     if (!job || job.owner !== req.user.id || !fs.existsSync(job.file)) {
       return reply.code(404).send({ error: 'not_found', message: 'Conversão não encontrada ou expirada. Converta de novo.' });
     }
-    return sendFile(req, reply, { file: job.file, size: job.size, mime: 'application/vnd.comicbook+zip', sha256: id, filename: 'convertido.cbz' });
+    return sendFile(req, reply, { file: job.file, size: job.size, mime: job.mime, sha256: id, filename: job.filename });
   });
 }

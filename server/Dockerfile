@@ -23,7 +23,7 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY --from=zlib-build /out/zlib /usr/local/bin/zlib
 COPY --from=zlib-build /go/pkg/mod/github.com/heartleo/zlib@v0.0.16/LICENSE /licenses/zlib-LICENSE
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates p7zip-full \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /data && chown node:node /data
 USER node

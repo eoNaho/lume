@@ -1,0 +1,6 @@
+{
+  "name": "lume-archive",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "private": true
+}

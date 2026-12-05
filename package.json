@@ -37,6 +37,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-task-manager": "~58.0.14",
     "fflate": "^0.8.3",
+    "lume-archive": "file:modules/lume-archive",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-android-widget": "^0.26.0",

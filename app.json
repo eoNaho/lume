@@ -50,7 +50,7 @@
         "UTImportedTypeDeclarations": [
           {
             "UTTypeIdentifier": "com.lume.comic-archive",
-            "UTTypeDescription": "Quadrinho CBZ/CBR",
+            "UTTypeDescription": "Quadrinho CBZ/CBR/CB7",
             "UTTypeConformsTo": [
               "public.data",
               "public.archive"
@@ -58,13 +58,18 @@
             "UTTypeTagSpecification": {
               "public.filename-extension": [
                 "cbz",
-                "cbr"
+                "cbr",
+                "cbt",
+                "cb7"
               ],
               "public.mime-type": [
                 "application/vnd.comicbook+zip",
                 "application/x-cbz",
                 "application/vnd.comicbook-rar",
-                "application/x-cbr"
+                "application/x-cbr",
+                "application/x-cbt",
+                "application/x-cb7",
+                "application/x-7z-compressed"
               ]
             }
           }

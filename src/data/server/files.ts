@@ -12,6 +12,7 @@ import { audioBookFields, readMetadata, readTrackTags, thumbnail } from '../book
 import { AUDIO_EXTS, audioProgress, commonTitle, isAudioExt, naturalCompare, totalDuration, trackTitle } from '@/domain/audiobook';
 import { titleFromFilename } from '../books/names';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
+import { comicNativeAvailable, extractComicToCbz, isUnreadableComic } from '../books/comicArchive';
 import type { AudioTrack, Book, BookFormat } from '@/domain/types';
 import { booksSnapshot } from '@/domain/books';
 
@@ -55,7 +56,7 @@ export async function refreshRemoteFiles() {
 }
 
 const EXT_FORMAT: Record<string, BookFormat> = {
-  epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', cbt: 'cbz', txt: 'txt',
+  epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', cbt: 'cbz', cb7: 'cbz', txt: 'txt',
   ...Object.fromEntries(AUDIO_EXTS.map((ext) => [ext, 'audio' as const])),
 };
 export const SUPPORTED_EXTS = Object.keys(EXT_FORMAT);
@@ -150,7 +151,7 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
   try {
     const byName = EXT_FORMAT[extOf(asset.name)];
     const kind = sniffed ?? (byName ? { format: byName, ext: extOf(asset.name) } : null);
-    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR, CBT, TXT ou áudio (M4B, MP3...).');
+    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR, CBT, CB7, TXT ou áudio (M4B, MP3...).');
     const dup = findDuplicate(booksSnapshot(), asset.name, asset.size ?? undefined);
     if (dup) {
       // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
@@ -317,8 +318,7 @@ export async function attachBookFile(bookId: string): Promise<boolean> {
     try { head = await handle.readBytes(100); } finally { handle.close(); }
     const signature = sniffFormat('', head);
     const kind = signature?.ext === 'cbr' ? signature : sniffFormat(asset.name, head);
-    if (!kind || cache.size <= 0) throw new Error('Escolha um arquivo EPUB, PDF, CBZ ou TXT válido.');
-    if (kind.ext === 'cbr') throw new Error('Para ler este quadrinho, converta o arquivo CBR em CBZ.');
+    if (!kind || cache.size <= 0) throw new Error('Escolha um arquivo EPUB, PDF, CBZ, CBR, CB7 ou TXT válido.');
     const book = docStore.get<Book>(COLL.books, bookId);
     if (!book) throw new Error('Este livro não está mais na estante.');
     if (hasLocalFile(book)) throw new Error('Este livro já tem um arquivo neste aparelho.');
@@ -424,12 +424,36 @@ export async function downloadBook(book: Book) {
   }
 }
 
-/** O quadrinho é um CBR que o app não consegue ler (RAR comprimido ou RAR5)? Pela mensagem do leitor de RAR. */
-export const isUnreadableCbr = (message: string) => /compressão RAR|RAR5/i.test(message);
+/** O quadrinho é um CBR/CB7 que o JS não abre (RAR comprimido, RAR5 ou 7z). */
+export const isUnreadableCbr = isUnreadableComic;
 
 /**
- * CBR comprimido → CBZ, pelo servidor (o app não descompacta RAR). Envia o arquivo deste aparelho, baixa o CBZ,
- * troca o arquivo local e o nome guardado no livro (.cbr → .cbz). O original some só depois que o novo chegou.
+ * CBR/CB7 → CBZ neste aparelho (módulo nativo). Troca o arquivo local; o original some depois que o CBZ chegou.
+ * Devolve false se este build não tiver o módulo (Expo Go).
+ */
+export async function convertComicOnDevice(book: Book): Promise<boolean> {
+  if (!comicNativeAvailable()) return false;
+  const src = localFileOf(book);
+  if (!src.exists) throw new Error('Este aparelho não tem o arquivo do livro.');
+  setBusy(book.id, 0);
+  try {
+    const dest = new File(booksDir(), `${book.id}.cbz`);
+    await extractComicToCbz(src, dest);
+    const current = docStore.get<Book>(COLL.books, book.id);
+    if (!current) throw new Error('Este livro foi removido da estante.');
+    const uri = (current.uri ?? 'quadrinho.cbr').replace(/\.[^.]+$/, '') + '.cbz';
+    await docStore.put(COLL.books, { ...current, uri, size: dest.size, format: 'cbz' });
+    if (src.uri !== dest.uri && src.exists) src.delete();
+    events.emit('book:file-changed', { bookId: book.id });
+    return true;
+  } finally {
+    setBusy(book.id, null);
+  }
+}
+
+/**
+ * CBR/CB7 → CBZ pelo servidor, se o aparelho não descompactar. Envia o arquivo, baixa o CBZ,
+ * troca o arquivo local e o nome (.cbr/.cb7 → .cbz). O original some só depois que o novo chegou.
  */
 export async function convertCbrOnServer(book: Book): Promise<void> {
   if (!isLoggedIn()) throw new Error('Entre no seu servidor Lume para converter este CBR.');
