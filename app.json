@@ -325,7 +325,7 @@
         {
           "android": {
             "enableMinifyInReleaseBuilds": true,
-            "extraProguardRules": "# Room e WorkManager instanciam estas classes por reflexão.\n-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n-keep class expo.modules.backgroundtask.BackgroundTaskWork { <init>(android.content.Context, androidx.work.WorkerParameters); }"
+            "extraProguardRules": "# Room e WorkManager instanciam estas classes por reflexão.\n-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n-keep class expo.modules.backgroundtask.BackgroundTaskWork { <init>(android.content.Context, androidx.work.WorkerParameters); }\n# JunRAR (slf4j-api) referencia o binder opcional; no Android não há implementação.\n-dontwarn org.slf4j.impl.StaticLoggerBinder"
           }
         }
       ],
