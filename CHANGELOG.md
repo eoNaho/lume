@@ -2,6 +2,16 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.8 · 2026-12-06
+
+### Novidades
+
+- **estante:** Facilita revisão de possíveis duplicados
+- **estante:** Permite editar autor e série em lote
+- **estante:** Adiciona central de organização da biblioteca
+- **leitor:** Permite escolher voz do aparelho ou servidor
+- **servidor:** Adiciona síntese de voz com Piper
+
 ## 0.2.7 · 2026-12-06
 
 ### Novidades
