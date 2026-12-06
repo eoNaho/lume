@@ -36,6 +36,8 @@ export interface ProvidersConfig {
 }
 
 export interface Config {
+  /** URL interna do serviço Piper; vazio desativa a síntese no servidor. */
+  ttsUrl?: string;
   port: number;
   host: string;
   dataDir: string;
@@ -112,6 +114,7 @@ export function parseOpdsFeeds(raw: string | undefined): OpdsFeed[] {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
   const reg = (env.LUME_REGISTRATION ?? 'invite') as RegistrationMode;
   const cfg: Config = {
+    ttsUrl: env.LUME_TTS_URL?.trim() || undefined,
     port: num(env.LUME_PORT, 3000),
     host: env.LUME_HOST ?? '0.0.0.0',
     dataDir: path.resolve(env.LUME_DATA_DIR ?? './data'),

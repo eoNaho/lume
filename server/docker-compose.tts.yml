@@ -1,0 +1,15 @@
+# Complemento opcional: use junto do docker-compose.yml principal.
+services:
+  lume:
+    environment:
+      LUME_TTS_URL: http://piper:5000
+  piper:
+    build: ./tts
+    restart: unless-stopped
+    environment:
+      PIPER_VOICE: ${PIPER_VOICE:-pt_BR-faber-medium}
+    volumes:
+      - piper-voices:/data
+
+volumes:
+  piper-voices:

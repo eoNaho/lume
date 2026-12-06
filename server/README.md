@@ -242,3 +242,14 @@ npm install
 npm run dev      # http://localhost:3000
 npm test         # testes de integração (contas, sincronização, arquivos, catálogo e fontes)
 ```
+# Voz neural opcional
+
+O leitor pode usar uma voz Piper executada no seu servidor, além das vozes já instaladas no telefone. Para acrescentá-la à instalação Docker existente, no diretório `server` rode:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.tts.yml up -d --build
+```
+
+O primeiro início baixa o modelo `pt_BR-faber-medium` (aproximadamente 63 MB) para um volume Docker. Para trocar o modelo, defina `PIPER_VOICE` no `.env` e recrie o serviço. A opção Servidor no leitor usa o idioma e a voz desse modelo; o texto é enviado em trechos ao servidor e não é salvo por esse recurso. O Piper usa a licença GPL-3.0 e cada modelo tem seus próprios termos: confira o `MODEL_CARD` da voz antes de usá-la. A voz do aparelho continua disponível sem instalar esse serviço.
+
+Também é possível conectar uma instância Piper HTTP 1.3 existente definindo `LUME_TTS_URL` no servidor (por exemplo, `http://piper:5000`). Ela deve ficar em rede privada e oferecer `POST /`. A rota do Lume exige autenticação. A resposta de disponibilidade indica configuração, não garante que o motor esteja online.

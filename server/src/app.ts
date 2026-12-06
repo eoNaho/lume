@@ -20,6 +20,7 @@ import opdsRoutes from './routes/opds.js';
 import providerRoutes from './routes/providers.js';
 import statsRoutes from './routes/stats.js';
 import syncRoutes from './routes/sync.js';
+import speechRoutes from './routes/speech.js';
 
 export interface BuiltApp {
   app: FastifyInstance;
@@ -74,6 +75,7 @@ export async function buildApp(overrides: Partial<Config> = {}, opts: { logger?:
 
   await app.register(authRoutes);
   await app.register(syncRoutes);
+  await app.register(speechRoutes);
   await app.register(fileRoutes);
   await app.register(libraryRoutes);
   await app.register(diagnosticsRoutes);
