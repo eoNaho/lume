@@ -2,8 +2,7 @@ import { defineModule } from '@/core/module';
 import { OrganizerEntry, OrganizerScreen } from './OrganizadorScreen';
 
 /**
- * Organizador: descreva aqui, em uma frase, o que este módulo faz.
- * Regras: não importe outro módulo; converse por slots, eventos e coleções (veja AGENTS.md).
+ * Central de organização e revisão de possíveis duplicados da biblioteca.
  */
 export default defineModule({
   id: 'organizador',

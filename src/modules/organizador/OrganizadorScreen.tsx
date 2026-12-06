@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { useMemo } from 'react';
 import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { useBooks } from '@/domain/books';
@@ -6,7 +7,7 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Screen, Reveal } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { findIsbnDuplicate } from '@/data/books/duplicates';
+import { findReviewDuplicates } from '@/domain/libraryReview';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -20,11 +21,7 @@ export function OrganizerScreen() {
   const nav = useNav();
   const books = useBooks();
   const { c } = useTheme();
-  const duplicates = books.filter((book, index) => findIsbnDuplicate(books.slice(0, index), {
-    isbn: book.isbn ?? '',
-    title: book.title,
-    author: book.author,
-  })).length;
+  const duplicates = useMemo(() => findReviewDuplicates(books), [books]);
   const card = { padding: 16, borderRadius: 20, backgroundColor: c.surface2, gap: 8 };
 
   return (
@@ -50,8 +47,21 @@ export function OrganizerScreen() {
       </Reveal>
 
       <Reveal i={2} style={card}>
-        <Text variant="title">{t('organizer.duplicates.title', { n: duplicates })}</Text>
+        <Text variant="title">{t('organizer.duplicates.title', { n: duplicates.length })}</Text>
         <Text variant="small" color="dim">{t('organizer.duplicates.hint')}</Text>
+        {duplicates.map(({ first, second, reason }) => (
+          <View key={`${first.id}:${second.id}`} style={{ gap: 8, paddingVertical: 10, borderTopWidth: 1, borderColor: c.border }}>
+            <Text variant="small" color="dim">{t(`organizer.reason.${reason}`)}</Text>
+            {[first, second].map((book) => (
+              <View key={book.id} style={{ gap: 4 }}>
+                <Text variant="body" weight={700}>{book.title}</Text>
+                <Text variant="small" color="dim">{book.author} · {book.format.toUpperCase()}{book.isbn ? ` · ISBN ${book.isbn}` : ''}</Text>
+                <Text variant="small" color="dim">{t('organizer.bookInfo', { pages: book.pages, read: book.read })}{book.uri ? ` · ${book.uri}` : ''}</Text>
+                <Button label={t('organizer.reviewBook')} variant="ghost" onPress={() => nav.navigate('BookDetail', { bookId: book.id })} />
+              </View>
+            ))}
+          </View>
+        ))}
         <Button label={t('organizer.diagnostics')} variant="surface" onPress={() => nav.navigate('LibraryDiagnostics')} />
       </Reveal>
     </Screen>

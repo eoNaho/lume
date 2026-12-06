@@ -13,4 +13,9 @@ export const organizerEn = {
   'organizer.duplicates.title': ({ n }) => `Review possible duplicates · ${n}`,
   'organizer.duplicates.hint': 'Check repeated ISBNs and other issues before deleting any book.',
   'organizer.diagnostics': 'View full diagnostics',
+  'organizer.reason.isbn': 'Same ISBN',
+  'organizer.reason.file': 'Same filename and size, when available',
+  'organizer.reason.title': 'Same title and author; may be another edition',
+  'organizer.reviewBook': 'View this book',
+  'organizer.bookInfo': ({ pages, read }) => `${pages} pages · ${read} read`,
 } satisfies Dict;
