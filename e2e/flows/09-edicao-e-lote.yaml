@@ -1,0 +1,27 @@
+# Usa o EPUB do fluxo 02. Edita os dados e aplica um favorito pelo modo de seleção.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Buscar na estante|Search your shelf|Buscar en la estantería"
+- inputText: "Lume E2E EPUB"
+- hideKeyboard
+- tapOn: "Lume E2E EPUB.*"
+- scrollUntilVisible:
+    element:
+      text: "Editar dados|Edit details|Editar datos"
+    direction: DOWN
+- tapOn: "Editar dados|Edit details|Editar datos"
+- tapOn: "Gênero|Genre|Género"
+- eraseText
+- inputText: "Teste E2E"
+- hideKeyboard
+- tapOn: "Salvar|Save|Guardar"
+- back
+- longPressOn: "Lume E2E EPUB.*"
+- tapOn: "Editar seleção|Edit selection|Editar selección"
+- tapOn: "Favoritos|Favorites"
+- tapOn: "Adicionar aos favoritos|Add to favorites|Añadir a favoritos"
+- tapOn: "Favoritos|Favorites"
+- assertVisible: "Lume E2E EPUB.*"
+- tapOn: "Todos|All"

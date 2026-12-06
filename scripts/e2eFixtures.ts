@@ -6,8 +6,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { strToU8, zipSync } from 'fflate';
+import { buildBackup } from '../src/data/backup';
+import type { Collection } from '../src/domain/types';
 
 export const E2E_TITLE = 'Lume E2E';
+
+/** Backup pequeno e determinístico para exercitar a restauração pelo seletor de arquivos. */
+export function buildE2eBackup(): string {
+  const collection: Collection = { id: 'e2e-backup-collection', name: 'Colecao E2E restaurada', bookIds: [], color: '#333333', onColor: '#ffffff' };
+  return buildBackup({ collections: [collection] }, 1);
+}
 
 const chapter = (n: number, words: string) => `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Capítulo ${n}</title></head>
@@ -111,6 +119,31 @@ export function buildCbz(): Uint8Array {
   );
 }
 
+/** MOBI mínimo (sem compressão) com um capítulo XHTML, para o teste da conversão MOBI → EPUB no aparelho. */
+export function buildMobi(): Uint8Array {
+  const title = `${E2E_TITLE} MOBI`;
+  const html = `<html><body><h1>Capítulo 1</h1>${Array.from({ length: 12 }, (_, i) => `<p>Era uma vez uma casa iluminada. Parágrafo ${i + 1} do MOBI.</p>`).join('')}</body></html>`;
+  const body = strToU8(html);
+  // cabeçalho PalmDB (94 bytes = 78 + 2 posições de 8 bytes) e dois registros
+  const head = new Uint8Array(94);
+  head.set(strToU8(title).subarray(0, 31), 0);
+  head.set(strToU8('BOOKMOBI'), 60);
+  head[77] = 2; // recCount = 2 (big-endian)
+  const pdoc = new Uint8Array(16);
+  pdoc[1] = 1; // compression = 1: sem compressão
+  pdoc[9] = 1; // textRecords = 1
+  const first = head.length;
+  const second = first + pdoc.length;
+  const view = new DataView(head.buffer);
+  view.setUint32(78, first);
+  view.setUint32(86, second);
+  const out = new Uint8Array(second + body.length);
+  out.set(head, 0);
+  out.set(pdoc, first);
+  out.set(body, second);
+  return out;
+}
+
 /** WAV de 3 s (tom baixo de 440 Hz, mono, 8 kHz, 16 bits) para o teste do audiolivro. */
 export function buildWav(seconds = 3): Uint8Array {
   const rate = 8000;
@@ -143,6 +176,8 @@ if (process.argv[1] && /e2eFixtures\.ts$/.test(process.argv[1])) {
   fs.writeFileSync(path.join(dir, 'lume-e2e.pdf'), buildPdf());
   fs.writeFileSync(path.join(dir, 'lume-e2e.txt'), buildTxt());
   fs.writeFileSync(path.join(dir, 'lume-e2e.cbz'), buildCbz());
+  fs.writeFileSync(path.join(dir, 'lume-e2e.mobi'), buildMobi());
   fs.writeFileSync(path.join(dir, 'lume-e2e.wav'), buildWav());
+  fs.writeFileSync(path.join(dir, 'lume-e2e-backup.json'), buildE2eBackup());
   console.log(`Livros de teste em ${path.relative(process.cwd(), dir)}`);
 }

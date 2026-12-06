@@ -22,11 +22,19 @@ Downloads do aparelho e roda os fluxos.
 | `04-txt` | importa e mostra o primeiro parágrafo |
 | `05-audiolivro` | importa um WAV, abre o player, toca, pausa, troca a velocidade e confere o mini player |
 | `06-cbz` | importa um quadrinho, abre em páginas e vira da primeira para a segunda |
+| `07-mobi` | importa um MOBI, converte para EPUB no aparelho e mostra o capítulo |
+| `08-estante` | busca o EPUB importado no fluxo 02, alterna o favorito e abre coleções |
+| `09-edicao-e-lote` | altera metadados e adiciona um favorito pelo modo de seleção |
+| `10-estatisticas` | abre metas anuais e conquistas |
+| `11-tema-e-backup` | alterna o tema e restaura uma coleção de um backup de teste |
 
 Os textos procurados aceitam português, inglês e espanhol, então o idioma do aparelho não importa.
 Se mudar um texto de botão em `src/core/i18n`, atualize o fluxo correspondente.
 
 Na CI: **Actions → E2E → Run workflow** (manual; compila o APK e roda num emulador).
 
-Ainda sem fluxo: sincronização entre dois aparelhos, seleção de texto (dicionário, grifo), voz alta e controles do audiolivro na tela de bloqueio,
+Os fluxos 08 e 09 usam o EPUB importado pelo fluxo 02; execute o conjunto completo antes de executá-los isoladamente.
+O fluxo 01 apaga os dados do app; use um aparelho ou emulador dedicado a testes.
+
+Ainda sem fluxo: exportação pelo compartilhamento do Android, sincronização entre dois aparelhos, seleção de texto (dicionário, grifo), voz alta e controles do audiolivro na tela de bloqueio,
 que dependem de gestos e de dois aparelhos. Esses continuam sendo conferidos à mão.

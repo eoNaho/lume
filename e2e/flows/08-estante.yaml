@@ -1,0 +1,29 @@
+# Depende do EPUB importado pelo fluxo 02; busca, favorita e abre as coleções.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Buscar na estante|Search your shelf|Buscar en la estantería"
+- inputText: "Lume E2E EPUB"
+- hideKeyboard
+- tapOn: "Lume E2E EPUB.*"
+- tapOn: "Adicionar aos favoritos|Add to favorites|Añadir a favoritos"
+- assertVisible: "Remover dos favoritos|Remove from favorites|Quitar de favoritos"
+- tapOn: "Remover dos favoritos|Remove from favorites|Quitar de favoritos"
+- back
+- tapOn: "Abrir coleções|Open collections|Abrir colecciones"
+- assertVisible: "Coleções|Collections|Colecciones"
+- tapOn: "Nova coleção|New collection|Nueva colección"
+- tapOn: "Nome da coleção|Collection name|Nombre de la colección"
+- inputText: "Colecao E2E"
+- hideKeyboard
+- tapOn: "Criar|Create|Crear"
+- assertVisible: "Colecao E2E"
+- tapOn: "Renomear|Rename|Renombrar"
+- tapOn: "Nome da coleção|Collection name|Nombre de la colección"
+- eraseText
+- inputText: "Colecao E2E editada"
+- hideKeyboard
+- tapOn: "Renomear|Rename|Renombrar"
+- assertVisible: "Colecao E2E editada"
+- back

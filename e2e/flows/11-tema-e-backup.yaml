@@ -1,0 +1,24 @@
+# Restaura uma coleção de teste, sem sobrescrever livros existentes.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Início|Home|Inicio"
+- tapOn: "Abrir configurações|Open settings|Abrir ajustes"
+- tapOn: "Claro|Light"
+- assertVisible: "Creme|Cream|Crema"
+- tapOn: "AMOLED"
+- scrollUntilVisible:
+    element:
+      text: "Restaurar de arquivo|Restore from file|Restaurar desde archivo"
+    direction: DOWN
+- tapOn: "Restaurar de arquivo|Restore from file|Restaurar desde archivo"
+- tapOn:
+    text: "Downloads|Transferências|Descargas"
+    optional: true
+- tapOn: "lume-e2e-backup.json"
+- assertVisible: "Restaurar backup\\?|Restore backup\\?|¿Restaurar copia\\?"
+- tapOn: "Restaurar|Restore"
+- back
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Abrir coleções|Open collections|Abrir colecciones"
+- assertVisible: "Colecao E2E restaurada.*"

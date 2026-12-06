@@ -1,0 +1,16 @@
+# MOBI: importa, converte para EPUB no próprio aparelho e abre o capítulo.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn:
+    text: "Pular primeiros passos|Skip first steps|Saltar primeros pasos"
+    optional: true
+- runFlow:
+    file: subflows/importa-e-abre.yaml
+    env:
+      FILE: lume-e2e.mobi
+      TITLE: Lume E2E MOBI
+- assertVisible: "Capítulo 1.*"
+- assertVisible: "Era uma vez uma casa iluminada.*"
+- assertNotVisible: "Não consegui abrir este arquivo|Couldn't open this file|No pude abrir este archivo"
+- back

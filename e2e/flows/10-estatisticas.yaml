@@ -1,0 +1,11 @@
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Estatísticas|Stats|Statistics|Estadísticas"
+- assertVisible: "Seu ano|Your year|Tu año"
+- assertVisible: "Meta anual|Yearly goal"
+- scrollUntilVisible:
+    element:
+      text: "Conquistas|Achievements|Logros"
+    direction: DOWN
+- assertVisible: "Conquistas|Achievements|Logros"
