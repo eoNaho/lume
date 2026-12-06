@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Switch, View } from 'react-native';
 import { useT, type MessageKey, type Translate } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
@@ -58,7 +59,8 @@ export function autoCollectionLabel(t: Translate, col: Pick<AutoCollection, 'kin
 export function AutoCollectionRulesList() {
   const t = useT();
   const { c } = useTheme();
-  const rules = usePrefs((s) => normalizeAutoCollectionRules(s.prefs.autoCollections));
+  const rawRules = usePrefs((s) => s.prefs.autoCollections);
+  const rules = useMemo(() => normalizeAutoCollectionRules(rawRules), [rawRules]);
   const set = usePrefs((s) => s.set);
   return (
     <View style={{ backgroundColor: c.surface2, borderRadius: 20, overflow: 'hidden' }}>

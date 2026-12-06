@@ -58,3 +58,88 @@ test('cores literais em telas ficam restritas a dados visuais documentados', () 
   }
   assert.deepEqual(failures, []);
 });
+
+const PRIMITIVE_SELECTOR_CALLS = new Set(['Boolean', 'Number', 'String']);
+
+function unwrapExpression(node: ts.Expression): ts.Expression {
+  let current = node;
+  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+function selectorReturnExpressions(fn: ts.ArrowFunction | ts.FunctionExpression): ts.Expression[] {
+  if (!ts.isBlock(fn.body)) return [fn.body];
+  const out: ts.Expression[] = [];
+  const collect = (node: ts.Node) => {
+    if (ts.isFunctionLike(node) && node !== fn) return;
+    if (ts.isReturnStatement(node) && node.expression) out.push(node.expression);
+    ts.forEachChild(node, collect);
+  };
+  collect(fn.body);
+  return out;
+}
+
+test('seletores Zustand não alocam objetos ou arrays novos a cada snapshot', () => {
+  const storeHooks = new Set<string>();
+  const trees = files(src)
+    .filter((f) => !f.endsWith('.generated.ts'))
+    .map((file) => ({
+      file,
+      tree: ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS),
+    }));
+
+  for (const { tree } of trees) {
+    let importsZustand = false;
+    for (const stmt of tree.statements) {
+      if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text === 'zustand') {
+        importsZustand = true;
+      }
+    }
+    if (!importsZustand) continue;
+    const findStores = (node: ts.Node) => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text.startsWith('use') &&
+        node.initializer &&
+        ts.isCallExpression(node.initializer) &&
+        node.initializer.expression.getText(tree) === 'create'
+      ) {
+        storeHooks.add(node.name.text);
+      }
+      ts.forEachChild(node, findStores);
+    };
+    findStores(tree);
+  }
+  assert.ok(storeHooks.size > 0, 'nenhum store Zustand encontrado');
+
+  const failures: string[] = [];
+  for (const { file, tree } of trees) {
+    const relative = path.relative(src, file).replace(/\\/g, '/');
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        storeHooks.has(node.expression.text) &&
+        node.arguments.length >= 1
+      ) {
+        const arg = node.arguments[0];
+        if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
+          for (const raw of selectorReturnExpressions(arg)) {
+            const expr = unwrapExpression(raw);
+            if (ts.isObjectLiteralExpression(expr) || ts.isArrayLiteralExpression(expr) || ts.isNewExpression(expr)) {
+              failures.push(`${relative}: ${node.expression.text}(${arg.getText(tree)}) aloca nova referência no seletor`);
+            } else if (ts.isCallExpression(expr) && !PRIMITIVE_SELECTOR_CALLS.has(expr.expression.getText(tree))) {
+              failures.push(`${relative}: ${node.expression.text}(${arg.getText(tree)}) chama função no seletor (use useMemo fora do seletor)`);
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(tree);
+  }
+  assert.deepEqual(failures, []);
+});
