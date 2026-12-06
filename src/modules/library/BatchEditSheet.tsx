@@ -47,16 +47,16 @@ export function BatchEditSheet({ count, busy, onClose, onApply }: {
       </Text>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
         {step === 'actions' ? (
-          (['genre', 'tags', 'collection', 'favorite', 'queue', 'delete'] as const).map((item) => (
+          (['author', 'series', 'genre', 'tags', 'collection', 'favorite', 'queue', 'delete'] as const).map((item) => (
             <Button key={item} label={t(`library.batch.title.${item}`)} variant={item === 'delete' ? 'ghost' : 'surface'}
               onPress={busy ? undefined : () => setStep(item)} />
           ))
         ) : null}
-        {step === 'genre' || step === 'tags' ? (
+        {step === 'genre' || step === 'tags' || step === 'author' || step === 'series' ? (
           <>
             <TextInput
-              accessibilityLabel={t(step === 'genre' ? 'library.batch.newGenre' : 'library.batch.tagsPlaceholder')}
-              placeholder={t(step === 'genre' ? 'library.batch.newGenre' : 'library.batch.tagsPlaceholder')}
+              accessibilityLabel={t(step === 'genre' ? 'library.batch.newGenre' : step === 'author' ? 'library.batch.newAuthor' : step === 'series' ? 'library.batch.newSeries' : 'library.batch.tagsPlaceholder')}
+              placeholder={t(step === 'genre' ? 'library.batch.newGenre' : step === 'author' ? 'library.batch.newAuthor' : step === 'series' ? 'library.batch.newSeries' : 'library.batch.tagsPlaceholder')}
               placeholderTextColor={c.faint}
               value={input}
               editable={!busy}
@@ -64,7 +64,7 @@ export function BatchEditSheet({ count, busy, onClose, onApply }: {
               maxLength={step === 'genre' ? 60 : 300}
               style={{ minHeight: 48, backgroundColor: c.surface2, paddingHorizontal: 14, borderRadius: 14, color: c.text }}
             />
-            {step === 'genre' ? actionButton(t('library.batch.saveGenre'), { kind: 'genre', value: input }, !input.trim()) : (
+            {step === 'genre' || step === 'author' || step === 'series' ? actionButton(t('common.save'), { kind: step, value: input }, !input.trim()) : (
               <>
                 {actionButton(t('library.batch.addTags'), { kind: 'tags', value: input, include: true }, !parseTags(input).length)}
                 {actionButton(t('library.batch.removeTags'), { kind: 'tags', value: input, include: false }, !parseTags(input).length)}

@@ -13,6 +13,18 @@ const snapshot = (values: Partial<BatchSnapshot> = {}): BatchSnapshot => ({
   books: [], collections: [], notes: [], bookmarks: [], readingReminders: [], ...values,
 });
 
+test('autor e série em lote podem ser desfeitos sem alterar o volume nem edições posteriores', () => {
+  const original = book('a', { author: 'J. K. Rowling', series: 'Harry potter', seriesIndex: 3 });
+  for (const action of [{ kind: 'author' as const, value: ' J.K. Rowling ' }, { kind: 'series' as const, value: ' Harry Potter ' }]) {
+    const plan = planBookBatch(snapshot({ books: [original] }), ['a'], action, 1);
+    const changed = plan.changes[0].after as Book;
+    assert.equal(changed.seriesIndex, 3);
+    assert.deepEqual(planBookBatchUndo(snapshot({ books: [{ ...changed, rating: 5 }] }), plan)[0].doc, { ...original, rating: 5 });
+    const edited = { ...changed, [action.kind]: 'Outra alteração' };
+    assert.equal(planBookBatchUndo(snapshot({ books: [edited] }), plan).length, 0);
+  }
+});
+
 test('50 livros mudam de gênero em um lote, sem repetir ids e sem recriar livro removido', () => {
   const books = Array.from({ length: 50 }, (_, i) => book('id' + i));
   const ids = books.map(({ id }) => id);

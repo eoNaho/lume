@@ -3,6 +3,7 @@ import { statusOf, type Book, type Bookmark, type Collection, type Note, type Re
 
 export type BookBatchAction =
   | { kind: 'genre'; value: string }
+  | { kind: 'author' | 'series'; value: string }
   | { kind: 'tags'; value: string; include: boolean }
   | { kind: 'collection'; id: string; include: boolean }
   | { kind: 'favorite'; value: boolean }
@@ -31,6 +32,14 @@ const sameTags = (a: readonly string[] = [], b: readonly string[] = []) =>
 
 function changeBook(book: Book, action: BookBatchAction, now: number): Book | undefined {
   switch (action.kind) {
+    case 'author': {
+      const value = action.value.trim().slice(0, 120);
+      return value && value !== book.author ? { ...book, author: value } : undefined;
+    }
+    case 'series': {
+      const value = action.value.trim().slice(0, 120);
+      return value && value !== book.series ? { ...book, series: value } : undefined;
+    }
     case 'genre': {
       const genre = action.value.trim().slice(0, 60);
       return genre && genre !== book.genre ? { ...book, genre } : undefined;
@@ -100,6 +109,8 @@ export function planBookBatch(snapshot: BatchSnapshot, ids: readonly string[], a
 
 function undoBook(before: Book, after: Book, current: Book, action: BookBatchAction): Book | undefined {
   switch (action.kind) {
+    case 'author': return current.author === after.author ? { ...current, author: before.author } : undefined;
+    case 'series': return current.series === after.series ? { ...current, series: before.series } : undefined;
     case 'genre': return current.genre === after.genre ? { ...current, genre: before.genre } : undefined;
     case 'tags': return sameTags(current.tags, after.tags) ? { ...current, tags: before.tags } : undefined;
     case 'favorite': return current.favorite === after.favorite ? { ...current, favorite: before.favorite } : undefined;
