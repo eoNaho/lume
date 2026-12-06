@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import * as Speech from 'expo-speech';
 import { useT } from '@/core/i18n';
 import { events } from '@/core/events';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +8,8 @@ import { edgePad, FLOAT_MARGIN } from '@/ui/layout';
 import type { ReaderTools } from '@/core/module';
 import { usePrefs } from '@/core/prefs';
 import { chunkSpeech } from '@/data/books/speech';
+import { api } from '@/data/server/api';
+import { useServer } from '@/data/server/session';
 import type { Book } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Segmented } from '@/ui/Segmented';
@@ -37,6 +40,20 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
   const [open, setOpen] = useState(false);
   const [timer, setTimer] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [engine, setEngine] = useState<'device' | 'server'>('device');
+  const [voice, setVoice] = useState('');
+  const [voices, setVoices] = useState<Speech.Voice[]>([]);
+  const [serverAvailable, setServerAvailable] = useState(false);
+  const token = useServer((s) => s.token);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void Speech.getAvailableVoicesAsync().then((items) => { if (active) setVoices(items); }).catch(() => { if (active) setVoices([]); });
+    if (token) void api<{ available: boolean }>('/v1/speech').then((v) => { if (active) setServerAvailable(v.available); }).catch(() => { if (active) setServerAvailable(false); });
+    else setServerAvailable(false);
+    return () => { active = false; };
+  }, [open, token]);
 
   // ao sair do leitor (ou trocar de livro) a voz para
   useEffect(() => () => stopSpeaking(), [book.id]);
@@ -45,12 +62,12 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
     const off = events.on('reader:speak', ({ text }) => {
       const chunks = chunkSpeech(text);
       if (!chunks.length) return;
-      startSpeaking(chunks, { language, rate });
+      startSpeaking(chunks, { language, rate, engine, voice, onError: () => toast.show(t('readAloud.voiceFailed')) });
     });
     return () => {
       off();
     };
-  }, [language, rate]);
+  }, [language, rate, engine, voice, t]);
 
   const readAloud = tools?.readAloud;
   if (!readAloud) return null;
@@ -65,7 +82,7 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
         return;
       }
       setOpen(false);
-      startSpeaking(chunks, { language, rate, sleepMin: timer || undefined });
+      startSpeaking(chunks, { language, rate, engine, voice, sleepMin: timer || undefined, onError: () => toast.show(t('readAloud.voiceFailed')) });
     } catch {
       toast.show(t('readAloud.failed'));
     } finally {
@@ -85,28 +102,42 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
       </View>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={t('readAloud.title')}>
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }}>
         <Text variant="small" color="dim">{t('readAloud.body')}</Text>
+
+        <View style={{ gap: 8 }}>
+          <Text variant="label" color="faint">{t('readAloud.source')}</Text>
+          <Segmented width={288} options={[t('readAloud.device'), t('readAloud.server')]} index={engine === 'server' ? 1 : 0} onChange={(i) => setEngine(i ? 'server' : 'device')} />
+          <Text variant="caption" color="dim">{t(engine === 'server' ? (serverAvailable ? 'readAloud.serverHint' : 'readAloud.serverUnavailable') : 'readAloud.footnote')}</Text>
+        </View>
 
         <View style={{ gap: 8 }}>
           <Text variant="label" color="faint">{t('readAloud.speed')}</Text>
           <Segmented width={288} options={RATES.map((r) => `${r}×`)} index={indexOf(RATES, rate)} onChange={(i) => set({ ttsRate: RATES[i] })} />
         </View>
-        <View style={{ gap: 8 }}>
+        {engine === 'device' ? <View style={{ gap: 8 }}>
           <Text variant="label" color="faint">{t('readAloud.voiceLanguage')}</Text>
-          <Segmented width={288} options={LANGS.map((l) => l.label)} index={Math.max(0, LANGS.findIndex((l) => l.id === language))} onChange={(i) => set({ ttsLanguage: LANGS[i].id })} />
-        </View>
+          <Segmented width={288} options={LANGS.map((l) => l.label)} index={Math.max(0, LANGS.findIndex((l) => l.id === language))} onChange={(i) => { setVoice(''); set({ ttsLanguage: LANGS[i].id }); }} />
+        </View> : null}
+        {engine === 'device' ? <View style={{ gap: 8 }}>
+          <Text variant="label" color="faint">{t('readAloud.selectVoice')}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <Button label={t('readAloud.defaultVoice')} variant={!voice ? 'accent' : 'surface'} size="sm" onPress={() => setVoice('')} />
+            {voices.filter((v) => v.language.toLowerCase().startsWith(language.slice(0, 2).toLowerCase())).map((v) => (
+              <Button key={v.identifier} label={`${v.name}${v.quality === 'Enhanced' ? ' ★' : ''}`} variant={voice === v.identifier ? 'accent' : 'surface'} size="sm" onPress={() => setVoice(v.identifier)} />
+            ))}
+          </ScrollView>
+        </View> : null}
         <View style={{ gap: 8 }}>
           <Text variant="label" color="faint">{t('readAloud.autoOff')}</Text>
           <Segmented width={288} options={TIMERS.map((m) => (m ? t('readAloud.minutes', { n: m }) : t('readAloud.off')))} index={indexOf(TIMERS, timer)} onChange={(i) => setTimer(TIMERS[i])} />
         </View>
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label={t(busy ? 'readAloud.preparing' : speaking ? 'readAloud.restart' : 'readAloud.fromHere')} variant="accent" icon="play" onPress={() => void start()} />
+          <Button label={t(busy ? 'readAloud.preparing' : speaking ? 'readAloud.restart' : 'readAloud.fromHere')} variant="accent" icon="play" onPress={engine === 'server' && !serverAvailable ? undefined : () => void start()} />
           {speaking ? <Button label={t('readAloud.stop')} variant="surface" onPress={() => { stopSpeaking(); setOpen(false); }} /> : null}
         </View>
-        <Text variant="caption" color="faint">
-          {t('readAloud.footnote')}
-        </Text>
+        </ScrollView>
       </Sheet>
     </>
   );
