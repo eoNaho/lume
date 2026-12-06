@@ -6,9 +6,9 @@ import { SELECTION_BRIDGE, selectionCss } from './selectionBridge';
 
 /**
  * Página HTML que desenha um PDF com pdf.js dentro da WebView. O pdf.js é embutido (funciona offline).
- * App → página: `__load(base64, pagina)`, `__loadRange(tamanho, pagina)`, `__goto(n)`, `__turn(±1)`.
- * App → página também: `__search(id, texto)`.
- * Página → app: pages, page, toc, search, word, highlight (trecho e âncora) e error.
+ * App → página: `__load(base64, pagina, senha)`, `__loadRange(tamanho, pagina, senha)`, `__goto(n)`, `__turn(±1)`.
+ * App → página também: `__search(id, texto)` e `__pdfPassword(senha)` (resposta da senha de PDF protegido).
+ * Página → app: pages, page, toc, search, word, highlight (trecho e âncora), password e error.
  */
 
 export interface PdfTheme {
@@ -74,6 +74,7 @@ ${PDF_RANGE_JS}
   var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
   var layer=document.getElementById('text'), paint=document.getElementById('marks');
   var pdf=null, cur=1, busy=false, pending=null, curPage=null, curVp=null, zoom=1, crop=false, flow='page';
+  var loading=null, passwordCb=null, passwordCancelled=false;
   var spans=[], marks=[], searchRange=null, textReady=false;
   function post(o){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(o)); }
   // O worker vai como script comum: o pdf.js o usa no modo principal, sem depender de Web Worker/Blob (varia entre WebViews).
@@ -217,24 +218,50 @@ ${PDF_RANGE_JS}
     }).catch(function(e){busy=false;post({t:'error',m:String(e&&e.message||e)});});
   }
 
-  window.__load=function(b64,page){
+  // PDF protegido: o pdf.js pede a senha e o app mostra uma folha para digitar. Sem senha, nada abre.
+  function openDocument(options,page){
+    passwordCancelled=false;
+    loading=pdfjsLib.getDocument(options);
+    loading.onPassword=function(updatePassword,reason){
+      passwordCb=updatePassword;
+      post({t:'password',wrong:reason===2});
+    };
+    loading.promise.then(function(d){
+      loading=null; passwordCb=null;
+      pdf=d; post({t:'pages',n:d.numPages}); show(page||1); loadOutline();
+    }).catch(function(e){
+      if(passwordCancelled) return;
+      post({t:'error',m:String(e&&e.message||e)});
+    });
+  }
+  window.__pdfPassword=function(value){
+    var cb=passwordCb;
+    passwordCb=null;
+    if(value===null){
+      passwordCancelled=true;
+      try{ if(loading) loading.destroy(); }catch(e){}
+      loading=null;
+      return;
+    }
+    if(cb) cb(String(value));
+  };
+  window.__load=function(b64,page,pw){
     try{
       var raw=atob(b64), u=new Uint8Array(raw.length);
       for(var i=0;i<raw.length;i++) u[i]=raw.charCodeAt(i);
-      pdfjsLib.getDocument({data:u}).promise.then(function(d){
-        pdf=d; post({t:'pages',n:d.numPages}); show(page||1); loadOutline();
-      }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
+      var options={data:u};
+      if(pw) options.password=pw;
+      openDocument(options,page);
     }catch(e){post({t:'error',m:String(e&&e.message||e)});}
   };
   // PDF grande: o app entrega as faixas sob demanda. O arquivo não passa inteiro pela ponte.
-  window.__loadRange=function(size,page){
+  window.__loadRange=function(size,page,pw){
     var bridge=lumePdfTransport(size,function(begin,end){
       post({t:'range',b:begin,e:end});
     },${PDF_RANGE_BYTES});
     window.__lumeRange=bridge.receive;
-    pdfjsLib.getDocument(bridge.options).promise.then(function(d){
-      pdf=d; post({t:'pages',n:d.numPages}); show(page||1); loadOutline();
-    }).catch(function(e){post({t:'error',m:String(e&&e.message||e)});});
+    if(pw) bridge.options.password=pw;
+    openDocument(bridge.options,page);
   };
   window.__goto=function(page,text,offset){show(page,text?{text:text,offset:offset}:null);};
   // texto da página atual, para a leitura em voz alta

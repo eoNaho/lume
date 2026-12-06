@@ -267,7 +267,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
 
-  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} book={book} />;
   if (error) return <EngineMessage theme={theme} title={t('reader.engine.epubError')} body={error} />;
   if (!source) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 

@@ -7,6 +7,7 @@ export const filesEn: LocaleDict = {
   'files.importFailed': "Couldn't import",
 
   'files.attach': 'Attach file',
+  'files.searchSources': 'Search sources',
   'files.attaching': 'Attaching…',
   'files.upload': 'Send to server',
   'files.download': 'Download to this device',

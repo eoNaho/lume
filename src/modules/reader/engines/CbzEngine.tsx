@@ -243,7 +243,7 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
     go(x < 0.4 !== rtl ? -1 : 1);
   };
 
-  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} book={book} />;
   if (error && isUnreadableCbr(error)) {
     const native = comicNativeAvailable();
     return (

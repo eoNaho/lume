@@ -35,6 +35,10 @@ test('a página do PDF monta JavaScript válido (ponte com busca e sumário)', (
   assert.match(scripts[2], /window\.__setZoom=/);
   assert.match(scripts[2], /window\.__loadRange=/);
   assert.match(scripts[2], /t:'range'/);
+  assert.match(scripts[2], /window\.__pdfPassword=/);
+  assert.match(scripts[2], /onPassword=/);
+  assert.match(scripts[2], /t:'password'/);
+  assert.match(scripts[2], /window\.__loadRange=function\(size,page,pw\)/);
   assert.match(scripts[2], /window\.__setCrop=/);
   assert.match(scripts[2], /t:'select'/);
   assert.match(scripts[2], /t:'chrome'/);

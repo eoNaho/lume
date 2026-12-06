@@ -7,6 +7,7 @@ export const filesPt = {
   'files.importFailed': 'Não deu para importar',
 
   'files.attach': 'Anexar arquivo',
+  'files.searchSources': 'Procurar nas fontes',
   'files.attaching': 'Anexando…',
   'files.upload': 'Enviar ao servidor',
   'files.download': 'Baixar para este aparelho',

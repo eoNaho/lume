@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
+import { PromptSheet } from '@/ui/PromptSheet';
 import { base64Chunks } from '@/data/books/base64';
 import { buildPdfDocument, isPdfHighlightRange } from '@/data/books/pdfHtml';
 import { sendPdfRange } from '@/data/books/pdfRange';
@@ -15,6 +16,9 @@ import { useBookFile } from './useBookFile';
 const MAX_INLINE = MAX_PDF_INLINE;
 const MAX_FILE = MAX_PDF_FILE;
 
+/** Senhas de PDF lembradas só nesta execução do app (nunca vão para disco nem para o backup). */
+const savedPasswords = new Map<string, string>();
+
 const isDark = (hex: string) => {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
   return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 90;
@@ -26,6 +30,8 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   const fileState = useBookFile(book);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  /** PDF protegido: o pdf.js pediu a senha e a folha está aberta. */
+  const [passwordPrompt, setPasswordPrompt] = useState<{ wrong: boolean } | null>(null);
   const web = useRef<WebViewHandle>(null);
   /** Base64 do arquivo em pedaços (PDFs até MAX_INLINE). Mandados um a um para a WebView. */
   const bytes = useRef<string[] | null>(null);
@@ -131,7 +137,7 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let m: { t: string; n?: number; p?: number; m?: string; id?: number; b?: number; e?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string; r?: unknown; rebase?: boolean };
+      let m: { t: string; n?: number; p?: number; m?: string; id?: number; b?: number; e?: number; items?: { label: string; depth: number; p: number }[]; hits?: { p: number; s: string }[]; q?: string; c?: string; text?: string; r?: unknown; rebase?: boolean; wrong?: boolean };
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -140,8 +146,9 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
       if (m.t === 'ready' && (bytes.current || range.current)) {
         sendHighlights();
         const setup = `window.__setZoom&&window.__setZoom(${pdfZoom});window.__setCrop&&window.__setCrop(${pdfCrop ? 'true' : 'false'});window.__setFlow&&window.__setFlow(${JSON.stringify(pdfScroll ? 'scroll' : 'page')});`;
+        const password = JSON.stringify(savedPasswords.get(book.id) ?? '');
         if (range.current) {
-          web.current?.injectJavaScript(`${setup}window.__loadRange(${rangeSize.current},${currentPage.current});true;`);
+          web.current?.injectJavaScript(`${setup}window.__loadRange(${rangeSize.current},${currentPage.current},${password});true;`);
         } else {
           // vários envios pequenos em vez de uma string de dezenas de MB atravessando a ponte de uma vez
           const parts = bytes.current ?? [];
@@ -151,10 +158,11 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
               web.current?.injectJavaScript(`window.__parts.push(${JSON.stringify(part)});true;`);
               await new Promise((r) => setTimeout(r, 0));
             }
-            web.current?.injectJavaScript(`${setup}window.__load(window.__parts.join(''),${currentPage.current});window.__parts=null;true;`);
+            web.current?.injectJavaScript(`${setup}window.__load(window.__parts.join(''),${currentPage.current},${password});window.__parts=null;true;`);
           })();
         }
-      } else if (m.t === 'range' && typeof m.b === 'number' && typeof m.e === 'number' && range.current) {
+      } else if (m.t === 'password') setPasswordPrompt({ wrong: m.wrong === true });
+      else if (m.t === 'range' && typeof m.b === 'number' && typeof m.e === 'number' && range.current) {
         // o pdf.js pediu [b, e): lê do disco em partes pequenas e entrega pela ponte
         const src = range.current.src;
         void sendPdfRange(src, m.b, m.e, (js) => web.current?.injectJavaScript(js), () => web.current !== null)
@@ -190,7 +198,18 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
   );
   const source = useMemo(() => ({ html, baseUrl: 'about:blank' }), [html]);
 
-  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} bookId={book.id} />;
+  const submitPassword = (value: string) => {
+    savedPasswords.set(book.id, value);
+    setPasswordPrompt(null);
+    web.current?.injectJavaScript(`window.__pdfPassword(${JSON.stringify(value)});true;`);
+  };
+  const cancelPassword = () => {
+    setPasswordPrompt(null);
+    web.current?.injectJavaScript('window.__pdfPassword(null);true;');
+    setError(t('reader.engine.pdfPasswordCancelled'));
+  };
+
+  if (fileState.state === 'missing') return <MissingFileMessage theme={theme} book={book} />;
   if (error) return <EngineMessage theme={theme} title={t('reader.engine.pdfError')} body={error} />;
   if (!ready) return <EngineMessage theme={theme} title={t('reader.opening')} busy />;
 
@@ -207,6 +226,17 @@ export function PdfEngine({ book, theme, initialPage, onPage, onWord, onSelect, 
         overScrollMode="never"
         style={{ flex: 1, backgroundColor: theme.bg }}
         containerStyle={{ backgroundColor: theme.bg }}
+      />
+      <PromptSheet
+        open={!!passwordPrompt}
+        title={t(passwordPrompt?.wrong ? 'reader.engine.pdfPasswordWrong' : 'reader.engine.pdfPasswordTitle')}
+        message={t('reader.engine.pdfPasswordBody')}
+        placeholder={t('reader.engine.pdfPasswordPlaceholder')}
+        confirmLabel={t('common.open')}
+        secureTextEntry
+        maxLength={128}
+        onSubmit={submitPassword}
+        onClose={cancelPassword}
       />
     </View>
   );

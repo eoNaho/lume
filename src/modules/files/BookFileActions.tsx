@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useT } from '@/core/i18n';
+import { useNav } from '@/core/routes';
 import { attachBookFile, deleteFromServer, downloadBook, hasLocalFile, localFileOf, removeLocalFile, uploadBook, useRemoteFiles } from '@/data/server/files';
 import { checkLibraryFile, downloadCatalogBook, libraryKey } from '@/data/server/library';
 import { useServer } from '@/data/server/session';
@@ -16,6 +17,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 export function BookFileActions({ book }: { book: Book }) {
   const { c } = useTheme();
   const t = useT();
+  const nav = useNav();
   const token = useServer((s) => s.token);
   const remote = useRemoteFiles((s) => s.files[book.id]);
   const progress = useRemoteFiles((s) => s.busy[book.id] ?? (book.libraryId ? s.busy[libraryKey(book.libraryId)] : undefined));
@@ -74,11 +76,20 @@ export function BookFileActions({ book }: { book: Book }) {
       </View>
 
       {!local && !remote && !inCatalog ? (
-        <Button label={attaching ? t('files.attaching') : t('files.attach')} variant="accent"
-          onPress={attaching ? undefined : () => {
-            setAttaching(true);
-            void run(async () => { await attachBookFile(book.id); }).finally(() => setAttaching(false));
-          }} />
+        <View style={{ gap: 8 }}>
+          <Button label={attaching ? t('files.attaching') : t('files.attach')} variant="accent"
+            onPress={attaching ? undefined : () => {
+              setAttaching(true);
+              void run(async () => { await attachBookFile(book.id); }).finally(() => setAttaching(false));
+            }} />
+          {token ? (
+            <Button
+              label={t('files.searchSources')}
+              variant="ghost"
+              onPress={() => nav.navigate('ServerLibrary', { query: [book.title, book.author].filter(Boolean).join(' '), tab: 'sources' })}
+            />
+          ) : null}
+        </View>
       ) : null}
       {token ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
