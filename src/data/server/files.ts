@@ -6,13 +6,16 @@ import { isLoggedIn } from './session';
 import { docStore } from '../docStore';
 import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
+import { logFailure } from '@/core/diagnostics';
 import { events } from '@/core/events';
+import { fillComicMetadata } from '../books/comicFill';
 import { findDuplicate } from '../books/duplicates';
 import { audioBookFields, readMetadata, readTrackTags, thumbnail } from '../books/metadata';
 import { AUDIO_EXTS, audioProgress, commonTitle, isAudioExt, naturalCompare, totalDuration, trackTitle } from '@/domain/audiobook';
 import { titleFromFilename } from '../books/names';
 import { nameFromUri, sniffFormat, type Sniffed } from '../books/sniff';
 import { comicNativeAvailable, extractComicToCbz, isUnreadableComic } from '../books/comicArchive';
+import { MOBI_EXTS, mobiToEpub } from '../books/mobi';
 import type { AudioTrack, Book, BookFormat } from '@/domain/types';
 import { booksSnapshot } from '@/domain/books';
 
@@ -55,8 +58,14 @@ export async function refreshRemoteFiles() {
   useRemoteFiles.setState({ files: Object.fromEntries(r.files.map((f) => [f.bookId, f])), loaded: true });
 }
 
+const MOBI_SET: ReadonlySet<string> = new Set(MOBI_EXTS);
+const isMobiName = (name: string) => MOBI_SET.has(extOf(name));
+/** Nome com que um MOBI/AZW é guardado: EPUB, porque é isso que o arquivo passa a ser no aparelho. */
+const epubName = (name: string) => name.replace(/\.[^.]+$/, '') + '.epub';
+
 const EXT_FORMAT: Record<string, BookFormat> = {
   epub: 'epub', pdf: 'pdf', cbz: 'cbz', cbr: 'cbz', cbt: 'cbz', cb7: 'cbz', txt: 'txt',
+  ...Object.fromEntries(MOBI_EXTS.map((ext) => [ext, 'epub' as const])),
   ...Object.fromEntries(AUDIO_EXTS.map((ext) => [ext, 'audio' as const])),
 };
 export const SUPPORTED_EXTS = Object.keys(EXT_FORMAT);
@@ -108,10 +117,15 @@ export interface ImportResult {
 }
 
 /** Cria o livro a partir de um arquivo já escolhido: guarda a cópia no aparelho e grava na estante. */
-async function importAsset(asset: Incoming, format: BookFormat, ext: string): Promise<Book> {
+async function importAsset(asset: Incoming, format: BookFormat, ext: string, fromMobi = false): Promise<Book> {
   const id = uid('bk');
   const dest = new File(booksDir(), `${id}.${ext}`);
-  await new File(asset.uri).copy(dest);
+  if (fromMobi) {
+    // MOBI/AZW entra convertido: a estante e o leitor só conhecem EPUB
+    await dest.write(mobiToEpub(new Uint8Array(await new File(asset.uri).arrayBuffer())));
+  } else {
+    await new File(asset.uri).copy(dest);
+  }
 
   const meta = await readMetadata(dest, format);
   const [bg, fg] = COVERS[Math.floor(Math.random() * COVERS.length)];
@@ -127,8 +141,8 @@ async function importAsset(asset: Incoming, format: BookFormat, ext: string): Pr
     description: '',
     cover: { bg, fg, shape: SHAPES[Math.floor(Math.random() * SHAPES.length)] },
     format,
-    uri: asset.name, // só o nome original; o caminho real é calculado por aparelho
-    size: asset.size ?? undefined,
+    uri: fromMobi ? epubName(asset.name) : asset.name, // só o nome original; o caminho real é calculado por aparelho
+    size: fromMobi ? dest.size : (asset.size ?? undefined),
     addedAt: Date.now(),
     ...(meta.audio ? { audio: meta.audio, genre: 'Audiolivros' } : {}),
     ...(meta.genre ? { genre: meta.genre.slice(0, 40) } : {}),
@@ -150,15 +164,18 @@ type Incoming = { uri: string; name: string; size?: number | null };
 async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffed | null) {
   try {
     const byName = EXT_FORMAT[extOf(asset.name)];
-    const kind = sniffed ?? (byName ? { format: byName, ext: extOf(asset.name) } : null);
-    if (!kind) throw new Error('Formato não suportado. Use EPUB, PDF, CBZ, CBR, CBT, CB7, TXT ou áudio (M4B, MP3...).');
-    const dup = findDuplicate(booksSnapshot(), asset.name, asset.size ?? undefined);
+    const fromMobi = isMobiName(asset.name) || sniffed?.mobi === true;
+    const kind = sniffed ?? (byName ? { format: byName, ext: fromMobi ? 'epub' : extOf(asset.name) } : null);
+    if (!kind) throw new Error('Formato não suportado. Use EPUB, MOBI, AZW, PDF, CBZ, CBR, CBT, CB7, TXT ou áudio (M4B, MP3...).');
+    // MOBI chega com um tamanho e sai convertido com outro: o nome convertido é o que identifica o repetido
+    const dup = findDuplicate(booksSnapshot(), fromMobi ? epubName(asset.name) : asset.name, fromMobi ? undefined : asset.size ?? undefined);
     if (dup) {
       // o livro pode ter chegado por backup ou sincronização, sem o arquivo neste aparelho: o caminho é por aparelho
       // e não sincroniza, então escolher o mesmo arquivo de novo reconecta em vez de recusar como repetido
       const dest = localFileOf(dup);
       if (dest && !dest.exists) {
-        await new File(asset.uri).copy(dest);
+        if (fromMobi) await dest.write(mobiToEpub(new Uint8Array(await new File(asset.uri).arrayBuffer())));
+        else await new File(asset.uri).copy(dest);
         events.emit('book:file-changed', { bookId: dup.id });
         result.restored.push(asset.name);
       } else {
@@ -166,7 +183,7 @@ async function importOne(asset: Incoming, result: ImportResult, sniffed?: Sniffe
       }
       return;
     }
-    result.added.push(await importAsset(asset, kind.format, kind.ext));
+    result.added.push(await importAsset(asset, kind.format, kind.ext, fromMobi));
   } catch (e) {
     result.failed.push({ name: asset.name, error: e instanceof Error ? e.message : String(e) });
   }
@@ -322,11 +339,12 @@ export async function attachBookFile(bookId: string): Promise<boolean> {
     const book = docStore.get<Book>(COLL.books, bookId);
     if (!book) throw new Error('Este livro não está mais na estante.');
     if (hasLocalFile(book)) throw new Error('Este livro já tem um arquivo neste aparelho.');
-    const original = extOf(asset.name) === kind.ext ? asset.name : `${asset.name}.${kind.ext}`;
+    const original = kind.mobi ? epubName(asset.name) : extOf(asset.name) === kind.ext ? asset.name : `${asset.name}.${kind.ext}`;
     destination = new File(booksDir(), `${book.id}.${kind.ext}`);
     if (destination.exists) throw new Error('Este livro já tem um arquivo neste aparelho.');
-    await cache.copy(destination);
     copied = true;
+    if (kind.mobi) await destination.write(mobiToEpub(new Uint8Array(await cache.arrayBuffer())));
+    else await cache.copy(destination);
     const metadata = await readMetadata(destination, kind.format);
     const current = docStore.get<Book>(COLL.books, bookId);
     if (!current) throw new Error('Este livro foi removido da estante.');
@@ -337,7 +355,10 @@ export async function attachBookFile(bookId: string): Promise<boolean> {
     events.emit('book:file-changed', { bookId });
     return true;
   } catch (error) {
-    if (copied && destination) dropTemp(destination.uri);
+    if (copied && destination) {
+      try { if (destination.exists) destination.delete(); }
+      catch (cleanupError) { logFailure('limpar arquivo anexado incompleto')(cleanupError); }
+    }
     throw error;
   } finally {
     dropTemp(cache.uri);
@@ -428,6 +449,22 @@ export async function downloadBook(book: Book) {
 export const isUnreadableCbr = isUnreadableComic;
 
 /**
+ * Depois que o CBR/CB7 vira CBZ, o ComicInfo.xml finalmente pode ser lido. Completa série, número, sinopse,
+ * tags e capa sem apagar o que a pessoa já editou (veja `fillComicMetadata`).
+ */
+async function completeComicMetadata(book: Book, file: File) {
+  try {
+    const metadata = await readMetadata(file, 'cbz');
+    const current = docStore.get<Book>(COLL.books, book.id);
+    if (!current || current.uri !== book.uri) return;
+    const patch = fillComicMetadata(current, metadata);
+    if (Object.keys(patch).length) await docStore.put(COLL.books, { ...current, ...patch });
+  } catch (error) {
+    logFailure('metadados do quadrinho')(error);
+  }
+}
+
+/**
  * CBR/CB7 → CBZ neste aparelho (módulo nativo). Troca o arquivo local; o original some depois que o CBZ chegou.
  * Devolve false se este build não tiver o módulo (Expo Go).
  */
@@ -442,9 +479,11 @@ export async function convertComicOnDevice(book: Book): Promise<boolean> {
     const current = docStore.get<Book>(COLL.books, book.id);
     if (!current) throw new Error('Este livro foi removido da estante.');
     const uri = (current.uri ?? 'quadrinho.cbr').replace(/\.[^.]+$/, '') + '.cbz';
-    await docStore.put(COLL.books, { ...current, uri, size: dest.size, format: 'cbz' });
+    const converted: Book = { ...current, uri, size: dest.size, format: 'cbz' };
+    await docStore.put(COLL.books, converted);
     if (src.uri !== dest.uri && src.exists) src.delete();
     events.emit('book:file-changed', { bookId: book.id });
+    await completeComicMetadata(converted, dest);
     return true;
   } finally {
     setBusy(book.id, null);
@@ -488,9 +527,11 @@ export async function convertCbrOnServer(book: Book): Promise<void> {
     const current = docStore.get<Book>(COLL.books, book.id);
     if (!current) throw new Error('Este livro foi removido da estante.');
     const uri = (current.uri ?? 'quadrinho.cbr').replace(/\.[^.]+$/, '') + '.cbz';
-    await docStore.put(COLL.books, { ...current, uri, size: dest.size, format: 'cbz' });
+    const converted: Book = { ...current, uri, size: dest.size, format: 'cbz' };
+    await docStore.put(COLL.books, converted);
     if (src.uri !== dest.uri && src.exists) src.delete();
     events.emit('book:file-changed', { bookId: book.id });
+    await completeComicMetadata(converted, dest);
   } finally {
     setBusy(book.id, null);
   }

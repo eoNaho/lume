@@ -1,4 +1,5 @@
 import type { BookFormat } from '@/domain/types';
+import { looksLikeMobi } from './mobi';
 import { looksLikeTar } from './tar';
 
 /**
@@ -11,6 +12,8 @@ export interface Sniffed {
   format: BookFormat;
   /** Extensão com que o arquivo é guardado. */
   ext: string;
+  /** O conteúdo é MOBI/AZW: na importação ele vira EPUB antes de entrar na estante. */
+  mobi?: boolean;
 }
 
 const EXT: Record<string, Sniffed> = {
@@ -21,6 +24,11 @@ const EXT: Record<string, Sniffed> = {
   cbt: { format: 'cbz', ext: 'cbt' },
   cb7: { format: 'cbz', ext: 'cb7' },
   txt: { format: 'txt', ext: 'txt' },
+  // MOBI/AZW viram EPUB na importação (conversão no aparelho); o nome guardado já sai com .epub
+  mobi: { format: 'epub', ext: 'epub', mobi: true },
+  azw: { format: 'epub', ext: 'epub', mobi: true },
+  azw3: { format: 'epub', ext: 'epub', mobi: true },
+  prc: { format: 'epub', ext: 'epub', mobi: true },
   ...Object.fromEntries(['m4b', 'm4a', 'mp3', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav'].map((ext) => [ext, { format: 'audio' as const, ext }])),
 };
 
@@ -38,6 +46,7 @@ export function sniffFormat(name: string, head: Uint8Array): Sniffed | null {
     return EXT.cb7;
   }
   if (looksLikeTar(head)) return EXT.cbt;
+  if (looksLikeMobi(head)) return { ...EXT.mobi, mobi: true };
   // áudio: MP4 (ftyp M4B/M4A), MP3 (ID3 ou quadro MPEG), Ogg, FLAC e WAV
   if (ascii(head, 4, 8) === 'ftyp') return /^M4B/.test(ascii(head, 8, 12)) ? EXT.m4b : EXT.m4a;
   if (ascii(head, 0, 3) === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) return EXT.mp3;

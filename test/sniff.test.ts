@@ -48,6 +48,15 @@ test('arquivo desconhecido devolve null', () => {
   assert.equal(sniffFormat('1234', bytes('MZ\x90\0')), null);
 });
 
+test('MOBI/AZW: entram como EPUB, pelo nome e pelo conteúdo', () => {
+  assert.deepEqual(sniffFormat('livro.mobi', bytes('')), { format: 'epub', ext: 'epub', mobi: true });
+  assert.deepEqual(sniffFormat('livro.AZW3', bytes('')), { format: 'epub', ext: 'epub', mobi: true });
+  const head = new Uint8Array(100);
+  head.set(bytes('main'), 0);
+  head.set(bytes('BOOKMOBI'), 60);
+  assert.deepEqual(sniffFormat('1234', head), { format: 'epub', ext: 'epub', mobi: true });
+});
+
 test('nameFromUri', () => {
   assert.equal(nameFromUri('file:///sdcard/Download/Meu%20Livro.epub'), 'Meu Livro.epub');
   assert.equal(nameFromUri('content://x/document/primary%3ADownload%2Flivro.pdf'), 'livro.pdf');
