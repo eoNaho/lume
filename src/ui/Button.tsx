@@ -51,7 +51,7 @@ export function Button({ label, onPress, variant = 'surface', size = 'md', icon,
       ]}
     >
       {icon ? <Icon name={icon} size={size === 'lg' ? 20 : 17} color={fg} filled={icon === 'play'} /> : null}
-      <Text variant="body" weight={700} size={size === 'lg' ? 15 : 13} color={fg} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, flexGrow: 1, textAlign: 'center' }}>
+      <Text variant="body" weight={700} size={size === 'lg' ? 15 : 13} color={fg} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, textAlign: 'center' }}>
         {label}
       </Text>
     </PressableScale>

@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, FlatList, ScrollView, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
-import Animated from 'react-native-reanimated';
 import { useLocale, useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
@@ -16,7 +15,6 @@ import { canMoveCollection, collectionPath, collectionsUnder } from '@/domain/co
 import type { Book, Collection, Note } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
-import { CoverFx } from '@/ui/CoverFx';
 import { PressableScale } from '@/ui/Pressable';
 import { PromptSheet } from '@/ui/PromptSheet';
 import { Reveal, Screen } from '@/ui/Screen';
@@ -24,7 +22,6 @@ import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
-import { FlipIn, slideIn } from '@/ui/motion';
 import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
 import { Book3D } from '@/visual-engine/renderers/Book3D';
 import { BookSpine } from '@/visual-engine/renderers/BookSpine';
@@ -37,12 +34,6 @@ declare module '@/core/routes' {
   interface RouteMap {
     Collections: { collectionId?: string; mode?: 'collections' };
   }
-}
-
-interface Spine {
-  book: Book;
-  pos: number;
-  dist: number;
 }
 
 function ShelfGroupCard({
@@ -114,7 +105,6 @@ export function CollectionsScreen() {
   const t = useT();
   const locale = useLocale();
   const { c, accent, isLight } = useTheme();
-  const coverEffect = usePrefs((s) => s.prefs.coverEffect);
   const params = useRoute<RouteProp<RouteMap, 'Collections'>>().params;
   const books = useBooks();
   const cols = useDocs<Collection>(COLL.collections);
@@ -124,6 +114,8 @@ export function CollectionsScreen() {
   const [chip, setChip] = useState(0);
   const [collectionId, setCollectionId] = useState(params?.collectionId);
   const [focus, setFocus] = useState(0);
+  const [shelfWidth, setShelfWidth] = useState(0);
+  const shelfRef = useRef<FlatList<Book>>(null);
   const [prompt, setPrompt] = useState<'new' | 'rename' | null>(null);
   const [moving, setMoving] = useState(false);
   const [autoKind, setAutoKind] = useState<AutoCollectionKind>();
@@ -172,12 +164,9 @@ export function CollectionsScreen() {
   const fp = Math.min(focus, Math.max(n - 1, 0));
   const featured = list[fp];
 
-  const rightN = Math.min(3, Math.ceil(Math.max(n - 1, 0) / 2));
-  const leftN = Math.min(3, Math.max(n - 1, 0) - rightN);
-  const left: Spine[] = [];
-  const right: Spine[] = [];
-  for (let k = leftN; k >= 1; k--) left.push({ book: list[(fp - k + n) % n], pos: (fp - k + n) % n, dist: k });
-  for (let k = 1; k <= rightN; k++) right.push({ book: list[(fp + k) % n], pos: (fp + k) % n, dist: k });
+  useEffect(() => {
+    if (shelfWidth > 0 && n > 0) shelfRef.current?.scrollToOffset({ offset: fp * shelfWidth, animated: false });
+  }, [fp, shelfWidth, n, mode, chip, selected?.id, autoId]);
 
   const change = (nextMode: number) => {
     setMode(nextMode);
@@ -228,19 +217,6 @@ export function CollectionsScreen() {
     : mode === 0
       ? t('collections.readInYear', { year: new Date(featured.finishedAt!).getFullYear() })
       : `${featured.author} · ${t('collections.booksInCollection', { n })}`;
-
-  const renderSpine = (s: Spine, side: -1 | 1) => {
-    const spineSpec = buildBookSpineSpec(toVisualBook(s.book), { minHeight: 190, maxHeight: 232 });
-    return (
-      <Animated.View key={s.book.id} entering={slideIn(side * 50, 50 + s.dist * 45)}>
-        <BookSpine
-          spec={spineSpec}
-          compact
-          onPress={() => setFocus(s.pos)}
-        />
-      </Animated.View>
-    );
-  };
 
   return (
     <Screen glow="right">
@@ -420,34 +396,21 @@ export function CollectionsScreen() {
         </Text>
       ) : (
         <>
-          {/* `key` remonta a fileira inteira, e com isso todas as entradas animadas rodam de novo. */}
-          <View style={{ marginTop: 8 }}>
-            <View
-              key={`${mode}-${mode === 0 ? chip : selected?.id}-${fp}`}
-              style={{ height: 266, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 7 }}
-            >
-              {left.map((s) => renderSpine(s, -1))}
-              <View style={{ width: 156, height: 234, marginHorizontal: 14, marginBottom: 4 }}>
-                <View
-                  pointerEvents="none"
-                  style={{ position: 'absolute', inset: 0, backgroundColor: accent, borderRadius: 8, transform: [{ translateX: 16 }, { rotate: '4deg' }], overflow: 'hidden' }}
-                >
-                  <CoverFx effect={coverEffect} seed={`${featured.id}-sleeve`} width={156} height={234} radius={8} />
-                </View>
-                <View
-                  pointerEvents="none"
-                  style={{ position: 'absolute', inset: 0, backgroundColor: c.surface3, borderRadius: 8, transform: [{ translateX: 8 }, { rotate: '2deg' }], overflow: 'hidden' }}
-                >
-                  <CoverFx effect={coverEffect} seed={`${featured.id}-back`} width={156} height={234} radius={8} />
-                </View>
-                <FlipIn>
-                  <View style={{ marginLeft: -18, marginTop: -14 }}>
-                    <Book3D book={toVisualBook(featured)} width={148} rotationDeg={4} interactive />
-                  </View>
-                </FlipIn>
-              </View>
-              {right.map((s) => renderSpine(s, 1))}
-            </View>
+          <View style={{ marginTop: 8 }} onLayout={(event) => setShelfWidth(Math.round(event.nativeEvent.layout.width))}>
+            {shelfWidth > 0 ? <FlatList
+              key={`${mode}-${mode === 0 ? chip : selected?.id ?? autoId ?? ''}`}
+              ref={shelfRef}
+              horizontal
+              pagingEnabled
+              data={list}
+              keyExtractor={(item) => item.id}
+              showsHorizontalScrollIndicator={false}
+              getItemLayout={(_, index) => ({ length: shelfWidth, offset: shelfWidth * index, index })}
+              onMomentumScrollEnd={(event) => setFocus(Math.max(0, Math.min(n - 1, Math.round(event.nativeEvent.contentOffset.x / shelfWidth))))}
+              renderItem={({ item }) => <View style={{ width: shelfWidth, height: 266, alignItems: 'center', justifyContent: 'flex-end' }}>
+                <Book3D book={toVisualBook(item)} width={148} rotationDeg={4} />
+              </View>}
+            /> : null}
             <View style={{ marginTop: -6 }}>
               <ShelfLedge color={accent} height={13} isLight={isLight} />
             </View>
@@ -476,14 +439,15 @@ export function CollectionsScreen() {
           </Reveal>
 
           <Reveal i={5} style={{ marginTop: 18 }}>
-            <Button label={t('collections.viewBook')} variant="accent" size="lg" onPress={() => nav.navigate('BookDetail', { bookId: featured.id })} />
+            <Button label={t('collections.viewBook')} variant="accent" size="lg" style={{ minWidth: 180, alignSelf: 'center' }} onPress={() => nav.navigate('BookDetail', { bookId: featured.id })} />
           </Reveal>
 
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
-            <Button label={t('collections.previous')} onPress={() => setFocus((fp - 1 + n) % n)} />
-            <Text variant="small" color="faint">{fp + 1} / {n}</Text>
-            <Button label={t('collections.next')} onPress={() => setFocus((fp + 1) % n)} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 20 }}>
+            <Button label={t('collections.previous')} style={{ flexShrink: 1 }} onPress={() => setFocus((fp - 1 + n) % n)} />
+            <Text variant="small" color="faint" style={{ flexShrink: 0 }}>{fp + 1} / {n}</Text>
+            <Button label={t('collections.next')} style={{ flexShrink: 1 }} onPress={() => setFocus((fp + 1) % n)} />
           </View>
+          {n > 1 ? <Text variant="caption" color="dim" align="center" style={{ marginTop: 8 }}>{t('collections.swipeBooks')}</Text> : null}
         </>
       )}
 

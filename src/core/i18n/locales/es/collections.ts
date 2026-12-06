@@ -25,6 +25,7 @@ export const collectionsEs: LocaleDict = {
   'collections.stat.rating': 'Nota',
   'collections.stat.notes': 'Notas',
   'collections.viewBook': 'Ver libro',
+  'collections.swipeBooks': 'Desliza la portada para cambiar de libro.',
   'collections.previous': '← anterior',
   'collections.next': 'siguiente →',
   'collections.renameTitle': 'Renombrar colección',

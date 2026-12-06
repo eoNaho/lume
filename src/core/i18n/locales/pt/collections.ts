@@ -25,6 +25,7 @@ export const collectionsPt = {
   'collections.stat.rating': 'Nota',
   'collections.stat.notes': 'Notas',
   'collections.viewBook': 'Ver livro',
+  'collections.swipeBooks': 'Deslize a capa para trocar de livro.',
   'collections.previous': '← anterior',
   'collections.next': 'próximo →',
   'collections.renameTitle': 'Renomear coleção',
