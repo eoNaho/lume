@@ -2,6 +2,23 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.7 · 2026-12-06
+
+### Novidades
+
+- **leitor:** Solicita senha de PDF e ajuda a localizar arquivos
+- **arquivos:** Converte MOBI offline e recupera metadados de quadrinhos
+- **busca:** Indexa arquivos grandes em partes
+
+### Correções
+
+- **colecoes:** Permite deslizar entre livros e corrige botoes
+- **inicializacao:** Aguarda desbloqueio do banco
+
+### Outras mudanças
+
+- **e2e:** Amplia cobertura da estante e dos ajustes
+
 ## 0.2.6 · 2026-12-05
 
 ### Correções
