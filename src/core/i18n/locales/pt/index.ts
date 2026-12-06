@@ -32,6 +32,7 @@ import { firstStepsPt } from './firstSteps';
 import { widgetPt } from './widget';
 import { audiobookPt } from './audiobook';
 import { opdsPt } from './opds';
+import { organizerPt } from './organizer';
 
 /** Dicionário pt. Uma chave por mensagem, com o domínio no nome. */
 export const pt = {
@@ -69,4 +70,5 @@ export const pt = {
   ...widgetPt,
   ...audiobookPt,
   ...opdsPt,
+  ...organizerPt,
 };

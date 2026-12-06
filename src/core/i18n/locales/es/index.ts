@@ -32,6 +32,7 @@ import { firstStepsEs } from './firstSteps';
 import { widgetEs } from './widget';
 import { audiobookEs } from './audiobook';
 import { opdsEs } from './opds';
+import { organizerEs } from './organizer';
 
 /** Dicionário es. Uma chave por mensagem, com o domínio no nome. */
 export const es = {
@@ -69,4 +70,5 @@ export const es = {
   ...widgetEs,
   ...audiobookEs,
   ...opdsEs,
+  ...organizerEs,
 };

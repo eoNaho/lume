@@ -32,6 +32,7 @@ import pdfCovers from './pdf-covers';
 import audiobook from './audiobook';
 import audiobookshelf from './audiobookshelf';
 import opdsClient from './opds-client';
+import organizador from './organizador';
 
 /**
  * LISTA DE MÓDULOS DO APP.
@@ -72,4 +73,5 @@ export const modules: LumeModule[] = [
   audiobook,
   audiobookshelf,
   opdsClient,
+  organizador,
 ];
