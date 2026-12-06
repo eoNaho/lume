@@ -17,7 +17,7 @@ export const searchEs = {
   'search.indexingShort': ({ done, total }) => `Indexando libros · ${done} de ${total}`,
   'search.indexReady': ({ done, total, skipped }) => `${done} de ${total} en el índice de este dispositivo${Number(skipped) ? ` · ${skipped} sin texto en el índice` : ''}`,
   'search.updateError': 'No se pudo actualizar el índice.',
-  'search.pdfHint': 'La búsqueda en PDF usa el texto del documento. Los PDF que solo contienen imágenes no tienen pasajes que se puedan buscar.',
+  'search.pdfHint': 'La búsqueda en PDF usa el texto del documento. Los PDF que solo contienen imágenes o tienen contraseña no tienen pasajes que se puedan buscar.',
   'search.indexNow': 'Indexar ahora',
   'search.empty.query': 'Escribe al menos dos letras para buscar.',
   'search.empty.searching': 'Buscando…',

@@ -3,9 +3,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import { buildDocument, openPassageScript } from '../src/data/books/epubRender';
-import { chunkText, epubSearchChunks, matchExpression, pdfSearchChunks, SEARCH_RESULTS, SEARCH_SCHEMA, snippetMark, supportsLibrarySearch, txtSearchChunks } from '../src/data/books/librarySearch';
+import { chunkText, epubSearchChunks, matchExpression, pdfSearchChunks, SEARCH_RESULTS, SEARCH_SCHEMA, snippetMark, supportsLibrarySearch, txtFileSearchChunks, txtSearchChunks } from '../src/data/books/librarySearch';
 import { buildPdfExtractionDocument } from '../src/data/books/pdfExtractionHtml';
 import { PDF_RANGE_BYTES, PDF_RANGE_JS, sendPdfRange, validPdfRange } from '../src/data/books/pdfRange';
+import { decodeTextBlock, detectTextStream } from '../src/data/books/txt';
 import { ZipFile } from '../src/data/books/zip';
 import { readerThemes } from '../src/theme/tokens';
 
@@ -81,6 +82,51 @@ test('TXT reaproveita a decodificação do leitor e indexa frases entre linhas',
   assert.deepEqual([...txtSearchChunks(Buffer.from(' \r\n '))], []);
   assert.equal(supportsLibrarySearch('txt'), true);
   assert.equal(supportsLibrarySearch('cbz'), false);
+});
+
+test('TXT grande é lido por partes, sem perder caractere cortado entre pedaços', async () => {
+  const raw = Buffer.from('\uFEFFCapítulo ação\r\n\r\n' + 'Ação heroica com coração e pão. '.repeat(200), 'utf8');
+  const src = {
+    size: raw.length,
+    read: async (offset: number, length: number) => raw.subarray(offset, offset + length),
+  };
+  const info = detectTextStream(raw.subarray(0, 64));
+  assert.equal(info.encoding, 'utf8');
+  assert.equal(info.skip, 3);
+
+  // pedaços pequenos cortam acentos no meio de propósito
+  const chunks = [];
+  for await (const batch of txtFileSearchChunks(src, 64)) chunks.push(...batch);
+  assert.ok(chunks.length > 1);
+  const all = chunks.map(({ text }) => text).join(' ');
+  assert.ok(!all.includes('\uFFFD'));
+  assert.match(all, /Capítulo ação/);
+  assert.match(all, /coração/);
+  let reconstructed = '';
+  for (const chunk of chunks) reconstructed += chunk.text.slice(Math.max(0, reconstructed.length - chunk.start));
+  assert.equal((reconstructed.match(/Ação heroica/g) ?? []).length, 200);
+  assert.ok(chunks.at(-1)!.page >= chunks[0].page);
+});
+
+test('TXT em blocos encontra uma frase que cruza o limite de leitura', async () => {
+  const bytes = Buffer.from('antes palavras especiais depois', 'utf8');
+  const source = { size: bytes.length, read: async (offset: number, size: number) => bytes.subarray(offset, offset + size) };
+  const chunks = [];
+  for await (const batch of txtFileSearchChunks(source, 10)) chunks.push(...batch);
+  assert.ok(chunks.some(({ text }) => text.includes('palavras especiais')));
+  await assert.rejects(async () => { for await (const _ of txtFileSearchChunks(source, 0)) { /* valida o tamanho */ } }, RangeError);
+});
+
+test('TXT em UTF-16 e Windows-1252 também é indexado por partes', async () => {
+  const utf16 = Buffer.from('\uFEFFEra uma vez', 'utf16le');
+  const source = (raw: Buffer) => ({ size: raw.length, read: async (o: number, l: number) => raw.subarray(o, o + l) });
+  const utf16Chunks = [];
+  for await (const batch of txtFileSearchChunks(source(utf16), 3)) utf16Chunks.push(...batch);
+  assert.equal(utf16Chunks.map(({ text }) => text).join(' '), 'Era uma vez');
+
+  const latin = Buffer.from('Ação e coração', 'latin1'); // sem UTF-8 válido: cai no Windows-1252
+  assert.equal(detectTextStream(latin).encoding, 'cp1252');
+  assert.equal(decodeTextBlock('cp1252', latin).text, 'Ação e coração');
 });
 
 test('abrir passagem usa a posição estimada como alternativa e protege o script injetado', () => {

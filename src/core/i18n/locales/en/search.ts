@@ -18,7 +18,7 @@ export const searchEn: LocaleDict = {
   'search.indexingShort': ({ done, total }) => `Indexing books · ${done} of ${total}`,
   'search.indexReady': ({ done, total, skipped }) => `${done} of ${total} in this device’s index${Number(skipped) ? ` · ${skipped} without indexed text` : ''}`,
   'search.updateError': 'Could not update the index.',
-  'search.pdfHint': 'PDF search uses the document text. Image-only PDFs do not contain searchable passages.',
+  'search.pdfHint': 'PDF search uses the document text. Image-only or password-protected PDFs have no searchable passages.',
   'search.indexNow': 'Index now',
 
   'search.empty.query': 'Type at least two letters to search.',

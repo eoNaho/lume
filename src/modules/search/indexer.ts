@@ -3,11 +3,11 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { create } from 'zustand';
 import { events } from '@/core/events';
 import {
-  epubSearchChunks, matchExpression, MAX_INDEXED_PDF_BYTES, MAX_INDEXED_TXT_BYTES, pdfSearchChunks,
-  SEARCH_RESULTS, SEARCH_SCHEMA, supportsLibrarySearch, txtSearchChunks,
+  epubSearchChunks, matchExpression, pdfSearchChunks,
+  SEARCH_RESULTS, SEARCH_SCHEMA, supportsLibrarySearch, txtFileSearchChunks,
   type SearchChunk, type SearchHit,
 } from '@/data/books/librarySearch';
-import { openZipFile } from '@/data/books/source';
+import { fileSource, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
 import { localFileOf, useRemoteFiles } from '@/data/server/files';
 import { COLL } from '@/domain/actions';
@@ -53,14 +53,24 @@ async function removeEntry(db: SQLiteDatabase, id: string) {
   await db.runAsync('DELETE FROM indexed_books WHERE id = ?', id);
 }
 
+async function* txtFileBatches(file: ReturnType<typeof localFileOf>) {
+  const { src, close } = fileSource(file);
+  try {
+    yield* txtFileSearchChunks(src);
+  } finally {
+    close();
+  }
+}
+
 async function indexBook(db: SQLiteDatabase, book: Book, file: ReturnType<typeof localFileOf>, fingerprint: string) {
   let count = 0;
   let handle: Awaited<ReturnType<typeof openZipFile>> | undefined;
   try {
     let batches: AsyncIterable<SearchChunk[]> | Iterable<SearchChunk[]> = [];
-    if (book.format === 'txt' && file.size <= MAX_INDEXED_TXT_BYTES) {
-      batches = txtSearchChunks(new Uint8Array(await file.arrayBuffer()));
-    } else if (book.format === 'pdf' && file.size > 0 && file.size <= MAX_INDEXED_PDF_BYTES) {
+    if (book.format === 'txt') {
+      // lido aos pedaços: um TXT de centenas de MB não precisa caber inteiro na memória para entrar na busca
+      batches = txtFileBatches(file);
+    } else if (book.format === 'pdf' && file.size > 0) {
       batches = pdfSearchChunks(extractPdfPages(file));
     } else if (book.format === 'epub') {
       handle = await openZipFile(file);

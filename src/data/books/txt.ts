@@ -48,6 +48,15 @@ function decodeUtf8(b: Uint8Array): string | null {
 // Windows-1252 difere do Latin-1 só em 0x80–0x9F (aspas curvas, travessão, euro...)
 const CP1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
 
+function decodeCp1252(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i];
+    s += c >= 0x80 && c <= 0x9f ? CP1252[c - 0x80] : String.fromCharCode(c);
+  }
+  return s;
+}
+
 /**
  * Texto do arquivo. UTF-8 (com ou sem BOM) ou UTF-16 com BOM; sem isso, Windows-1252, que é como a maioria
  * dos .txt antigos em português foi salva.
@@ -66,12 +75,66 @@ export function decodeText(bytes: Uint8Array): string {
   const start = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
   const utf8 = decodeUtf8(start ? bytes.subarray(start) : bytes);
   if (utf8 !== null) return utf8;
-  let s = '';
-  for (let i = 0; i < bytes.length; i++) {
-    const c = bytes[i];
-    s += c >= 0x80 && c <= 0x9f ? CP1252[c - 0x80] : String.fromCharCode(c);
+  return decodeCp1252(bytes);
+}
+
+/**
+ * Codificação para ler um arquivo de texto POR PARTES (sem carregar tudo). Mesmo critério do `decodeText`:
+ * BOM manda; sem BOM, uma amostra que não decodifica como UTF-8 significa Windows-1252.
+ */
+export type TextEncoding = 'utf8' | 'utf16le' | 'utf16be' | 'cp1252';
+
+export interface TextStreamInfo {
+  encoding: TextEncoding;
+  /** Bytes a pular no começo (BOM). */
+  skip: number;
+  /** Bytes por caractere, só para estimar páginas sem ler o arquivo todo. */
+  bytesPerChar: number;
+}
+
+/** Quantos bytes do começo formam um caractere completo (não corta no meio de um acento ou emoji). */
+function completeUtf8(bytes: Uint8Array): number {
+  for (let back = 1; back <= Math.min(4, bytes.length); back++) {
+    const c = bytes[bytes.length - back];
+    if ((c & 0xc0) === 0x80) continue; // byte de continuação: olha o anterior
+    const needed = c < 0x80 ? 1 : c >= 0xc2 && c <= 0xdf ? 2 : c >= 0xe0 && c <= 0xef ? 3 : c >= 0xf0 && c <= 0xf4 ? 4 : 1;
+    return needed <= back ? bytes.length : bytes.length - back;
   }
-  return s;
+  return bytes.length;
+}
+
+/** `head` = primeiros bytes do arquivo (uns 64 KB bastam para saber se é UTF-8 ou 1252). */
+export function detectTextStream(head: Uint8Array): TextStreamInfo {
+  if (head[0] === 0xff && head[1] === 0xfe) return { encoding: 'utf16le', skip: 2, bytesPerChar: 2 };
+  if (head[0] === 0xfe && head[1] === 0xff) return { encoding: 'utf16be', skip: 2, bytesPerChar: 2 };
+  const skip = head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? 3 : 0;
+  const body = head.subarray(skip);
+  const complete = body.subarray(0, completeUtf8(body));
+  return { encoding: decodeUtf8(complete) === null ? 'cp1252' : 'utf8', skip, bytesPerChar: 1 };
+}
+
+/**
+ * Decodifica uma parte do arquivo. `rest` são os bytes que ficaram no meio de um caractere e devem entrar
+ * no começo da parte seguinte.
+ */
+export function decodeTextBlock(encoding: TextEncoding, bytes: Uint8Array): { text: string; rest: Uint8Array } {
+  if (encoding === 'utf16le' || encoding === 'utf16be') {
+    let usable = bytes.length - (bytes.length % 2);
+    const le = encoding === 'utf16le';
+    if (usable >= 2) {
+      const last = le ? bytes[usable - 2] | (bytes[usable - 1] << 8) : (bytes[usable - 2] << 8) | bytes[usable - 1];
+      if (last >= 0xd800 && last <= 0xdbff) usable -= 2;
+    }
+    let s = '';
+    for (let i = 0; i + 1 < usable; i += 2) {
+      s += String.fromCharCode(le ? bytes[i] | (bytes[i + 1] << 8) : (bytes[i] << 8) | bytes[i + 1]);
+    }
+    return { text: s, rest: bytes.subarray(usable) };
+  }
+  if (encoding === 'cp1252') return { text: decodeCp1252(bytes), rest: new Uint8Array(0) };
+  const usable = completeUtf8(bytes);
+  const complete = bytes.subarray(0, usable);
+  return { text: decodeUtf8(complete) ?? decodeCp1252(complete), rest: bytes.subarray(usable) };
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
