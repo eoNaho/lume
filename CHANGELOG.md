@@ -2,6 +2,12 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.6 · 2026-12-05
+
+### Correções
+
+- **ajustes:** Evita loop infinito ao abrir configurações
+
 ## 0.2.5 · 2026-12-05
 
 ### Correções
