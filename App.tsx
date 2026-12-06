@@ -9,6 +9,7 @@ import { AppShell } from '@/core/AppShell';
 import { useT } from '@/core/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { Text } from '@/ui/Text';
+import { Button } from '@/ui/Button';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -29,12 +30,13 @@ export default function App() {
   const t = useT();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     boot()
       .then(() => setReady(true))
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (ready || error) void SplashScreen.hideAsync();
@@ -45,6 +47,7 @@ export default function App() {
       <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center', padding: 28 }}>
         <Text style={{ color: '#EDE7DE', fontSize: 16 }}>{t('shell.bootError')}</Text>
         <Text style={{ color: '#9A968F', marginTop: 8 }}>{error}</Text>
+        <Button label={t('common.retry')} variant="light" style={{ alignSelf: 'flex-start', marginTop: 16 }} onPress={() => { setError(null); setAttempt((n) => n + 1); }} />
       </View>
     );
   }

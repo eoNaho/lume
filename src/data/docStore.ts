@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import type { Replaced } from './sync/conflicts';
 import { WRITE_LOCAL_BATCH } from './docWrites';
+import { retrySqliteLock } from './sqliteRetry';
 
 /**
  * Armazenamento por documentos em cima do SQLite.
@@ -41,6 +42,7 @@ interface Row {
 type Listener = () => void;
 
 const SCHEMA = `
+PRAGMA busy_timeout = 5000;
 PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS docs (
   collection TEXT NOT NULL,
@@ -70,8 +72,8 @@ class DocStore {
   private stamps = new Map<string, number>();
 
   async init(collections: string[], isolated = false) {
-    this.db = await SQLite.openDatabaseAsync('lume.db', { useNewConnection: isolated });
-    await this.db.execAsync(SCHEMA);
+    this.db = await retrySqliteLock(() => SQLite.openDatabaseAsync('lume.db', { useNewConnection: isolated }));
+    await retrySqliteLock(() => this.db.execAsync(SCHEMA));
     for (const c of new Set(collections)) await this.load(c);
   }
 
