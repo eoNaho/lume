@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
-import { Reveal, Screen } from '@/ui/Screen';
+import { Reveal, Screen, TwoUp } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { LanguageSection } from './LanguageSection';
 
@@ -37,7 +37,7 @@ function Stepper({ label, value, unit, onChange, min, max, step }: { label: stri
         <Text variant="small" color="dim">{value} {unit}</Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <IconButton icon="close" label={t('settings.stepper.decrease', { label })} tone="ghost" onPress={() => onChange(Math.max(min, value - step))} />
+        <IconButton icon="minus" label={t('settings.stepper.decrease', { label })} tone="ghost" onPress={() => onChange(Math.max(min, value - step))} />
         <IconButton icon="plus" label={t('settings.stepper.increase', { label })} onPress={() => onChange(Math.min(max, value + step))} />
       </View>
     </View>
@@ -58,7 +58,7 @@ export function SettingsScreen() {
     <Screen glow="right" contentStyle={{ gap: 12 }}>
       <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
-        <Text variant="display" size={38}>{t('settings.title')}</Text>
+        <Text variant="title">{t('settings.title')}</Text>
       </Reveal>
 
       <Reveal i={1} style={{ gap: 10, marginTop: 8 }}>
@@ -69,7 +69,7 @@ export function SettingsScreen() {
           maxLength={24}
           accessibilityLabel={t('settings.name')}
           placeholderTextColor={c.faint}
-          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '600', fontSize: 15 }}
+          style={{ height: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: c.surface2, color: c.text, fontWeight: '600', fontSize: 16 }}
         />
       </Reveal>
 
@@ -77,7 +77,7 @@ export function SettingsScreen() {
 
       <Reveal i={2} style={{ gap: 10, marginTop: 8 }}>
         <Text variant="label" color="faint">{t('settings.theme')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <TwoUp>
           {MODES.map((m) => {
             const on = prefs.mode === m.id;
             return (
@@ -86,14 +86,21 @@ export function SettingsScreen() {
                 accessibilityState={{ selected: on }}
                 // escolher um modo desfaz o tema escolhido: com tema ativo, o modo (AMOLED, Escuro...) seria ignorado
                 onPress={() => set({ mode: m.id, themeId: '' })}
-                style={{ width: '48.5%', borderRadius: 20, padding: 14, backgroundColor: on ? accent : c.surface2 }}
+                style={{
+                  borderRadius: 20,
+                  padding: 14,
+                  minHeight: 72,
+                  backgroundColor: on ? c.text : c.surface2,
+                  borderWidth: 1,
+                  borderColor: on ? c.text : c.border,
+                }}
               >
-                <Text variant="body" weight={800} color={on ? c.onAccent : c.text}>{m.label ? t(m.label) : 'AMOLED'}</Text>
-                <Text variant="small" color={on ? c.onAccent : c.dim}>{t(m.hint)}</Text>
+                <Text variant="body" weight={800} color={on ? c.bg : c.text}>{m.label ? t(m.label) : 'AMOLED'}</Text>
+                <Text variant="small" color={on ? c.bg : c.dim}>{t(m.hint)}</Text>
               </PressableScale>
             );
           })}
-        </View>
+        </TwoUp>
       </Reveal>
 
       <Reveal i={3} style={{ gap: 10, marginTop: 8 }}>
@@ -107,7 +114,7 @@ export function SettingsScreen() {
                 accessibilityLabel={t('settings.accentColor', { color: a })}
                 accessibilityState={{ selected: on }}
                 onPress={() => set({ accent: a })}
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: a, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 2 : 0, borderColor: c.text }}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: a, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: on ? c.text : c.border }}
               >
                 {on ? <Icon name="check" size={18} color={c.onAccent} stroke={2.6} /> : null}
               </PressableScale>
@@ -129,10 +136,19 @@ export function SettingsScreen() {
                 accessibilityLabel={t('settings.coverEffect.a11y', { name, hint })}
                 accessibilityState={{ selected: on }}
                 onPress={() => set({ coverEffect: e.id })}
-                style={{ flex: 1, alignItems: 'center', gap: 6, padding: 8, borderRadius: 16, backgroundColor: on ? accent : c.surface2 }}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: 8,
+                  borderRadius: 16,
+                  backgroundColor: on ? c.text : c.surface2,
+                  borderWidth: 1,
+                  borderColor: on ? c.text : c.border,
+                }}
               >
                 <Cover cover={SAMPLE_COVER} title="Maré" author="Lume" width={56} effect={e.id} />
-                <Text variant="caption" weight={800} color={on ? c.onAccent : c.text}>{name}</Text>
+                <Text variant="caption" weight={800} color={on ? c.bg : c.text}>{name}</Text>
               </PressableScale>
             );
           })}

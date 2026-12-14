@@ -103,7 +103,7 @@ export function BookDetailScreen() {
       </View>
 
       <Reveal i={2} style={{ alignItems: 'center', marginTop: 18 }}>
-        <Text variant="headline" size={32} align="center">{book.title}</Text>
+        <Text variant="headline" size={32} align="center" numberOfLines={3}>{book.title}</Text>
         <Text variant="body" color="dim">{book.author}</Text>
         {book.narrator ? (
           <Text variant="small" color="dim" align="center" style={{ marginTop: 2 }}>{t('bookDetail.narratedBy', { name: book.narrator })}</Text>

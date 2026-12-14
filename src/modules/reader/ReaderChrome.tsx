@@ -41,7 +41,7 @@ export function ReaderTopBar(props: {
       <IconButton icon="back" label={t('common.back')} onPress={onBack} tone="ghost" color={theme.fg} size={44} />
       <View style={{ alignItems: 'center', flex: 1 }}>
         <Text variant="label" color={theme.sub} numberOfLines={1}>{title}</Text>
-        <Text variant="small" weight={700} color={theme.fg}>{author}</Text>
+        <Text variant="small" weight={700} color={theme.fg} numberOfLines={1}>{author}</Text>
       </View>
       <PressableScale
         accessibilityLabel={t('reader.a11y.navigate')}

@@ -10,9 +10,11 @@ import { COLL, removeNote } from '@/domain/actions';
 import type { Book, HighlightColor, Note } from '@/domain/types';
 import { highlightColors, highlightPalette } from '@/theme/highlights';
 import { useTheme } from '@/theme/useTheme';
+import { useTabChrome } from '@/core/tabChrome';
 import { PressableScale } from '@/ui/Pressable';
 import { IconButton } from '@/ui/Button';
 import { Reveal, Screen } from '@/ui/Screen';
+import { ChoiceChip } from '@/ui/Segmented';
 import { TAB_BAR_SPACE } from '@/ui/layout';
 import { Text } from '@/ui/Text';
 import { rise, stagger } from '@/ui/motion';
@@ -30,7 +32,8 @@ declare module '@/core/routes' {
 const FILTERS = ['notes.filter.all', 'notes.filter.highlights', 'notes.filter.notes'] as const;
 
 export function NotesScreen() {
-  const { c, accent } = useTheme();
+  const { c } = useTheme();
+  const chromeExtra = useTabChrome((s) => s.extra);
   const t = useT();
   const route = useRoute<RouteProp<RouteMap, 'Notes'>>();
   const nav = useNav();
@@ -69,7 +72,7 @@ export function NotesScreen() {
     <>
       <Reveal style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {noteId ? <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} /> : null}
-        <Text variant="display" size={40} style={{ flex: 1 }}>{t(noteId ? 'notes.singleTitle' : 'notes.title')}</Text>
+        <Text variant="title" style={{ flex: 1 }}>{t(noteId ? 'notes.singleTitle' : 'notes.title')}</Text>
         <Text variant="small" color="dim">{t('notes.itemCount', { n: rows.length })}</Text>
       </Reveal>
       {bookId ? (
@@ -78,38 +81,28 @@ export function NotesScreen() {
         </Text>
       ) : null}
 
-      <Reveal i={1} style={{ flexDirection: 'row', gap: 8, marginVertical: 16 }}>
-        {FILTERS.map((f, i) => {
-          const on = i === filter;
-          return (
-            <PressableScale
-              key={f}
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                setFilter(i);
-                if (i === 2) setColor(null);
-              }}
-              style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
-            >
-              <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{t(f)}</Text>
-            </PressableScale>
-          );
-        })}
+      <Reveal i={1} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 16 }}>
+        {FILTERS.map((f, i) => (
+          <ChoiceChip
+            key={f}
+            label={t(f)}
+            selected={i === filter}
+            onPress={() => {
+              setFilter(i);
+              if (i === 2) setColor(null);
+            }}
+          />
+        ))}
       </Reveal>
       {filter !== 2 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
           {([null, ...highlightColors] as const).map((value) => (
-            <PressableScale
+            <ChoiceChip
               key={value ?? 'all'}
-              accessibilityRole="button"
-              accessibilityState={{ selected: color === value }}
+              label={value ? t(`notes.color.${value}`) : t('notes.allColors')}
+              selected={color === value}
               onPress={() => setColor(value)}
-              style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 22, backgroundColor: color === value ? accent : c.surface2 }}
-            >
-              <Text variant="small" color={color === value ? c.onAccent : c.text}>
-                {value ? t(`notes.color.${value}`) : t('notes.allColors')}
-              </Text>
-            </PressableScale>
+            />
           ))}
         </View>
       ) : null}
@@ -130,7 +123,7 @@ export function NotesScreen() {
         showsVerticalScrollIndicator={false}
         initialNumToRender={8}
         windowSize={7}
-        contentContainerStyle={{ gap: 10, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
+        contentContainerStyle={{ gap: 10, paddingBottom: TAB_BAR_SPACE + chromeExtra + insets.bottom }}
         renderItem={({ item: n, index: k }) => (
           <Animated.View entering={k < 8 ? rise(80 + stagger(k, 40, 8)) : undefined}>
             <PressableScale

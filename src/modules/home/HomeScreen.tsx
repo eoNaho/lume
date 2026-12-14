@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Slot } from '@/core/Slot';
 import { greetingKey } from '@/core/i18n';
 import { useT } from '@/core/i18n';
@@ -86,14 +86,22 @@ export function HomeScreen() {
               <Text variant="body" weight={700} style={{ marginTop: 8 }}>
                 {t(current.format === 'audio' ? 'home.minutesListened' : 'home.pagesRead', { read: current.read, total: current.pages })}
               </Text>
-              <View style={{ flex: 1 }} />
-              <Button
+            <View style={{ flex: 1 }} />
+                <Button
                 label={t(current.format === 'audio' ? 'home.listenButton' : 'home.continueButton')}
                 variant="light"
                 size="sm"
                 style={{ alignSelf: 'flex-start', marginTop: 10 }}
                 onPress={() => nav.navigate('Reader', { bookId: current.id })}
               />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <ProgressBar value={progressOf(current)} />
+                </View>
+                <Text variant="caption" weight={800} color="dim">
+                  {t('common.units.percent', { n: Math.round(progressOf(current) * 100) })}
+                </Text>
+              </View>
             </View>
             <PressableScale
               pressedScale={0.97}
@@ -103,14 +111,6 @@ export function HomeScreen() {
             >
               <Book3D book={currentVisual} width={96} rotationDeg={6} />
             </PressableScale>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
-            <View style={{ flex: 1 }}>
-              <ProgressBar value={progressOf(current)} />
-            </View>
-            <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
-              <Text variant="caption" weight={800} color="onAccent">{t('common.units.percent', { n: Math.round(progressOf(current) * 100) })}</Text>
-            </View>
           </View>
         </Reveal>
       ) : (
@@ -135,17 +135,19 @@ export function HomeScreen() {
             <Text variant="title" size={15}>{t('home.wantToRead')}</Text>
             <Button label={t('home.seeLibrary')} size="sm" onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />
           </View>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            {want.slice(0, 4).map((b) => (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
+            {want.map((b) => (
               <PressableScale
                 key={b.id}
                 accessibilityLabel={b.title}
                 onPress={() => nav.navigate('BookDetail', { bookId: b.id })}
+                style={{ width: 74 }}
               >
                 <Cover cover={b.cover} thumb={b.thumb} title={b.title} author={b.author} width={74} />
+                <Text variant="caption" numberOfLines={2} style={{ marginTop: 6 }}>{b.title}</Text>
               </PressableScale>
             ))}
-          </View>
+          </ScrollView>
         </Reveal>
       ) : null}
     </Screen>
