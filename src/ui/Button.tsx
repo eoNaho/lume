@@ -18,7 +18,7 @@ interface ButtonProps {
   selected?: boolean;
 }
 
-const HEIGHT: Record<Size, number> = { sm: 44, md: 44, lg: 54 };
+const HEIGHT: Record<Size, number> = { sm: 44, md: 48, lg: 54 };
 const PAD: Record<Size, number> = { sm: 14, md: 18, lg: 22 };
 
 /** Botão em pílula. `accent` é a ação principal da tela; use um por tela. */

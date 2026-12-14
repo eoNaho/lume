@@ -74,6 +74,7 @@ export const commonPt = {
   'common.a11y.currentTab': 'Aba atual',
   'common.a11y.openTab': ({ name }) => `Abrir ${name}`,
   'common.a11y.selected': 'Selecionado',
+  'common.coverA11y': ({ title, author }) => `Capa de ${title}, de ${author}`,
 } satisfies Dict;
 
 export type CommonKey = keyof typeof commonPt;

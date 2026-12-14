@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
+import { useTabChrome } from '@/core/tabChrome';
 import { edgePad, FLOAT_MARGIN } from './layout';
 import { rise } from './motion';
 
@@ -33,6 +34,7 @@ export const toast = {
 export function ToastHost() {
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
+  const chromeExtra = useTabChrome((s) => s.extra);
   const t = useToasts((s) => s.current);
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function ToastHost() {
       key={t.id}
       entering={rise(0, 12)}
       accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', left: edgePad(insets.left, FLOAT_MARGIN), right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 }}
+      style={{ position: 'absolute', left: edgePad(insets.left, FLOAT_MARGIN), right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 + chromeExtra }}
     >
       <View
         style={{

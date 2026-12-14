@@ -36,7 +36,7 @@ export function Sheet({
   return (
     <Modal visible={open} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }} />
+        <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.overlay }} />
         <View
           accessibilityViewIsModal
           style={{
@@ -57,7 +57,7 @@ export function Sheet({
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.surface3 }} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text variant="headline" accessibilityRole="header" size={24} maxFontSizeMultiplier={0} style={{ flex: 1 }}>{title}</Text>
+            <Text variant="headline" accessibilityRole="header" size={24} numberOfLines={2} style={{ flex: 1 }}>{title}</Text>
             {headerRight ?? <IconButton icon="close" label={t('common.a11y.close')} tone="ghost" onPress={onClose} />}
           </View>
           {children}

@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
 import { rise, stagger } from './motion';
+import { useTabChrome } from '@/core/tabChrome';
 import { edgePad, TAB_BAR_SPACE } from './layout';
 
 interface ScreenProps {
@@ -25,10 +26,11 @@ const isPureBlack = (hex: string) => hex.toLowerCase() === '#000000';
 export function Screen({ children, glow, scroll = true, tabBar = false, padded = true, contentStyle, refreshControl }: ScreenProps) {
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
+  const chromeExtra = useTabChrome((s) => s.extra);
   const content: StyleProp<ViewStyle> = [
     {
       paddingTop: insets.top + 12,
-      paddingBottom: (tabBar ? TAB_BAR_SPACE : 28) + insets.bottom,
+      paddingBottom: (tabBar ? TAB_BAR_SPACE + chromeExtra : 28) + insets.bottom,
       paddingLeft: padded ? edgePad(insets.left) : Math.max(insets.left, 0),
       paddingRight: padded ? edgePad(insets.right) : Math.max(insets.right, 0),
     },
@@ -59,6 +61,18 @@ export function Screen({ children, glow, scroll = true, tabBar = false, padded =
       ) : (
         <View style={[{ flex: 1 }, content]}>{children}</View>
       )}
+    </View>
+  );
+}
+
+/** Duas colunas iguais: cada filho ocupa metade da linha, com recuo interno no lugar de `48.5%`. */
+export function TwoUp({ children }: { children: ReactNode }) {
+  const items = Array.isArray(children) ? children : [children];
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
+      {items.map((child, i) => (
+        <View key={i} style={{ width: '50%', padding: 4 }}>{child}</View>
+      ))}
     </View>
   );
 }

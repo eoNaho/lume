@@ -1,6 +1,8 @@
 import { Image, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect } from 'react';
 import { useT } from '@/core/i18n';
+import { MINI_PLAYER_SPACE, useTabChrome } from '@/core/tabChrome';
 import { useNav } from '@/core/routes';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
@@ -16,6 +18,15 @@ export function MiniPlayer({ bottom }: { bottom: number }) {
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
   const s = usePlayer();
+  const setExtra = useTabChrome((state) => state.setExtra);
+  useEffect(() => {
+    if (!s.bookId) {
+      setExtra(0);
+      return;
+    }
+    setExtra(MINI_PLAYER_SPACE);
+    return () => setExtra(0);
+  }, [s.bookId, setExtra]);
   if (!s.bookId) return null;
   const total = s.total ?? s.duration;
   const ratio = total > 0 ? Math.min(1, (s.total !== undefined ? s.global : s.position) / total) : 0;

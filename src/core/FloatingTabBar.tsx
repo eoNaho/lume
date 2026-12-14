@@ -90,7 +90,7 @@ export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
             accessibilityLabel={label}
             accessibilityHint={focused ? t('common.a11y.currentTab') : t('common.a11y.openTab', { name: label })}
             accessibilityState={{ selected: focused }}
-            pressedScale={0.88}
+            pressedScale={0.95}
             onPress={() => {
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!focused && !event.defaultPrevented) {

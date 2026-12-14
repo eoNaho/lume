@@ -73,4 +73,5 @@ export const commonEn: LocaleDict = {
   'common.a11y.currentTab': 'Current tab',
   'common.a11y.openTab': ({ name }) => `Open ${name}`,
   'common.a11y.selected': 'Selected',
+  'common.coverA11y': ({ title, author }) => `Cover of ${title}, by ${author}`,
 };

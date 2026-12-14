@@ -1,8 +1,10 @@
 import { memo } from 'react';
 import { Image, View } from 'react-native';
 import type { CoverSpec } from '@/domain/types';
+import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import type { CoverEffect } from '@/theme/fx';
+import { useTheme } from '@/theme/useTheme';
 import { CoverFx } from './CoverFx';
 import { Text } from './Text';
 
@@ -22,19 +24,22 @@ interface CoverProps {
  * até o livro ter imagem própria (EPUB traz a capa dentro do arquivo).
  */
 export const Cover = memo(function Cover({ cover, title, author, width, thumb, effect }: CoverProps) {
+  const t = useT();
+  const { c } = useTheme();
   const userEffect = usePrefs((s) => s.prefs.coverEffect);
   const fx = effect ?? userEffect;
   const height = Math.round(width * 1.5);
   const radius = Math.max(6, Math.round(width * 0.07));
+  const a11y = t('common.coverA11y', { title, author });
   if (thumb) {
     return (
       <View style={{ width, height }}>
         <Image
           accessible
-          accessibilityLabel={`Capa de ${title}, de ${author}`}
+          accessibilityLabel={a11y}
           source={{ uri: thumb }}
           resizeMode="cover"
-          style={{ width, height, borderRadius: radius, backgroundColor: cover.bg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' }}
+          style={{ width, height, borderRadius: radius, backgroundColor: cover.bg, borderWidth: 1, borderColor: c.border }}
         />
         <CoverFx effect={fx} seed={`${title}|${author}`} width={width} height={height} radius={radius} />
       </View>
@@ -51,7 +56,7 @@ export const Cover = memo(function Cover({ cover, title, author, width, thumb, e
   return (
     <View
       accessible
-      accessibilityLabel={`Capa de ${title}, de ${author}`}
+      accessibilityLabel={a11y}
       style={{
         width,
         height,
@@ -61,7 +66,7 @@ export const Cover = memo(function Cover({ cover, title, author, width, thumb, e
         justifyContent: 'space-between',
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.07)',
+        borderColor: c.border,
         shadowColor: '#000',
         shadowOpacity: 0.45,
         shadowRadius: 10,
