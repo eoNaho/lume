@@ -58,6 +58,7 @@ export function ExploreScreen() {
   const [editor, setEditor] = useState<{ shelf?: SmartShelf } | null>(null);
   const [selectedRec, setSelectedRec] = useState<RecommendedBook | null>(null);
   const [dismissedOpen, setDismissedOpen] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   const { recommendations, becauseYouRead, seriesNext, loadingRecs, refreshing, recsError,
     setRecommendations, setBecauseYouRead, setMoreByAuthor, setSeriesNext, setRetryCount,
@@ -134,6 +135,18 @@ export function ExploreScreen() {
               : t('explore.discover.railStarter');
 
   const hasLocalFilter = Boolean(activeShelf || activeSeries || (books.length > 0 && (debouncedQuery.length >= 2 || genreId)));
+  const heroIsBanner = unfiltered && (loadingRecs || featuredItems.length > 0 || Boolean(recsError));
+  const showMainRail = !unfiltered || !heroIsBanner || showMore;
+  const hasMoreVitrine =
+    unfiltered &&
+    (Boolean(heroIsBanner) ||
+      Boolean(anchorBook && becauseYouRead.length) ||
+      Boolean(favAuthor && visibleMoreByAuthor.length) ||
+      Boolean(seriesTarget && seriesNext.length) ||
+      lists.length > 0 ||
+      savedShelves.length > 0 ||
+      series.length > 0 ||
+      dismissed.length > 0);
 
   return (
     <Screen
@@ -182,8 +195,8 @@ export function ExploreScreen() {
       {/* Busca expansível */}
       {searchOpen || query.length > 0 ? <DiscoverSearchField query={query} onChange={setQuery} autoFocus={searchOpen} /> : null}
 
-      {/* 1. Banner Editorial em destaque */}
-      <FeaturedArea loading={loadingRecs} items={featuredItems} error={recsError} onRetry={retry} />
+      {/* 1. Uma âncora acima da dobra: banner OU trilho */}
+      {unfiltered ? <FeaturedArea loading={loadingRecs} items={featuredItems} error={recsError} onRetry={retry} /> : null}
 
       {/* 2. Explore por gênero — 7 lombadas táteis Skia */}
       <Reveal i={3}>
@@ -199,31 +212,35 @@ export function ExploreScreen() {
         />
       </Reveal>
 
-      {/* 3. Vitrine de novos livros recomendados */}
-      <MainRail
-        title={railTitle}
-        items={railRecs}
-        loading={loadingRecs}
-        filtered={Boolean(curatedTopic || genreId || debouncedQuery.length >= 2)}
-        canClear={Boolean(curatedTopic || genreId || debouncedQuery)}
-        error={recsError}
-        onSelect={setSelectedRec}
-        onClear={clearDiscoverFilter}
-        onRetry={retry}
-      />
-
-      {/* 4. Prateleiras dedicadas: "Porque você leu", "Mais de [autor]", "Continue a série" (só sem filtro) */}
-      {anchorBook && becauseYouRead.length > 0 && unfiltered ? (
-        <TitledRail title={t('explore.discover.becauseYouRead', { title: anchorBook.title })} items={becauseYouRead} onSelect={setSelectedRec} />
-      ) : null}
-      {favAuthor && visibleMoreByAuthor.length > 0 && unfiltered ? (
-        <TitledRail title={t('explore.discover.moreByAuthor', { author: favAuthor.author })} items={visibleMoreByAuthor} onSelect={setSelectedRec} />
-      ) : null}
-      {seriesTarget && seriesNext.length > 0 && unfiltered ? (
-        <TitledRail title={t('explore.discover.continueSeries', { series: seriesTarget.series })} items={seriesNext} onSelect={setSelectedRec} />
+      {showMainRail ? (
+        <MainRail
+          title={railTitle}
+          items={railRecs}
+          loading={loadingRecs}
+          filtered={Boolean(curatedTopic || genreId || debouncedQuery.length >= 2)}
+          canClear={Boolean(curatedTopic || genreId || debouncedQuery)}
+          error={recsError}
+          onSelect={setSelectedRec}
+          onClear={clearDiscoverFilter}
+          onRetry={retry}
+        />
       ) : null}
 
-      {/* 5. Coleções curadas */}
+      {unfiltered && showMore ? (
+        <>
+          {anchorBook && becauseYouRead.length > 0 ? (
+            <TitledRail title={t('explore.discover.becauseYouRead', { title: anchorBook.title })} items={becauseYouRead} onSelect={setSelectedRec} />
+          ) : null}
+          {favAuthor && visibleMoreByAuthor.length > 0 ? (
+            <TitledRail title={t('explore.discover.moreByAuthor', { author: favAuthor.author })} items={visibleMoreByAuthor} onSelect={setSelectedRec} />
+          ) : null}
+          {seriesTarget && seriesNext.length > 0 ? (
+            <TitledRail title={t('explore.discover.continueSeries', { series: seriesTarget.series })} items={seriesNext} onSelect={setSelectedRec} />
+          ) : null}
+        </>
+      ) : null}
+
+      {(!unfiltered || showMore) ? (
       <Reveal i={4}>
         <CuratedCollectionSection
           collections={lists}
@@ -238,6 +255,7 @@ export function ExploreScreen() {
           onSeeAll={() => nav.navigate('Collections', { mode: 'collections' })}
         />
       </Reveal>
+      ) : null}
 
       {/* 6. Já na sua estante (quando filtrado) */}
       {hasLocalFilter ? (
@@ -248,7 +266,7 @@ export function ExploreScreen() {
         />
       ) : null}
 
-      {/* 7. Prateleiras inteligentes */}
+      {(!unfiltered || showMore) ? (
       <View style={{ gap: 8, marginTop: 26 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <Text variant="title">{t('explore.shelves')}</Text>
@@ -277,9 +295,9 @@ export function ExploreScreen() {
           />
         ) : null}
       </View>
+      ) : null}
 
-      {/* 8. Séries */}
-      {series.length ? (
+      {(!unfiltered || showMore) && series.length ? (
         <View style={{ gap: 8, marginTop: 20 }}>
           <Text variant="title">{t('explore.series')}</Text>
           <SelectableChips
@@ -293,13 +311,24 @@ export function ExploreScreen() {
         </View>
       ) : null}
 
-      {dismissed.length > 0 ? (
+      {(!unfiltered || showMore) && dismissed.length > 0 ? (
         <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
           <Button
             label={t('explore.discover.manageDismissed', { n: dismissed.length })}
             variant="ghost"
             size="sm"
             onPress={() => setDismissedOpen(true)}
+          />
+        </View>
+      ) : null}
+
+      {unfiltered && hasMoreVitrine ? (
+        <View style={{ marginTop: 20, alignItems: 'flex-start' }}>
+          <Button
+            label={t(showMore ? 'explore.discover.showLess' : 'explore.discover.showMore')}
+            variant="ghost"
+            size="sm"
+            onPress={() => setShowMore((open) => !open)}
           />
         </View>
       ) : null}

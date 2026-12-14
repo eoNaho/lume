@@ -10,8 +10,8 @@ import { Cover } from '@/ui/Cover';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal } from '@/ui/Screen';
+import { ChoiceChip, Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
-import { haptic } from '@/ui/haptics';
 import { VISUAL_TOKENS } from '@/visual-engine/tokens';
 import { FeaturedBookCarousel, type FeaturedBannerItem } from './FeaturedBook';
 import { RecommendationRail } from './RecommendationRail';
@@ -24,42 +24,22 @@ import { RecommendationRail } from './RecommendationRail';
 /** Abas de curadoria: Para você | Novidades | Mais lidos. */
 export function DiscoverTabs({ tab, onChange }: { tab: DiscoverFeedMode; onChange: (tab: DiscoverFeedMode) => void }) {
   const t = useT();
-  const { c, isLight } = useTheme();
-  const activePillBg = isLight ? VISUAL_TOKENS.colors.ink : VISUAL_TOKENS.colors.cream;
-  const activePillFg = isLight ? VISUAL_TOKENS.colors.cream : VISUAL_TOKENS.colors.ink;
   const tabs: readonly { id: DiscoverFeedMode; label: string }[] = [
     { id: 'forYou', label: t('explore.discover.tabForYou') },
     { id: 'newest', label: t('explore.discover.tabNewest') },
     { id: 'topRated', label: t('explore.discover.tabTopRated') },
   ];
+  const index = Math.max(0, tabs.findIndex((item) => item.id === tab));
   return (
-    <Reveal i={1} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
-      {tabs.map((item) => {
-        const active = item.id === tab;
-        return (
-          <PressableScale
-            key={item.id}
-            pressedScale={0.97}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => {
-              if (tab !== item.id) haptic.tap();
-              onChange(item.id);
-            }}
-            style={{
-              minHeight: 40,
-              paddingHorizontal: 16,
-              borderRadius: 20,
-              justifyContent: 'center',
-              backgroundColor: active ? activePillBg : 'transparent',
-            }}
-          >
-            <Text variant="small" weight={active ? 700 : 500} color={active ? activePillFg : c.dim}>
-              {item.label}
-            </Text>
-          </PressableScale>
-        );
-      })}
+    <Reveal i={1} style={{ marginTop: 14 }}>
+      <Segmented
+        options={tabs.map((item) => item.label)}
+        index={index}
+        onChange={(next) => {
+          const id = tabs[next]?.id;
+          if (id && id !== tab) onChange(id);
+        }}
+      />
     </Reveal>
   );
 }
@@ -92,7 +72,7 @@ export function DiscoverSearchField({ query, onChange, autoFocus }: { query: str
           accessibilityLabel={t('explore.searchLabel')}
           autoFocus={autoFocus}
           returnKeyType="search"
-          style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
+          style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 16 }}
         />
         {query.length > 0 ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('explore.discover.clear')} onPress={() => onChange('')} hitSlop={10}>
@@ -302,28 +282,10 @@ export interface Chip {
 
 /** Fileira rolável de pílulas selecionáveis (prateleiras inteligentes, séries). */
 export function SelectableChips({ chips }: { chips: Chip[] }) {
-  const { c, accent } = useTheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
       {chips.map((chip) => (
-        <PressableScale
-          key={chip.key}
-          accessibilityRole="button"
-          accessibilityState={{ selected: chip.selected }}
-          onPress={chip.onPress}
-          style={{
-            minHeight: 44,
-            maxWidth: 225,
-            paddingHorizontal: 14,
-            borderRadius: 22,
-            justifyContent: 'center',
-            backgroundColor: chip.selected ? accent : c.surface2,
-          }}
-        >
-          <Text variant="small" weight={700} color={chip.selected ? c.onAccent : c.text} numberOfLines={1}>
-            {chip.label}
-          </Text>
-        </PressableScale>
+        <ChoiceChip key={chip.key} label={chip.label} selected={chip.selected} onPress={chip.onPress} style={{ maxWidth: 225 }} />
       ))}
     </ScrollView>
   );

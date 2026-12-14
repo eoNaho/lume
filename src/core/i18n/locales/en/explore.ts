@@ -122,6 +122,8 @@ export const exploreEn: LocaleDict = {
   'explore.discover.userCollectionEmpty': 'Collection ready for your favorite books.',
   'explore.discover.moreByAuthor': ({ author }) => `More by ${author}`,
   'explore.discover.continueSeries': ({ series }) => `Continue ${series}`,
+  'explore.discover.showMore': 'See more from the showcase',
+  'explore.discover.showLess': 'See less',
   'explore.discover.manageDismissed': ({ n }) => `Hidden suggestions (${n})`,
   'explore.discover.dismissedSheetTitle': 'Hidden suggestions',
   'explore.discover.dismissedEmpty': 'No hidden recommendations.',

@@ -120,6 +120,8 @@ export const exploreEs = {
   'explore.discover.userCollectionEmpty': 'Colección lista para tus libros favoritos.',
   'explore.discover.moreByAuthor': ({ author }) => `Más de ${author}`,
   'explore.discover.continueSeries': ({ series }) => `Continúa la serie ${series}`,
+  'explore.discover.showMore': 'Ver más del escaparate',
+  'explore.discover.showLess': 'Ver menos',
   'explore.discover.manageDismissed': ({ n }) => `Sugerencias ocultas (${n})`,
   'explore.discover.dismissedSheetTitle': 'Sugerencias ocultas',
   'explore.discover.dismissedEmpty': 'No hay recomendaciones ocultas.',

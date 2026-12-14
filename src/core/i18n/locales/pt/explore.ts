@@ -122,6 +122,8 @@ export const explorePt = {
   'explore.discover.userCollectionEmpty': 'Coleção pronta para receber seus livros favoritos.',
   'explore.discover.moreByAuthor': ({ author }) => `Mais de ${author}`,
   'explore.discover.continueSeries': ({ series }) => `Continue a série ${series}`,
+  'explore.discover.showMore': 'Ver mais da vitrine',
+  'explore.discover.showLess': 'Ver menos',
   'explore.discover.manageDismissed': ({ n }) => `Sugestões ocultadas (${n})`,
   'explore.discover.dismissedSheetTitle': 'Sugestões ocultadas',
   'explore.discover.dismissedEmpty': 'Nenhuma recomendação ocultada.',
