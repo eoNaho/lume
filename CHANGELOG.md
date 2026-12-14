@@ -2,6 +2,18 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.9 · 2026-12-13
+
+### Novidades
+
+- **explorar:** Simplifica a vitrine inicial com expansão sob demanda
+- **estante:** Concentra ordenação, agrupamento e visualização em uma folha
+- **interface:** Reserva espaço do mini player e padroniza controles base
+
+### Correções
+
+- **interface:** Refina layout de início, notas, ajustes e leitor
+
 ## 0.2.8 · 2026-12-06
 
 ### Novidades
