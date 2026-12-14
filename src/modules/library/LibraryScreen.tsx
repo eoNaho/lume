@@ -17,7 +17,8 @@ import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Cover } from '@/ui/Cover';
 import { Screen, Reveal } from '@/ui/Screen';
-import { Segmented } from '@/ui/Segmented';
+import { ChoiceChip, Segmented } from '@/ui/Segmented';
+import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { PressableScale } from '@/ui/Pressable';
 import { drop, growX, stagger } from '@/ui/motion';
@@ -49,6 +50,7 @@ export function LibraryScreen() {
   const [viewMode, setViewMode] = useState<'covers' | 'spines'>('covers');
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [editing, setEditing] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const batchLock = useRef(false);
   const selecting = selection !== null;
@@ -159,43 +161,23 @@ export function LibraryScreen() {
         windowSize={5}
         ListHeaderComponent={<View>
         {!selecting ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text variant="small" color="dim" weight={600} style={{ flexGrow: 1, minWidth: 120 }}>
-              {t('library.shelfCount', { n: books.length })}
-            </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Slot name="library.actions" />
-              <IconButton icon="shelf" label={t('library.openCollections')} onPress={() => nav.navigate('Collections', { mode: 'collections' })} />
+          <View style={{ gap: 6, marginBottom: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text variant="title" style={{ flex: 1 }}>{t('library.displayTitle')}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+                <Slot name="library.actions" />
+                {books.length > 0 ? (
+                  <IconButton icon="sliders" label={t('library.controls.open')} onPress={() => setControlsOpen(true)} />
+                ) : null}
+                <IconButton icon="shelf" label={t('library.openCollections')} onPress={() => nav.navigate('Collections', { mode: 'collections' })} />
+              </View>
             </View>
-          </View>
-        ) : null}
-        {!selecting ? <Reveal>
-          <Text variant="display" size={56} align="center" style={{ letterSpacing: 1, lineHeight: 60 }}>
-            {t('library.displayTitle')}
-          </Text>
-        </Reveal> : null}
-
-        {books.length > 1 ? (
-          <Reveal i={1} style={{ alignItems: 'center', marginTop: 14 }}>
-            <Segmented options={sorts} index={sort} onChange={setSort} width={264} />
-          </Reveal>
-        ) : null}
-        {books.length > 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12 }}>
-            {bySeries || books.some((book) => seriesKey(book.series)) ? (
-              <Segmented options={[t('library.group.byGenre'), t('library.group.bySeries')]} index={bySeries ? 1 : 0} onChange={(value) => setBySeries(value === 1)} width={206} />
-            ) : null}
-            <Segmented
-              options={[t('library.view.covers'), t('library.view.spines')]}
-              index={viewMode === 'spines' ? 1 : 0}
-              onChange={(value) => setViewMode(value === 1 ? 'spines' : 'covers')}
-              width={184}
-            />
+            <Text variant="small" color="dim" weight={600}>{t('library.shelfCount', { n: books.length })}</Text>
           </View>
         ) : null}
 
         {books.length > 1 ? (
-          <Reveal i={2} style={{ marginTop: 14, gap: 10 }}>
+          <Reveal i={1} style={{ marginTop: 12, gap: 10 }}>
             <View style={{ height: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
               <Icon name="search" size={19} color={c.dim} />
               <TextInput
@@ -205,23 +187,13 @@ export function LibraryScreen() {
                 placeholderTextColor={c.faint}
                 accessibilityLabel={t('library.searchPlaceholder')}
                 returnKeyType="search"
-                style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 14 }}
+                style={{ flex: 1, color: c.text, fontWeight: '500', fontSize: 16 }}
               />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {filters.map((f, i) => {
-                const on = i === filter;
-                return (
-                  <PressableScale
-                    key={f}
-                    onPress={() => setFilter(i)}
-                    accessibilityState={{ selected: on }}
-                    style={{ paddingHorizontal: 16, height: 44, borderRadius: 22, justifyContent: 'center', backgroundColor: on ? accent : c.surface2 }}
-                  >
-                    <Text variant="body" weight={700} size={13} color={on ? c.onAccent : c.text}>{f}</Text>
-                  </PressableScale>
-                );
-              })}
+              {filters.map((f, i) => (
+                <ChoiceChip key={f} label={f} selected={i === filter} onPress={() => setFilter(i)} />
+              ))}
             </ScrollView>
           </Reveal>
         ) : null}
@@ -236,9 +208,9 @@ export function LibraryScreen() {
           </Text>
         ) : null}
 
-        {shelves.length ? (
+        {selecting && shelves.length ? (
           <Text variant="caption" color="dim" align="center" style={{ marginTop: 14 }}>
-            {t(selecting ? 'library.hint.selecting' : 'library.hint.select')}
+            {t('library.hint.selecting')}
           </Text>
         ) : null}
 
@@ -344,6 +316,26 @@ export function LibraryScreen() {
         )}
       />
       {editing ? <BatchEditSheet count={selected.length} busy={applying} onClose={() => setEditing(false)} onApply={(action) => void runBatch(action)} /> : null}
+      <Sheet open={controlsOpen} onClose={() => setControlsOpen(false)} title={t('library.controls.title')}>
+        <Text variant="label" color="faint">{t('library.controls.sort')}</Text>
+        <Segmented options={sorts} index={sort} onChange={setSort} />
+        {bySeries || books.some((book) => seriesKey(book.series)) ? (
+          <>
+            <Text variant="label" color="faint">{t('library.controls.group')}</Text>
+            <Segmented
+              options={[t('library.group.byGenre'), t('library.group.bySeries')]}
+              index={bySeries ? 1 : 0}
+              onChange={(value) => setBySeries(value === 1)}
+            />
+          </>
+        ) : null}
+        <Text variant="label" color="faint">{t('library.controls.view')}</Text>
+        <Segmented
+          options={[t('library.view.covers'), t('library.view.spines')]}
+          index={viewMode === 'spines' ? 1 : 0}
+          onChange={(value) => setViewMode(value === 1 ? 'spines' : 'covers')}
+        />
+      </Sheet>
     </Screen>
   );
 }
