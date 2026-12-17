@@ -4,6 +4,7 @@ import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebV
 import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
+import { events } from '@/core/events';
 import { openPassageScript, renderChapter, syncHighlightsScript } from '@/data/books/epubRender';
 import { EpubReferences, type EpubLocation, type EpubPosition } from '@/data/books/epubNavigation';
 import { openZipFile } from '@/data/books/source';
@@ -41,6 +42,16 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
   const [chapter, setChapter] = useState<EpubLocation | null>(null);
   const [document, setDocument] = useState<{ html: string; id: number } | null>(null);
   const web = useRef<WebViewHandle>(null);
+
+  // a voz acompanha o texto: o trecho que está sendo lido fica marcado e na tela
+  useEffect(() => {
+    const off = events.on('reader:speaking', ({ text: spoken }) => {
+    if (!spoken) return;
+    const sentence = spoken.match(/^.{20,160}?[.!?…](?=\s|$)/s)?.[0] ?? spoken.slice(0, 120);
+    web.current?.injectJavaScript(openPassageScript(sentence.trim()));
+    });
+    return () => { off(); };
+  }, []);
 
   // estado "vivo" lido dentro de callbacks, sem recriar o WebView a cada rolagem
   const live = useRef({ place: { index: 0, position: { ratio: 0 } } as EpubLocation, highlights, ready: false, rebase: false, label: undefined as string | undefined });

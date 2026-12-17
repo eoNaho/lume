@@ -14,6 +14,8 @@ export interface EventMap {
   'reader:word': { bookId: string; word: string; context?: string };
   /** Pedido para ler um trecho em voz alta (seleção). */
   'reader:speak': { text: string };
+  /** A voz começou um trecho (ou parou, com `text` nulo): o leitor marca e acompanha esse trecho no texto. */
+  'reader:speaking': { text: string | null };
 }
 
 type Handler<K extends keyof EventMap> = (payload: EventMap[K]) => void;

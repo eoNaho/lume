@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { create } from 'zustand';
 import { logFailure } from '@/core/diagnostics';
+import { events } from '@/core/events';
 import { api } from '@/data/server/api';
 
 export const useSpeech = create<{ speaking: boolean; endsAt: number | null }>(() => ({ speaking: false, endsAt: null }));
@@ -30,6 +31,7 @@ export function stopSpeaking() {
   clearAudio();
   void Speech.stop().catch(logFailure('parar leitura em voz alta'));
   useSpeech.setState({ speaking: false, endsAt: null });
+  events.emit('reader:speaking', { text: null });
 }
 
 export function startSpeaking(chunks: string[], opts: {
@@ -54,6 +56,7 @@ export function startSpeaking(chunks: string[], opts: {
     if (mine !== run) return;
     if (i >= chunks.length) { stopSpeaking(); return; }
     const text = chunks[i++];
+    events.emit('reader:speaking', { text });
     if (opts.engine !== 'server') {
       Speech.speak(text, { language: opts.language, voice: opts.voice || undefined, rate: opts.rate, onDone: next, onError: fail });
       return;

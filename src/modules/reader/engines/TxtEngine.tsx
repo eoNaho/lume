@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import { useT } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
+import { events } from '@/core/events';
 import { buildDocument, openPassageScript, syncHighlightsScript } from '@/data/books/epubRender';
 import { decodeText, estimateTxtPages, textToHtml } from '@/data/books/txt';
 import { setPages } from '@/domain/actions';
@@ -23,6 +24,16 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
   const [document, setDocument] = useState<{ html: string; id: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const web = useRef<WebViewHandle>(null);
+
+  // a voz acompanha o texto: o trecho que está sendo lido fica marcado e na tela
+  useEffect(() => {
+    const off = events.on('reader:speaking', ({ text: spoken }) => {
+    if (!spoken) return;
+    const sentence = spoken.match(/^.{20,160}?[.!?…](?=\s|$)/s)?.[0] ?? spoken.slice(0, 120);
+    web.current?.injectJavaScript(openPassageScript(sentence.trim()));
+    });
+    return () => { off(); };
+  }, []);
   const documentId = useRef(0);
   const pendingPassage = useRef<string | null>(null);
   const speechWaiter = useRef<((text: string) => void) | null>(null);
