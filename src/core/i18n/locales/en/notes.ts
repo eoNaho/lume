@@ -37,6 +37,8 @@ export const notesEn: LocaleDict = {
   'notes.imageErrorTitle': 'Couldn’t generate the image',
   'notes.sendAsText': 'Send as text',
 
+  'notes.vault.export': 'Export to Obsidian',
+  'notes.vault.done': ({ n, folder }) => `${n} ${Number(n) === 1 ? 'note saved' : 'notes saved'} to ${folder}`,
   'notes.preparing': 'Preparing…',
   'notes.export': ({ n }) => `Export notes · ${n}`,
   'notes.exportTitle': ({ title }) => `Notes from ${title}`,

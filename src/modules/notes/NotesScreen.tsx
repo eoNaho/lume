@@ -13,6 +13,7 @@ import { useTheme } from '@/theme/useTheme';
 import { useTabChrome } from '@/core/tabChrome';
 import { PressableScale } from '@/ui/Pressable';
 import { IconButton } from '@/ui/Button';
+import { ExportVault } from './ExportVault';
 import { Reveal, Screen } from '@/ui/Screen';
 import { ChoiceChip } from '@/ui/Segmented';
 import { TAB_BAR_SPACE } from '@/ui/layout';
@@ -74,6 +75,7 @@ export function NotesScreen() {
         {noteId ? <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} /> : null}
         <Text variant="title" style={{ flex: 1 }}>{t(noteId ? 'notes.singleTitle' : 'notes.title')}</Text>
         <Text variant="small" color="dim">{t('notes.itemCount', { n: rows.length })}</Text>
+        {noteId ? null : <ExportVault bookId={bookId} />}
       </Reveal>
       {bookId ? (
         <Text variant="small" color="accent" weight={700} style={{ marginTop: 6 }}>

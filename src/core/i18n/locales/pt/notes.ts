@@ -37,6 +37,8 @@ export const notesPt = {
   'notes.imageErrorTitle': 'Não deu para gerar a imagem',
   'notes.sendAsText': 'Enviar como texto',
 
+  'notes.vault.export': 'Exportar para o Obsidian',
+  'notes.vault.done': ({ n, folder }) => `${n} ${Number(n) === 1 ? 'nota salva' : 'notas salvas'} em ${folder}`,
   'notes.preparing': 'Preparando…',
   'notes.export': ({ n }) => `Exportar notas · ${n}`,
   'notes.exportTitle': ({ title }) => `Notas de ${title}`,

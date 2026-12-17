@@ -33,6 +33,8 @@ export const notesEs = {
   'notes.shareQuote': 'Compartir cita',
   'notes.imageErrorTitle': 'No se pudo crear la imagen',
   'notes.sendAsText': 'Enviar como texto',
+  'notes.vault.export': 'Exportar a Obsidian',
+  'notes.vault.done': ({ n, folder }) => `${n} ${Number(n) === 1 ? 'nota guardada' : 'notas guardadas'} en ${folder}`,
   'notes.preparing': 'Preparando…',
   'notes.export': ({ n }) => `Exportar notas · ${n}`,
   'notes.exportTitle': ({ title }) => `Notas de ${title}`,
