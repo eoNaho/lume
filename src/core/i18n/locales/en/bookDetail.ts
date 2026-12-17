@@ -24,5 +24,7 @@ export const bookDetailEn: LocaleDict = {
   'bookDetail.progress': 'Progress',
   'bookDetail.pagesOf': ({ read, total }) => `p. ${read} of ${total}`,
   'bookDetail.minutesOf': ({ read, total }) => `${Math.floor(Number(read) / 60) ? `${Math.floor(Number(read) / 60)} h ` : ''}${Number(read) % 60} min of ${Math.floor(Number(total) / 60) ? `${Math.floor(Number(total) / 60)} h ` : ''}${Number(total) % 60} min`,
+  'bookDetail.moreActions': 'More actions',
+  'bookDetail.lessActions': 'Fewer actions',
   'bookDetail.notes': 'See my notes for this book',
 };

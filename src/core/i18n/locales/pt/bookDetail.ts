@@ -24,5 +24,7 @@ export const bookDetailPt = {
   'bookDetail.progress': 'Progresso',
   'bookDetail.pagesOf': ({ read, total }) => `p. ${read} de ${total}`,
   'bookDetail.minutesOf': ({ read, total }) => `${Math.floor(Number(read) / 60) ? `${Math.floor(Number(read) / 60)} h ` : ''}${Number(read) % 60} min de ${Math.floor(Number(total) / 60) ? `${Math.floor(Number(total) / 60)} h ` : ''}${Number(total) % 60} min`,
+  'bookDetail.moreActions': 'Mais ações',
+  'bookDetail.lessActions': 'Menos ações',
   'bookDetail.notes': 'Ver minhas notas deste livro',
 } satisfies Dict;

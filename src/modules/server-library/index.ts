@@ -16,7 +16,7 @@ export default defineModule({
   screens: [{ name: 'ServerLibrary', component: ServerLibraryScreen }],
   slots: [
     { slot: 'library.actions', order: 5, component: OpenServerLibraryButton },
-    { slot: 'detail.actions', order: 25, component: PublishButton },
+    { slot: 'detail.menu', order: 25, component: PublishButton },
     { slot: 'settings.sections', group: 'account', order: 85, component: CatalogSettings },
   ],
 });

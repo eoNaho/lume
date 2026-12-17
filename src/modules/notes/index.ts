@@ -9,5 +9,5 @@ export default defineModule({
   collections: [COLL.notes, COLL.books],
   tabs: [{ name: 'Notes', title: 'Notas', titleKey: 'shell.tab.notes', icon: 'note', order: 4, component: NotesScreen }],
   screens: [{ name: 'SearchNote', component: NotesScreen }],
-  slots: [{ slot: 'detail.actions', order: 15, component: ExportNotes }],
+  slots: [{ slot: 'detail.menu', order: 15, component: ExportNotes }],
 });

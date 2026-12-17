@@ -11,7 +11,7 @@ export default defineModule({
   screens: [{ name: 'Search', component: SearchScreen }],
   slots: [
     { slot: 'library.actions', order: 15, component: SearchButton },
-    { slot: 'detail.actions', order: 16, component: SearchInBookButton },
+    { slot: 'detail.menu', order: 16, component: SearchInBookButton },
     { slot: 'app.background', component: PdfIndexWorker },
     { slot: 'diagnostics.index', component: SearchIndexDiagnostics },
   ],

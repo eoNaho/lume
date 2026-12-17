@@ -9,6 +9,11 @@ appId: app.lume.reader
 - tapOn: "Lume E2E EPUB.*"
 - scrollUntilVisible:
     element:
+      text: "Mais ações|More actions|Más acciones"
+    direction: DOWN
+- tapOn: "Mais ações|More actions|Más acciones"
+- scrollUntilVisible:
+    element:
       text: "Editar dados|Edit details|Editar datos"
     direction: DOWN
 - tapOn: "Editar dados|Edit details|Editar datos"

@@ -13,6 +13,6 @@ export default defineModule({
   collections: [COLL.books],
   slots: [
     { slot: 'settings.sections', group: 'data', order: 80, component: OnlineMetadataSection },
-    { slot: 'detail.actions', order: 40, component: OnlineMetadataButton },
+    { slot: 'detail.menu', order: 40, component: OnlineMetadataButton },
   ],
 });

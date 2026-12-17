@@ -11,5 +11,5 @@ export default defineModule({
   dependsOn: ['book-detail'],
   collections: [COLL.books, COLL.notes, COLL.collections, COLL.bookmarks, COLL.readingReminders],
   screens: [{ name: 'BookOptions', component: BookOptionsScreen }],
-  slots: [{ slot: 'detail.actions', order: 30, component: BookManage }],
+  slots: [{ slot: 'detail.menu', order: 30, component: BookManage }],
 });

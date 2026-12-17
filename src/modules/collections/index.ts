@@ -10,7 +10,7 @@ export default defineModule({
   collections: [COLL.books, COLL.collections, COLL.notes],
   screens: [{ name: 'Collections', component: CollectionsScreen }],
   slots: [
-    { slot: 'detail.actions', order: 10, component: AddToCollection },
+    { slot: 'detail.menu', order: 10, component: AddToCollection },
     { slot: 'book-options.sections', order: 10, component: AddToCollection },
     { slot: 'settings.sections', group: 'data', order: 22, component: AutoCollectionsSection },
   ],

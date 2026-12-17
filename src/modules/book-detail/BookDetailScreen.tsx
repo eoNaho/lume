@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useScreenEdge } from '@/ui/useScreenEdge';
 import { View } from 'react-native';
 import { Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
@@ -31,6 +31,7 @@ declare module '@/core/routes' {
 
 export function BookDetailScreen() {
   const edge = useScreenEdge();
+  const [moreOpen, setMoreOpen] = useState(false);
   const nav = useNav();
   const t = useT();
   const { c, accent, isLight } = useTheme();
@@ -179,6 +180,15 @@ export function BookDetailScreen() {
           />
         </View>
         <Slot name="detail.actions" props={{ book }} />
+        <Button
+          label={t(moreOpen ? 'bookDetail.lessActions' : 'bookDetail.moreActions')}
+          variant="ghost"
+          size="sm"
+          icon={moreOpen ? 'chevronDown' : 'more'}
+          style={{ alignSelf: 'center', marginTop: 10 }}
+          onPress={() => setMoreOpen((open) => !open)}
+        />
+        {moreOpen ? <Slot name="detail.menu" props={{ book }} /> : null}
       </Reveal>
     </Screen>
   );

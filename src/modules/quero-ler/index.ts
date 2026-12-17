@@ -13,6 +13,6 @@ export default defineModule({
   collections: [COLL.books],
   slots: [
     { slot: 'home.body', order: 15, component: QueueCard },
-    { slot: 'detail.actions', order: 5, component: QueueButton },
+    { slot: 'detail.menu', order: 5, component: QueueButton },
   ],
 });

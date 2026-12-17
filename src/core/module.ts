@@ -48,7 +48,10 @@ export interface SlotPropsMap {
   /** Demais ações, num menu "Mais" com texto. Os `IconButton` viram linhas ali dentro. */
   'library.actions': Record<string, never>;
   'book-options.sections': { book: Book };
+  /** Cartões da tela do livro, sempre à vista (série, resenha, estado do arquivo). */
   'detail.actions': { book: Book };
+  /** Botões da tela do livro, recolhidos sob "Mais ações". */
+  'detail.menu': { book: Book };
   /** Por cima do leitor (folhas e avisos de um módulo). Recebe o livro aberto. */
   'reader.overlay': { book: Book; tools: ReaderTools | null };
   'settings.sections': Record<string, never>;
