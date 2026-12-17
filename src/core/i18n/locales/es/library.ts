@@ -24,6 +24,7 @@ export const libraryEs: LocaleDict = {
   'library.controls.group': 'Agrupar',
   'library.controls.view': 'Mostrar',
   'library.searchPlaceholder': 'Buscar en la estantería',
+  'library.clearFilters': 'Borrar búsqueda y filtros',
   'library.noResults': 'Ningún libro con este filtro.',
   'library.emptyHint': 'Tu estantería está vacía. Importa un EPUB, PDF, CBZ o TXT con el botón de arriba.',
   'library.hint.selecting': 'Toca las portadas para cambiar la selección.',

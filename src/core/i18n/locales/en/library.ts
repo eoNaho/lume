@@ -24,6 +24,7 @@ export const libraryEn: LocaleDict = {
   'library.controls.group': 'Group',
   'library.controls.view': 'Display',
   'library.searchPlaceholder': 'Search your shelf',
+  'library.clearFilters': 'Clear search and filters',
   'library.noResults': 'No books match this filter.',
   'library.emptyHint': 'Your shelf is empty. Import an EPUB, PDF, CBZ or TXT with the button at the top.',
   'library.hint.selecting': 'Tap the covers to change the selection.',

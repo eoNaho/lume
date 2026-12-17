@@ -24,6 +24,7 @@ export const libraryPt = {
   'library.controls.group': 'Agrupar',
   'library.controls.view': 'Exibir',
   'library.searchPlaceholder': 'Buscar na estante',
+  'library.clearFilters': 'Limpar busca e filtros',
   'library.noResults': 'Nenhum livro com esse filtro.',
   'library.emptyHint': 'Sua estante está vazia. Importe um EPUB, PDF, CBZ ou TXT pelo botão no topo.',
   'library.hint.selecting': 'Toque nas capas para mudar a seleção.',

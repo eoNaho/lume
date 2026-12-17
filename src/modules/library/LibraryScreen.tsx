@@ -11,11 +11,13 @@ import { applyToMany, COLL } from '@/domain/actions';
 import type { BookBatchAction } from '@/domain/bookBatch';
 import { libraryGenreShelves } from '@/domain/libraryShelves';
 import { seriesGroups, seriesKey, volumeOf } from '@/domain/series';
-import { statusOf, type Book } from '@/domain/types';
+import { progressOf, statusOf, type Book } from '@/domain/types';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton, IconButtonLayout } from '@/ui/Button';
 import { Cover } from '@/ui/Cover';
+import { EmptyState } from '@/ui/EmptyState';
+import { ProgressBar } from '@/ui/Progress';
 import { Screen, Reveal } from '@/ui/Screen';
 import { ChoiceChip, Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
@@ -40,6 +42,10 @@ export function LibraryScreen() {
   const { c, accent, isLight } = useTheme();
   const books = useBooks();
 
+  const continueBook = useMemo(
+    () => books.filter((b) => statusOf(b) === 'reading').sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))[0],
+    [books],
+  );
   const sorts = [t('library.sort.recent'), t('library.sort.title'), t('library.sort.author')];
   const filters = [t('library.filter.all'), t('library.filter.reading'), t('library.filter.wantToRead'), t('library.filter.finished'), t('library.filter.favorites')];
 
@@ -201,13 +207,31 @@ export function LibraryScreen() {
         ) : null}
 
         {books.length > 0 && shelves.length === 0 ? (
-          <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>{t('library.noResults')}</Text>
+          <EmptyState
+            body={t('library.noResults')}
+            action={query || filter ? { label: t('library.clearFilters'), onPress: () => { setQuery(''); setFilter(0); } } : undefined}
+          />
         ) : null}
 
-        {books.length === 0 ? (
-          <Text variant="body" color="dim" align="center" style={{ marginTop: 40 }}>
-            {t('library.emptyHint')}
-          </Text>
+        {books.length === 0 ? <EmptyState body={t('library.emptyHint')} /> : null}
+
+        {continueBook && !selecting && !query && filter === 0 ? (
+          <Reveal i={1} style={{ marginTop: 12 }}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={`${t(continueBook.format === 'audio' ? 'home.listenButton' : 'home.continueButton')}: ${continueBook.title}`}
+              onPress={() => nav.navigate('Reader', { bookId: continueBook.id })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border }}
+            >
+              <Cover cover={continueBook.cover} thumb={continueBook.thumb} title={continueBook.title} author={continueBook.author} width={44} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text variant="label" color="faint">{t('home.continueReading')}</Text>
+                <Text variant="body" weight={700} numberOfLines={1}>{continueBook.title}</Text>
+                <ProgressBar value={progressOf(continueBook)} height={4} />
+              </View>
+              <Text variant="small" weight={700} color="dim">{t('common.units.percent', { n: Math.round(progressOf(continueBook) * 100) })}</Text>
+            </PressableScale>
+          </Reveal>
         ) : null}
 
         {selecting && shelves.length ? (

@@ -15,6 +15,7 @@ import { canMoveCollection, collectionPath, collectionsUnder } from '@/domain/co
 import type { Book, Collection, Note } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
+import { EmptyState } from '@/ui/EmptyState';
 import { PressableScale } from '@/ui/Pressable';
 import { PromptSheet } from '@/ui/PromptSheet';
 import { Reveal, Screen } from '@/ui/Screen';
@@ -365,14 +366,10 @@ export function CollectionsScreen() {
       ) : null}
 
       {mode === 1 && !selected && !autoKind && cols.length === 0 && kindSummaries.length === 0 ? (
-        <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
-          {t('collections.emptyCollections')}
-        </Text>
+        <EmptyState body={t('collections.emptyCollections')} />
       ) : mode === 1 && autoKind && !autoSelected ? (
         autoOfKind.length === 0 ? (
-          <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
-            {t('collections.auto.empty')}
-          </Text>
+          <EmptyState body={t('collections.auto.empty')} />
         ) : (
           <View style={{ gap: 16, marginTop: 8 }}>
             {autoOfKind.map((col, idx) => {
@@ -427,9 +424,7 @@ export function CollectionsScreen() {
           ) : null}
         </View>
       ) : !featured ? (
-        <Text variant="body" color="dim" align="center" style={{ marginVertical: 60 }}>
-          {t(mode === 0 ? 'collections.emptyFinished' : selected ? 'collections.emptyCollection' : 'collections.emptyOpen')}
-        </Text>
+        <EmptyState body={t(mode === 0 ? 'collections.emptyFinished' : selected ? 'collections.emptyCollection' : 'collections.emptyOpen')} />
       ) : (
         <>
           <View style={{ marginTop: 8 }} onLayout={(event) => setShelfWidth(Math.round(event.nativeEvent.layout.width))}>
