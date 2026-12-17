@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, FlatList, ScrollView, View } from 'react-native';
+import { Alert, FlatList, ScrollView, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useLocale, useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
@@ -33,7 +33,7 @@ import { AutoCollectionRulesList, autoCollectionLabel, autoKindLabel } from './A
 
 declare module '@/core/routes' {
   interface RouteMap {
-    Collections: { collectionId?: string; mode?: 'collections' };
+    Collections: { collectionId?: string; mode?: 'collections' | 'read'; autoKind?: AutoCollectionKind; autoId?: string };
   }
 }
 
@@ -100,15 +100,6 @@ function ShelfGroupCard({
   );
 }
 
-interface ViewMemory {
-  mode: number;
-  chip: number;
-  collectionId?: string;
-  autoKind?: AutoCollectionKind;
-  autoId?: string;
-}
-let lastView: ViewMemory | undefined;
-
 /**
  * Duas formas de olhar a mesma estante:
  *  - Lidos: o histórico de livros terminados, filtrado por ano
@@ -125,22 +116,17 @@ export function CollectionsScreen() {
   const cols = useDocs<Collection>(COLL.collections);
   const notes = useDocs<Note>(COLL.notes);
 
-  const fromParams = !!(params?.collectionId || params?.mode);
-  const start = fromParams ? undefined : lastView;
-  const [mode, setMode] = useState(start?.mode ?? (params?.collectionId || params?.mode === 'collections' ? 1 : 0));
-  const [chip, setChip] = useState(start?.chip ?? 0);
-  const [collectionId, setCollectionId] = useState(start ? start.collectionId : params?.collectionId);
+  // Cada nível (coleção, tipo automático, grupo) é uma tela empilhada: o voltar do sistema sobe um nível por vez.
+  const collectionId = params?.collectionId;
+  const autoKind = params?.autoKind;
+  const autoId = params?.autoId;
+  const [mode, setMode] = useState(collectionId || autoKind || autoId || params?.mode === 'collections' ? 1 : 0);
+  const [chip, setChip] = useState(0);
   const [focus, setFocus] = useState(0);
   const [shelfWidth, setShelfWidth] = useState(0);
   const shelfRef = useRef<FlatList<Book>>(null);
   const [prompt, setPrompt] = useState<'new' | 'rename' | null>(null);
   const [moving, setMoving] = useState(false);
-  const [autoKind, setAutoKind] = useState<AutoCollectionKind | undefined>(start?.autoKind);
-  const [autoId, setAutoId] = useState<string | undefined>(start?.autoId);
-  // Lembra onde a pessoa estava: voltar de um livro não zera a navegação.
-  useEffect(() => {
-    lastView = { mode, chip, collectionId, autoKind, autoId };
-  }, [mode, chip, collectionId, autoKind, autoId]);
   const [rulesOpen, setRulesOpen] = useState(false);
   const autoRules = usePrefs((s) => s.prefs.autoCollections);
 
@@ -189,46 +175,19 @@ export function CollectionsScreen() {
     if (shelfWidth > 0 && n > 0) shelfRef.current?.scrollToOffset({ offset: fp * shelfWidth, animated: false });
   }, [fp, shelfWidth, n, mode, chip, selected?.id, autoId]);
 
-  // O botão físico de voltar sobe um nível por vez, em vez de sair da tela.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (mode !== 1) return false;
-      if (autoSelected) { setAutoId(undefined); setFocus(0); return true; }
-      if (autoKind) { setAutoKind(undefined); return true; }
-      if (selected) { setCollectionId(parent?.id); setFocus(0); return true; }
-      return false;
-    });
-    return () => sub.remove();
-  }, [mode, autoSelected, autoKind, selected, parent?.id]);
-
+  const nested = !!(collectionId || autoKind || autoId);
   const change = (nextMode: number) => {
-    setMode(nextMode);
-    setFocus(0);
-    if (nextMode === 0) {
-      setAutoKind(undefined);
-      setAutoId(undefined);
+    // dentro de um nível, trocar de aba troca a tela em vez de empilhar mais uma
+    if (nested) nav.replace('Collections', { mode: nextMode === 0 ? 'read' : 'collections' });
+    else {
+      setMode(nextMode);
+      setFocus(0);
     }
   };
 
-  const openCollection = (id?: string) => {
-    setAutoKind(undefined);
-    setAutoId(undefined);
-    setCollectionId(id);
-    setFocus(0);
-  };
-
-  const openAutoKind = (kind: AutoCollectionKind) => {
-    setCollectionId(undefined);
-    setAutoId(undefined);
-    setAutoKind(kind);
-    setFocus(0);
-  };
-
-  const openAuto = (id: string) => {
-    setCollectionId(undefined);
-    setAutoId(id);
-    setFocus(0);
-  };
+  const openCollection = (id: string) => nav.push('Collections', { collectionId: id });
+  const openAutoKind = (kind: AutoCollectionKind) => nav.push('Collections', { autoKind: kind });
+  const openAuto = (id: string) => nav.push('Collections', { autoKind: autoKind ?? autos.find((g) => g.id === id)?.kind, autoId: id });
 
   const moveTo = async (parentId?: string) => {
     if (!selected) return;
@@ -278,11 +237,7 @@ export function CollectionsScreen() {
             }
             variant="ghost"
             style={{ alignSelf: 'flex-start' }}
-            onPress={() => {
-              if (autoSelected) { setAutoId(undefined); setFocus(0); return; }
-              if (autoKind) { setAutoKind(undefined); return; }
-              openCollection(parent?.id);
-            }}
+            onPress={() => nav.goBack()}
           />
           <Text variant="title">
             {autoSelected ? autoCollectionLabel(t, autoSelected) : autoKind ? autoKindLabel(t, autoKind) : selected?.name}
@@ -355,7 +310,7 @@ export function CollectionsScreen() {
                   style: 'destructive',
                   onPress: () => {
                     void deleteCollection(selected)
-                      .then(() => openCollection(parent?.id))
+                      .then(() => nav.goBack())
                       .catch(() => Alert.alert(t('collections.deleteFailed')));
                   },
                 },
