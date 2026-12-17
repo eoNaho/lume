@@ -14,6 +14,8 @@ export const absPt = {
   'abs.notConnected': 'Conecte o seu Audiobookshelf em Ajustes.',
   'abs.searchPlaceholder': 'Buscar título, autor ou narrador',
   'abs.noLibraries': 'Nenhuma biblioteca de livros neste Audiobookshelf.',
+  'abs.syncAhead': ({ minutes }) => `O Audiobookshelf está ${minutes} min à frente.`,
+  'abs.syncGo': 'Ir para lá',
   'abs.empty': 'Esta biblioteca está vazia.',
   'abs.emptySearch': 'Nada encontrado.',
   'abs.more': 'Carregar mais',

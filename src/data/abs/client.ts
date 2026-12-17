@@ -10,10 +10,12 @@ import {
   parseItem,
   parseItemList,
   parseLibraries,
+  parseProgress,
   safeName,
   type AbsItem,
   type AbsItemSummary,
   type AbsLibrary,
+  type AbsProgress,
 } from './parse';
 
 /**
@@ -169,5 +171,24 @@ export async function importAbsItem(itemId: string, onProgress?: (fraction: numb
     genre: plan.kind === 'audio' ? undefined : item.genre,
     thumb: await coverThumb(item.id),
     chapters: item.chapters,
+    absId: item.id,
   });
+}
+
+/** Posição do livro no ABS; `null` se o servidor ainda não tem progresso desse item. */
+export async function getAbsProgress(itemId: string): Promise<AbsProgress | null> {
+  const res = await fetch(endpoint(`/me/progress/${encodeURIComponent(itemId)}`), { headers: headers() });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`O Audiobookshelf respondeu com erro (${res.status}).`);
+  return parseProgress(await res.json());
+}
+
+/** Envia a posição para o ABS (`PATCH /api/me/progress/:id`). */
+export async function putAbsProgress(itemId: string, currentTime: number, duration: number, finished: boolean): Promise<void> {
+  const res = await fetch(endpoint(`/me/progress/${encodeURIComponent(itemId)}`), {
+    method: 'PATCH',
+    headers: { ...headers(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentTime, duration, progress: duration > 0 ? Math.min(1, currentTime / duration) : 0, isFinished: finished }),
+  });
+  if (!res.ok) throw new Error(`O Audiobookshelf respondeu com erro (${res.status}).`);
 }

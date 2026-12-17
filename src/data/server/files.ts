@@ -203,7 +203,7 @@ const dropTemp = (uri: string) => {
 };
 
 /** Metadados que outra fonte já conhece (ex.: Audiobookshelf) e valem mais que as tags do arquivo. */
-export type KnownMeta = Partial<Pick<Book, 'title' | 'author' | 'narrator' | 'series' | 'seriesIndex' | 'year' | 'language' | 'description' | 'genre' | 'thumb'>> & {
+export type KnownMeta = Partial<Pick<Book, 'title' | 'author' | 'narrator' | 'series' | 'seriesIndex' | 'year' | 'language' | 'description' | 'genre' | 'thumb' | 'absId'>> & {
   chapters?: { title: string; start: number }[];
 };
 

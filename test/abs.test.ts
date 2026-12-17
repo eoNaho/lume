@@ -68,3 +68,11 @@ test('item só com e-book baixa o e-book; sem nada, não há o que importar', ()
   assert.equal(filesToImport(empty!), null);
   assert.equal(safeName('a/b:c?.mp3'), 'a_b_c_.mp3');
 });
+
+test('progresso do ABS: lê posição e fim, ignora resposta sem posição', async () => {
+  const { parseProgress } = await import('../src/data/abs/parse');
+  assert.deepEqual(parseProgress({ currentTime: 120.5, duration: 3600, isFinished: false, lastUpdate: 1700000000000 }), { currentTime: 120.5, duration: 3600, finished: false, lastUpdate: 1700000000000 });
+  assert.equal(parseProgress({ isFinished: true }), null);
+  assert.equal(parseProgress({ currentTime: -3 }), null);
+  assert.equal(parseProgress('x'), null);
+});

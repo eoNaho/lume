@@ -62,6 +62,8 @@ export interface Book {
   year?: number;
   /** Idioma como veio no arquivo ("por", "pt-BR"...). */
   language?: string;
+  /** Id do item no Audiobookshelf de onde veio. Com ele, a posição do audiolivro sincroniza nos dois sentidos. */
+  absId?: string;
   /** Id deste livro no catálogo compartilhado do servidor (veio de lá ou foi publicado lá). Outro aparelho baixa o arquivo por esse id. */
   libraryId?: string;
   favorite?: boolean;

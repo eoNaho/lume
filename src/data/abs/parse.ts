@@ -166,3 +166,22 @@ export function filesToImport(item: AbsItem): { kind: 'audio' | 'ebook'; files: 
 
 /** Nome de arquivo seguro para a cópia local, mantendo a extensão. */
 export const safeName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(-120) || 'arquivo';
+
+export interface AbsProgress {
+  /** Segundos desde o início do livro. */
+  currentTime: number;
+  duration: number;
+  finished: boolean;
+  /** Milissegundos, da última atualização no servidor. */
+  lastUpdate: number;
+}
+
+/** `GET /api/me/progress/:id`. Resposta que não tem posição vira nulo. */
+export function parseProgress(json: unknown): AbsProgress | null {
+  if (!json || typeof json !== 'object') return null;
+  const o = json as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  const currentTime = num(o.currentTime);
+  if (currentTime === null) return null;
+  return { currentTime, duration: num(o.duration) ?? 0, finished: o.isFinished === true, lastUpdate: num(o.lastUpdate) ?? 0 };
+}

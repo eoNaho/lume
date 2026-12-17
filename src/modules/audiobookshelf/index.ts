@@ -3,6 +3,7 @@ import { COLL } from '@/domain/actions';
 import { AudiobookshelfScreen } from './AudiobookshelfScreen';
 import { AudiobookshelfSection } from './AudiobookshelfSection';
 import { OpenAudiobookshelfButton } from './OpenButton';
+import { startAbsProgressSync } from './progressSync';
 
 /**
  * Audiobookshelf: conecta ao servidor de audiolivros da pessoa (endereço + chave de API) e importa audiolivros
@@ -12,10 +13,11 @@ import { OpenAudiobookshelfButton } from './OpenButton';
 export default defineModule({
   id: 'audiobookshelf',
   dependsOn: ['settings', 'library', 'book-detail'],
-  collections: [COLL.books],
+  collections: [COLL.books, 'listening'],
   screens: [{ name: 'Audiobookshelf', component: AudiobookshelfScreen }],
   slots: [
     { slot: 'settings.sections', group: 'data', order: 88, component: AudiobookshelfSection },
     { slot: 'library.actions', order: 6, component: OpenAudiobookshelfButton },
   ],
+  setup: () => startAbsProgressSync(),
 });
