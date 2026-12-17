@@ -1,10 +1,11 @@
-import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { create } from 'zustand';
 import { logFailure } from '@/core/diagnostics';
 import { events } from '@/core/events';
 import { api } from '@/data/server/api';
+import { silentWavBase64 } from './silence';
 
 export const useSpeech = create<{ speaking: boolean; endsAt: number | null }>(() => ({ speaking: false, endsAt: null }));
 let run = 0;
@@ -22,7 +23,46 @@ function clearAudio() {
   }
 }
 
+/**
+ * Com a tela apagada o Android pode suspender o app e a voz para. Um áudio mudo em loop, com a tela de bloqueio ativa,
+ * mantém o serviço de mídia (em primeiro plano) vivo até a leitura acabar.
+ */
+let keepAlive: AudioPlayer | null = null;
+let keepFile: File | null = null;
+
+async function startKeepAlive() {
+  if (keepAlive) return;
+  try {
+    await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'mixWithOthers' });
+    const file = new File(Paths.cache, 'lume-readaloud-silence.wav');
+    file.create({ overwrite: true });
+    file.write(silentWavBase64(), { encoding: 'base64' });
+    keepFile = file;
+    const p = createAudioPlayer({ uri: file.uri });
+    p.loop = true;
+    p.volume = 0;
+    p.play();
+    p.setActiveForLockScreen(true, { title: 'Leitura em voz alta', artist: 'Lume' });
+    keepAlive = p;
+  } catch (e) {
+    logFailure('leitura em voz alta: manter ativa com a tela apagada')(e);
+  }
+}
+
+function stopKeepAlive() {
+  const p = keepAlive;
+  keepAlive = null;
+  if (p) {
+    try { p.setActiveForLockScreen(false); } catch (e) { logFailure('leitura em voz alta: tela de bloqueio')(e); }
+    p.remove();
+    void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(logFailure('leitura em voz alta: restaurar modo de áudio'));
+  }
+  try { if (keepFile?.exists) keepFile.delete(); } catch (e) { logFailure('limpar áudio mudo')(e); }
+  keepFile = null;
+}
+
 export function stopSpeaking() {
+  stopKeepAlive();
   run++;
   if (sleep) clearTimeout(sleep);
   sleep = null;
@@ -81,6 +121,7 @@ export function startSpeaking(chunks: string[], opts: {
       if (i < chunks.length) prepared = prepare(chunks[i]);
     })().catch(fail);
   };
+  void startKeepAlive();
   useSpeech.setState({ speaking: true, endsAt: opts.sleepMin ? Date.now() + opts.sleepMin * 60_000 : null });
   if (opts.sleepMin) sleep = setTimeout(() => { if (mine === run) stopSpeaking(); }, opts.sleepMin * 60_000);
   next();
