@@ -21,6 +21,11 @@ export const diagnosticsPt = {
   'diagnostics.orphansTitle': ({ n }) => `Arquivos órfãos (${n})`,
   'diagnostics.orphanLinks': ({ n }) => `${n} ${Number(n) === 1 ? 'referência' : 'referências'} a livros ausentes nas coleções.`,
 
+  'diagnostics.cacheTitle': 'Cache temporário',
+  'diagnostics.cacheSize': ({ size }) => `${size} em cópias temporárias`,
+  'diagnostics.cacheHint': 'Cópias de importação, áudio da voz e arquivos de compartilhar. O que tem menos de uma hora fica.',
+  'diagnostics.cacheClear': 'Limpar cache',
+  'diagnostics.cacheCleared': ({ size }) => `${size} liberados.`,
   'diagnostics.spaceTitle': 'Espaço neste aparelho',
   'diagnostics.spaceBooks': ({ size }) => `${size} em livros`,
   'diagnostics.spaceHint': 'Um livro pode aparecer em mais de uma coleção.',

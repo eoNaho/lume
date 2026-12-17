@@ -15,6 +15,7 @@ import type { Book, Collection } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
+import { cacheBytes, clearCache } from './cache';
 import { Text } from '@/ui/Text';
 import { useBooks, booksSnapshot } from '@/domain/books';
 
@@ -75,9 +76,11 @@ export function DiagnosticsScreen() {
   const busy = useRemoteFiles((state) => Object.keys(state.busy).length > 0);
   const [data, setData] = useState<ReturnType<typeof inventory>>();
   const [message, setMessage] = useState('');
+  const [cache, setCache] = useState(0);
   const scan = useCallback(() => {
     try {
       setData(inventory(books, collections));
+      setCache(cacheBytes());
     } catch {
       setMessage(t('diagnostics.scanFailed'));
     }
@@ -155,6 +158,16 @@ export function DiagnosticsScreen() {
           {collections.length ? <Text variant="caption" color="dim">{t('diagnostics.spaceHint')}</Text> : null}
         </View>
       </> : null}
+      <View style={card}>
+        <Text variant="title">{t('diagnostics.cacheTitle')}</Text>
+        <Text variant="body">{t('diagnostics.cacheSize', { size: formatSize(cache, locale) })}</Text>
+        <Text variant="caption" color="dim">{t('diagnostics.cacheHint')}</Text>
+        {cache > 0 ? <Button label={t('diagnostics.cacheClear')} onPress={busy ? undefined : () => {
+          const freed = clearCache();
+          setMessage(t('diagnostics.cacheCleared', { size: formatSize(freed, locale) }));
+          scan();
+        }} /> : null}
+      </View>
       <View style={card}><Slot name="diagnostics.index" /></View>
     </Screen>
   );

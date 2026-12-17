@@ -21,6 +21,11 @@ export const diagnosticsEs: LocaleDict = {
   'diagnostics.orphansTitle': ({ n }) => `Archivos huérfanos (${n})`,
   'diagnostics.orphanLinks': ({ n }) => `${n} ${Number(n) === 1 ? 'referencia' : 'referencias'} a libros ausentes en las colecciones.`,
 
+  'diagnostics.cacheTitle': 'Caché temporal',
+  'diagnostics.cacheSize': ({ size }) => `${size} en copias temporales`,
+  'diagnostics.cacheHint': 'Copias de importación, audio de la voz y archivos para compartir. Lo que tiene menos de una hora se queda.',
+  'diagnostics.cacheClear': 'Limpiar caché',
+  'diagnostics.cacheCleared': ({ size }) => `${size} liberados.`,
   'diagnostics.spaceTitle': 'Espacio en este dispositivo',
   'diagnostics.spaceBooks': ({ size }) => `${size} en libros`,
   'diagnostics.spaceHint': 'Un libro puede aparecer en más de una colección.',
