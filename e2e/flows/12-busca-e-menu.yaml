@@ -1,0 +1,14 @@
+# Depende do EPUB importado pelo fluxo 02. Abre o menu Mais da Estante, a busca da biblioteca e o escopo/filtros.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Mais|More|Más"
+- assertVisible: "Buscar na biblioteca|Search library|Buscar en la biblioteca"
+- tapOn: "Buscar na biblioteca|Search library|Buscar en la biblioteca"
+- tapOn: "Título, passagem, anotação ou palavra|Title, passage, note or word|Título, pasaje, anotación o palabra"
+- inputText: "Lume E2E"
+- hideKeyboard
+- assertVisible: "Lume E2E EPUB.*"
+- assertVisible: "EPUB"
+- back

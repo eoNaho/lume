@@ -27,6 +27,8 @@ Downloads do aparelho e roda os fluxos.
 | `09-edicao-e-lote` | altera metadados e adiciona um favorito pelo modo de seleção |
 | `10-estatisticas` | abre metas anuais e conquistas |
 | `11-tema-e-backup` | alterna o tema e restaura uma coleção de um backup de teste |
+| `12-busca-e-menu` | abre o menu Mais da Estante e a busca da biblioteca, com filtro de formato |
+| `13-ajustes-e-inicio` | grupos dos Ajustes, personalizar o Início e editar metas nas Estatísticas |
 
 Os textos procurados aceitam português, inglês e espanhol, então o idioma do aparelho não importa.
 Se mudar um texto de botão em `src/core/i18n`, atualize o fluxo correspondente.

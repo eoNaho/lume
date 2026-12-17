@@ -1,0 +1,24 @@
+# Os Ajustes agrupam as seções em subtelas e o Início deixa ocultar blocos.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Início|Home|Inicio"
+- tapOn: "Abrir configurações|Open settings|Abrir ajustes"
+- scrollUntilVisible:
+    element:
+      text: "Dados e fontes|Data and sources|Datos y fuentes"
+    direction: DOWN
+- tapOn: "Dados e fontes|Data and sources|Datos y fuentes"
+- assertVisible: "Restaurar de arquivo|Restore from file|Restaurar desde archivo"
+- back
+- back
+- scrollUntilVisible:
+    element:
+      text: "Personalizar o Início|Customize Home|Personalizar el Inicio"
+    direction: DOWN
+- tapOn: "Personalizar o Início|Customize Home|Personalizar el Inicio"
+- assertVisible: "Quero ler|Want to read|Quiero leer"
+- back
+- tapOn: "Estatísticas|Stats|Statistics|Estadísticas"
+- tapOn: "Editar metas|Edit goals"
+- assertVisible: "Metas de leitura|Reading goals|Metas de lectura"
