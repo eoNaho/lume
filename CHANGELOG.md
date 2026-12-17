@@ -2,6 +2,52 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.10 · 2026-12-17
+
+### Novidades
+
+- **leitura-em-voz:** Mantém a voz ativa com a tela apagada
+- **release:** Versões beta (0.2.10-beta.1) publicadas como pré-lançamento
+- **arquivos:** Avisa dos repetidos antes de importar e deixa cancelar
+- **diagnóstico:** Mostra e limpa o cache temporário
+- **busca:** Indexação em segundo plano espera bateria fraca e economia de energia
+- **audiobookshelf:** Sincroniza a posição do audiolivro nos dois sentidos
+- **arquivos:** Mostra o andamento ao importar vários livros de uma vez
+- **estatísticas:** Compara com a semana anterior e exporta as sessões em CSV
+- **busca:** Filtro por formato e status e livros ordenados por melhor correspondência
+- **coleções:** Reordena as coleções com subir e descer
+- **voz:** O trecho lido em voz alta fica marcado e acompanhado na tela do EPUB e do TXT
+- **leitor:** Zonas de toque configuráveis para virar a página no EPUB e no TXT
+- **leitor:** Animação opcional na virada de página do modo paginado
+- **início:** Oculta e reordena os blocos do Início
+- **servidor:** Lista os downloads em andamento com nome, passo e cancelar
+- **livro:** Botões da tela do livro ficam sob Mais ações; cartões continuam à vista
+- **ajustes:** Agrupa as seções dos módulos em subtelas por grupo
+- **busca:** Escopo neste livro, histórico de buscas e atalho para procurar nas fontes
+- **estante:** Atalho de continuar lendo e estados vazios no mesmo padrão
+- **estatísticas:** Edita as metas na própria tela
+- **leitor:** Escolha entre uma página, duas ou automático nos quadrinhos
+- **notas:** Exporta grifos para uma pasta do Obsidian, uma nota por livro
+- **estatísticas:** Páginas por semana, sequência atual, dias na meta e tendência de 8 semanas
+- **estante:** Agrupa as ações num menu Mais com texto e deixa só importar à vista
+
+### Correções
+
+- **interface:** Limita linhas de títulos e autores longos nas listas
+- **interface:** Move o hook de recuo para fora de layout.ts para o teste em Node rodar
+- **interface:** Faixas e player respeitam o recuo da tela curva
+- **coleções:** Mostra os nomes dos grupos automáticos e sobe um nível no voltar
+- **estante:** Tira as ações do cabeçalho para o título não quebrar
+- **coleções:** Lembra a navegação ao voltar, ajusta o seletor e esconde gênero genérico
+
+### Outras mudanças
+
+- **e2e:** Fluxos de busca, menu da Estante, grupos dos Ajustes e Início
+- **coleções:** Cada nível vira uma tela empilhada e o voltar do sistema sobe um nível
+- **readme:** Atualiza leitura de MOBI, busca sem teto, CBR, e2e, estatísticas, Obsidian e slots da Estante
+- **i18n:** Barra português sem acento nas mensagens e acentua o CLI do servidor
+- **servidor:** Script dev:env para testar sem reconstruir o Docker
+
 ## 0.2.9 · 2026-12-13
 
 ### Novidades
