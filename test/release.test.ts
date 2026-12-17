@@ -118,3 +118,21 @@ test('CMake: o script do Gradle fixa a versão pedida', () => {
   assert.match(s, /version = '3\.31\.6'/);
   assert.match(s, /allprojects/);
 });
+
+test('versão beta: primeira beta da próxima correção, depois sobe o número, e patch fecha a versão', () => {
+  assert.equal(nextVersion('0.2.9', 'beta'), '0.2.10-beta.1');
+  assert.equal(nextVersion('0.2.10-beta.1', 'beta'), '0.2.10-beta.2');
+  assert.equal(nextVersion('0.2.10-beta.2', 'patch'), '0.2.10');
+  assert.equal(nextVersion('0.2.10-beta.2', 'minor'), '0.3.0');
+  assert.equal(nextVersion('0.2.9', '0.3.0-beta.1'), '0.3.0-beta.1');
+});
+
+test('versão beta: vem antes da final e a ordem entre betas é numérica', () => {
+  assert.equal(compareVersions('0.2.10-beta.9', '0.2.10'), -1);
+  assert.equal(compareVersions('0.2.10-beta.10', '0.2.10-beta.9'), 1);
+  assert.equal(compareVersions('0.2.10', '0.2.10'), 0);
+  assert.equal(compareVersions('0.2.9', '0.2.10-beta.1'), -1);
+  assert.throws(() => nextVersion('0.2.10', '0.2.10-beta.1'), /não é maior/);
+  assert.equal(parseArgs(['beta']).bump, 'beta');
+  assert.equal(parseArgs(['0.3.0-beta.2']).bump, '0.3.0-beta.2');
+});

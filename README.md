@@ -67,6 +67,8 @@ npm run release -- status              # versão atual, o que entraria no change
 npm run release -- patch --dry-run     # simula, sem escrever nada
 npm run release                        # 0.1.0 -> 0.1.1: versão, changelog, APK, commit e tag (não envia nada)
 npm run release -- minor --install     # 0.1.x -> 0.2.0 e instala no celular por USB (adb)
+npm run release -- beta --github       # 0.2.9 -> 0.2.10-beta.1 (de novo: beta.2); vai como pré-lançamento e o updater do app ignora
+npm run release -- patch               # 0.2.10-beta.2 -> 0.2.10: fecha a versão final
 npm run release -- --github            # sobe o commit e a tag e cria o release no GitHub com o APK anexado
 npm run release -- build               # só compila o APK atual, sem mexer em versão nem no Git
 npm run release -- install             # instala o APK mais novo de releases/

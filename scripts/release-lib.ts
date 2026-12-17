@@ -8,26 +8,36 @@ import { apkFilename, isAndroidAbi, parseUpdateManifest } from '../src/data/upda
 // ---------- versão ----------
 
 export type Bump = 'major' | 'minor' | 'patch';
-export const BUMPS: readonly Bump[] = ['patch', 'minor', 'major'];
+export const BUMPS: readonly (Bump | 'beta')[] = ['patch', 'minor', 'major', 'beta'];
+
+/** Versão de teste: `1.2.3-beta.4`. O updater do app ignora releases assim (só segue `vX.Y.Z` sem sufixo). */
+export const isBeta = (v: string) => /^\d+\.\d+\.\d+-beta\.\d+$/.test(v.trim());
 
 export function parseVersion(v: string): [number, number, number] {
-  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
-  if (!m) throw new Error(`Versão inválida: "${v}". Use o formato 1.2.3.`);
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.\d+)?$/.exec(v.trim());
+  if (!m) throw new Error(`Versão inválida: "${v}". Use o formato 1.2.3 (ou 1.2.3-beta.1).`);
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
-/** -1, 0 ou 1. */
+const betaNumber = (v: string) => Number(/-beta\.(\d+)$/.exec(v.trim())?.[1] ?? Infinity);
+
+/** -1, 0 ou 1. A beta de uma versão vem antes da versão final (1.2.3-beta.2 < 1.2.3). */
 export function compareVersions(a: string, b: string): number {
   const x = parseVersion(a);
   const y = parseVersion(b);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-  return 0;
+  const [p, q] = [betaNumber(a), betaNumber(b)];
+  return p === q ? 0 : p < q ? -1 : 1;
 }
 
 /** Próxima versão a partir de `patch`, `minor`, `major` ou de uma versão explícita (que precisa ser maior que a atual). */
 export function nextVersion(current: string, spec: string): string {
   const [maj, min, pat] = parseVersion(current);
-  if (spec === 'patch') return `${maj}.${min}.${pat + 1}`;
+  if (spec === 'beta') {
+    // dentro de uma beta, sobe o número; saindo de uma versão final, é a primeira beta da próxima correção
+    return isBeta(current) ? current.replace(/\d+$/, (n) => String(Number(n) + 1)) : `${maj}.${min}.${pat + 1}-beta.1`;
+  }
+  if (spec === 'patch') return isBeta(current) ? `${maj}.${min}.${pat}` : `${maj}.${min}.${pat + 1}`;
   if (spec === 'minor') return `${maj}.${min + 1}.0`;
   if (spec === 'major') return `${maj + 1}.0.0`;
   parseVersion(spec);
@@ -164,8 +174,8 @@ export function parseArgs(argv: readonly string[]): Options {
     } else if (!positional) {
       positional = true;
       if ((COMMANDS as readonly string[]).includes(a)) o.command = a as Command;
-      else if ((BUMPS as readonly string[]).includes(a) || /^\d+\.\d+\.\d+$/.test(a)) o.bump = a;
-      else throw new Error(`Não entendi "${a}". Use patch, minor, major, uma versão (1.2.3) ou build, status, install, help.`);
+      else if ((BUMPS as readonly string[]).includes(a) || /^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(a)) o.bump = a;
+      else throw new Error(`Não entendi "${a}". Use patch, minor, major, beta, uma versão (1.2.3 ou 1.2.3-beta.1) ou build, status, install, help.`);
     } else throw new Error(`Argumento a mais: "${a}".`);
   }
   if ((o.push || o.github) && o.noGit) throw new Error('--push e --github precisam do commit e da tag; tire o --no-git.');

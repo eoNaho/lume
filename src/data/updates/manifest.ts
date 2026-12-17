@@ -19,7 +19,7 @@ export const positiveInt = (value: unknown): value is number => typeof value ===
 
 export function parseUpdateManifest(value: unknown): UpdateManifest {
   const m = value as Partial<UpdateManifest> | null;
-  if (!m || typeof m.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.version)
+  if (!m || typeof m.version !== 'string' || !/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(m.version)
     || !positiveInt(m.versionCode) || m.apk !== apkFilename(m.version, m.versionCode)
     || !Array.isArray(m.architectures) || !m.architectures.length || !m.architectures.every(isAndroidAbi)
     || !isSha256(m.sha256) || !isSha256(m.certificateSha256) || !positiveInt(m.minSdk)) {

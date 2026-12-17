@@ -4,7 +4,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSy
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
-  apkName, cmakeInitScript, compareUrl, groupCommits, manifestForApk, nextVersion, nextVersionCode, parseArgs, pickCmakeVersion, prependChangelog, renderEntry,
+  apkName, cmakeInitScript, compareUrl, groupCommits, isBeta, manifestForApk, nextVersion, nextVersionCode, parseArgs, pickCmakeVersion, prependChangelog, renderEntry,
   renderReleaseNotes, repoWebUrl,
   type ApkInfo, type Commit, type Options,
 } from './release-lib';
@@ -406,7 +406,7 @@ function release(o: Options) {
     const notes = join(tmpdir(), `lume-notes-${version}.md`);
     const repo = repoWebUrl(git('remote', 'get-url', 'origin'));
     writeFileSync(notes, renderReleaseNotes({ version, sections, compare: compareUrl(repo, prev, tag), apk: apkInfoOf(apk) }));
-    run('gh', ['release', 'create', tag, apk, `${apk}.sha256`, updateFile(apk), '--title', `Lume ${version}`, '--notes-file', notes, '--verify-tag', '--latest']);
+    run('gh', ['release', 'create', tag, apk, `${apk}.sha256`, updateFile(apk), '--title', `Lume ${version}`, '--notes-file', notes, '--verify-tag', ...(isBeta(version) ? ['--prerelease'] : ['--latest'])]);
   }
   if (o.install) {
     step('Instalando no celular');
