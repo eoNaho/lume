@@ -102,6 +102,7 @@ export const readerEn: LocaleDict = {
   'reader.settings.justify': 'Justified text',
   'reader.settings.hyphenate': 'Hyphenation',
   'reader.settings.bold': 'Bold',
+  'reader.settings.pageAnimation': 'Animate page turns',
   'reader.settings.pageMode': 'Page mode',
   'reader.settings.columns': 'Two columns',
   'reader.settings.indent': 'Indent {n}',

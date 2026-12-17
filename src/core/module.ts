@@ -105,6 +105,8 @@ export interface ReaderEngineProps {
   hyphenate?: boolean;
   theme: ReaderTheme;
   pageMode?: 'scroll' | 'page';
+  /** Anima a virada de página (rolagem suave). Respeita "reduzir movimento" do sistema. */
+  pageAnimation?: boolean;
   columns?: 1 | 2;
   indent?: number;
   paragraphGap?: number;

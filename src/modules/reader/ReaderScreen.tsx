@@ -252,6 +252,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
             justify={prefs.readerJustify}
             hyphenate={prefs.readerHyphenate}
             pageMode={prefs.readerPaged ? 'page' : 'scroll'}
+            pageAnimation={prefs.readerPaged && prefs.readerAnimate}
             columns={prefs.readerColumns}
             indent={prefs.readerIndent}
             paragraphGap={prefs.readerParagraphGap}

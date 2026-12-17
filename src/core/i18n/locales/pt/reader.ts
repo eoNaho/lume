@@ -102,6 +102,7 @@ export const readerPt = {
   'reader.settings.justify': 'Texto justificado',
   'reader.settings.hyphenate': 'Hifenização',
   'reader.settings.bold': 'Negrito',
+  'reader.settings.pageAnimation': 'Animar a virada de página',
   'reader.settings.pageMode': 'Modo página',
   'reader.settings.columns': 'Duas colunas',
   'reader.settings.indent': 'Recuo {n}',

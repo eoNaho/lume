@@ -32,6 +32,7 @@ export interface RenderOpts {
   fontFace?: string;
   language?: string;
   pageMode?: 'scroll' | 'page';
+  pageAnimation?: boolean;
   columns?: 1 | 2;
   indent?: number;
   paragraphGap?: number;
@@ -186,17 +187,19 @@ ${SELECTION_BRIDGE}
   },{passive:true});
 
   var paged=!!cfg.paged, cols=cfg.cols||1;
+  var smooth=!!cfg.anim&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function go(x,y){ if(smooth) window.scrollTo({left:x,top:y,behavior:'smooth'}); else window.scrollTo(x,y); }
   function turn(d){
     if(!ready) return;
     if(paged&&cols>1){
       var step=window.innerWidth, maxX=Math.max(0,document.documentElement.scrollWidth-window.innerWidth);
-      if(d>0){ if(window.scrollX>=maxX-4){post({t:'edge',d:1});return;} window.scrollTo(Math.min(maxX,window.scrollX+step),0); }
-      else { if(window.scrollX<=4){post({t:'edge',d:-1});return;} window.scrollTo(Math.max(0,window.scrollX-step),0); }
+      if(d>0){ if(window.scrollX>=maxX-4){post({t:'edge',d:1});return;} go(Math.min(maxX,window.scrollX+step),0); }
+      else { if(window.scrollX<=4){post({t:'edge',d:-1});return;} go(Math.max(0,window.scrollX-step),0); }
       return;
     }
     var step=paged?window.innerHeight:window.innerHeight*0.88, max=maxScroll();
-    if(d>0){ if(window.scrollY>=max-4){post({t:'edge',d:1});return;} window.scrollTo(0,Math.min(max,window.scrollY+step)); }
-    else { if(window.scrollY<=4){post({t:'edge',d:-1});return;} window.scrollTo(0,Math.max(0,window.scrollY-step)); }
+    if(d>0){ if(window.scrollY>=max-4){post({t:'edge',d:1});return;} go(0,Math.min(max,window.scrollY+step)); }
+    else { if(window.scrollY<=4){post({t:'edge',d:-1});return;} go(0,Math.max(0,window.scrollY-step)); }
   }
   window.__turn=turn;
 
@@ -400,6 +403,7 @@ export function buildDocument(body: string, bookCss: string, opts: RenderOpts, c
     p: { ...position, ratio: Math.min(1, Math.max(0, position.ratio)) },
     v: documentId, hl: highlights, colors,
     paged: opts.pageMode === 'page',
+    anim: !!opts.pageAnimation,
     cols: opts.columns === 2 ? 2 : 1,
   }));
   const tag = opts.language?.trim().replace(/_/g, '-') ?? '';

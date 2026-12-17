@@ -168,6 +168,12 @@ export function SettingsSheet({ open, onClose, bookId, format }: Props) {
               <Text variant="small" style={{ flex: 1 }}>{t('reader.settings.pageMode')}</Text>
               <Switch accessibilityLabel={t('reader.settings.pageMode')} value={prefs.readerPaged} onValueChange={(readerPaged) => set({ readerPaged })} />
             </View>
+            {prefs.readerPaged ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+                <Text variant="small" style={{ flex: 1 }}>{t('reader.settings.pageAnimation')}</Text>
+                <Switch accessibilityLabel={t('reader.settings.pageAnimation')} value={prefs.readerAnimate} onValueChange={(readerAnimate) => set({ readerAnimate })} />
+              </View>
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
               <Text variant="small" style={{ flex: 1 }}>{t('reader.settings.columns')}</Text>
               <Switch accessibilityLabel={t('reader.settings.columns')} value={prefs.readerColumns === 2} onValueChange={(on) => set({ readerColumns: on ? 2 : 1 })} />

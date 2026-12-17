@@ -25,6 +25,8 @@ export interface Prefs extends Doc {
   /** Zoom do PDF, 0,8 a 2,5. */
   readerPdfZoom: number;
   readerPaged: boolean;
+  /** Anima a virada de página no modo paginado (do aparelho, não por livro). */
+  readerAnimate: boolean;
   readerColumns: 1 | 2;
   readerIndent: number;
   readerParagraphGap: number;
@@ -79,6 +81,7 @@ export const defaultPrefs: Prefs = {
   readerMargin: 24,
   readerPdfZoom: 1,
   readerPaged: false,
+  readerAnimate: false,
   readerColumns: 1,
   readerIndent: 0,
   readerParagraphGap: 0.9,

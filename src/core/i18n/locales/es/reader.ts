@@ -102,6 +102,7 @@ export const readerEs: LocaleDict = {
   'reader.settings.justify': 'Texto justificado',
   'reader.settings.hyphenate': 'División de palabras',
   'reader.settings.bold': 'Negrita',
+  'reader.settings.pageAnimation': 'Animar el cambio de página',
   'reader.settings.pageMode': 'Modo página',
   'reader.settings.columns': 'Dos columnas',
   'reader.settings.indent': 'Sangría {n}',
