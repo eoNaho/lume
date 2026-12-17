@@ -12,6 +12,6 @@ export default defineModule({
   slots: [
     { slot: 'detail.actions', order: 10, component: AddToCollection },
     { slot: 'book-options.sections', order: 10, component: AddToCollection },
-    { slot: 'settings.sections', order: 22, component: AutoCollectionsSection },
+    { slot: 'settings.sections', group: 'data', order: 22, component: AutoCollectionsSection },
   ],
 });

@@ -16,6 +16,6 @@ export default defineModule({
   screens: [{ name: 'Vocabulary', component: VocabularyScreen }],
   slots: [
     { slot: 'reader.overlay', order: 10, component: DictionarySheet },
-    { slot: 'settings.sections', order: 60, component: DictionarySection },
+    { slot: 'settings.sections', group: 'reading', order: 60, component: DictionarySection },
   ],
 });

@@ -2,6 +2,14 @@ import type { LocaleDict } from '../../core';
 
 /** Ajustes gerais e idioma. */
 export const settingsEs: LocaleDict = {
+  'settings.group.reading': 'Lectura',
+  'settings.group.reading.hint': 'Recordatorios, diccionario y primeros pasos',
+  'settings.group.account': 'Cuenta y servidor',
+  'settings.group.account.hint': 'Sincronización, catálogo y administración',
+  'settings.group.data': 'Datos y fuentes',
+  'settings.group.data.hint': 'Copia, metadatos, OPDS, Audiobookshelf y colecciones automáticas',
+  'settings.group.advanced': 'Avanzado',
+  'settings.group.advanced.hint': 'Actualizaciones y diagnóstico de la biblioteca',
   'settings.title': 'Ajustes', 'settings.name': 'Tu nombre', 'settings.theme': 'Tema',
   'settings.mode.amoled.hint': 'Negro puro', 'settings.mode.dark': 'Oscuro', 'settings.mode.dark.hint': 'Gris oscuro',
   'settings.mode.light': 'Claro', 'settings.mode.light.hint': 'Crema', 'settings.mode.system': 'Sistema', 'settings.mode.system.hint': 'Según el dispositivo',

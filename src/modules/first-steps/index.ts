@@ -8,7 +8,7 @@ export default defineModule({
   collections: [COLL.books],
   slots: [
     { slot: 'app.background', component: FirstSteps },
-    { slot: 'settings.sections', order: 5, component: FirstStepsSection },
+    { slot: 'settings.sections', group: 'reading', order: 5, component: FirstStepsSection },
   ],
   setup: ({ isFirstRun }) => startFirstSteps(isFirstRun),
 });

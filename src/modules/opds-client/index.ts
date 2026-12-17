@@ -12,7 +12,7 @@ export default defineModule({
   dependsOn: ['settings', 'library'],
   screens: [{ name: 'OpdsCatalog', component: OpdsScreen }],
   slots: [
-    { slot: 'settings.sections', order: 87, component: OpdsSection },
+    { slot: 'settings.sections', group: 'data', order: 87, component: OpdsSection },
     { slot: 'library.actions', order: 7, component: OpenOpdsButton },
   ],
 });

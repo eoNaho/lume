@@ -10,7 +10,7 @@ export default defineModule({
   id: 'themes',
   dependsOn: ['settings'],
   collections: [THEMES_COLLECTION],
-  slots: [{ slot: 'settings.sections', order: 5, component: ThemesSection }],
+  slots: [{ slot: 'settings.sections', group: 'appearance', order: 5, component: ThemesSection }],
   setup() {
     return startCustomThemes();
   },

@@ -15,7 +15,7 @@ export default defineModule({
   collections: [COLL.books],
   screens: [{ name: 'Audiobookshelf', component: AudiobookshelfScreen }],
   slots: [
-    { slot: 'settings.sections', order: 88, component: AudiobookshelfSection },
+    { slot: 'settings.sections', group: 'data', order: 88, component: AudiobookshelfSection },
     { slot: 'library.actions', order: 6, component: OpenAudiobookshelfButton },
   ],
 });

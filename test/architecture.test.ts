@@ -143,3 +143,13 @@ test('seletores Zustand não alocam objetos ou arrays novos a cada snapshot', ()
   }
   assert.deepEqual(failures, []);
 });
+
+test('toda seção dos Ajustes diz em que grupo entra', () => {
+  const faltando: string[] = [];
+  for (const file of files(modules).filter((f) => f.endsWith(`${path.sep}index.ts`))) {
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      if (line.includes("slot: 'settings.sections'") && !/group: '(appearance|reading|account|data|advanced)'/.test(line)) faltando.push(path.relative(src, file));
+    }
+  }
+  assert.deepEqual(faltando, [], `seção sem group: ${faltando.join(', ')}`);
+});

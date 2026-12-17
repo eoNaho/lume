@@ -196,7 +196,7 @@ Na partida (`src/core/boot.ts`) o app valida os manifestos (id repetido, depend�
 
 ### Três jeitos de módulos conversarem (sem se importar)
 
-1. **Slots** — pontos de extensão nomeados. O Início renderiza `<Slot name="home.body" />`; o módulo `stats` encaixa a meta e a sequência ali sem o Início saber que ele existe. Slots atuais: `home.header`, `home.body`, `detail.actions`, `settings.sections`. Para criar um, acrescente a chave em `SlotPropsMap` e ponha `<Slot />` na tela. Na Estante há dois: `library.primary` (ação principal sempre à vista, como importar) e `library.actions` (o menu **Mais**, onde cada `IconButton` vira uma linha com texto).
+1. **Slots** — pontos de extensão nomeados. O Início renderiza `<Slot name="home.body" />`; o módulo `stats` encaixa a meta e a sequência ali sem o Início saber que ele existe. Slots atuais: `home.header`, `home.body`, `detail.actions`, `settings.sections`. Para criar um, acrescente a chave em `SlotPropsMap` e ponha `<Slot />` na tela. Em `settings.sections` cada seção declara um `group` (`appearance` fica nos Ajustes; `reading`, `account`, `data` e `advanced` viram subtelas; um teste cobra o `group`). Na Estante há dois: `library.primary` (ação principal sempre à vista, como importar) e `library.actions` (o menu **Mais**, onde cada `IconButton` vira uma linha com texto).
 2. **Eventos** — `events.emit('session:logged', {...})` / `events.on(...)`. Atuais: `book:opened`, `session:logged`, `note:created`. Amplie `EventMap` para criar outros.
 3. **Rotas por nome** — `nav.navigate('BookDetail', { bookId })`. Cada módulo amplia `RouteMap` (veja `BookDetailScreen.tsx`), então a tipagem cresce junto.
 

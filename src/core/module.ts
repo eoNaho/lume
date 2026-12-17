@@ -55,11 +55,17 @@ export interface SlotPropsMap {
 }
 export type SlotName = keyof SlotPropsMap;
 
+/** Onde uma seção de `settings.sections` aparece: `appearance` direto nos Ajustes, as outras numa subtela. */
+export type SettingsGroup = 'appearance' | 'reading' | 'account' | 'data' | 'advanced';
+export const SETTINGS_GROUPS: readonly SettingsGroup[] = ['appearance', 'reading', 'account', 'data', 'advanced'];
+
 export type SlotSpec<K extends SlotName = SlotName> = {
   [P in K]: {
   slot: P;
   /** Ordem dentro do slot (menor = primeiro). */
   order?: number;
+  /** Só para `settings.sections`: em qual grupo dos Ajustes a seção entra. Obrigatório ali (um teste confere). */
+  group?: SettingsGroup;
   component: ComponentType<SlotPropsMap[P]>;
   }
 }[K];

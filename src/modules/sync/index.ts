@@ -15,8 +15,8 @@ export default defineModule({
   dependsOn: ['settings'],
   slots: [
     { slot: 'home.header', component: SyncPill },
-    { slot: 'settings.sections', order: 50, component: SyncSection },
-    { slot: 'settings.sections', order: 51, component: ConflictsSection },
+    { slot: 'settings.sections', group: 'account', order: 50, component: SyncSection },
+    { slot: 'settings.sections', group: 'account', order: 51, component: ConflictsSection },
   ],
   setup() {
     // avisa uma vez por conflito novo; quem decide é a pessoa, em Ajustes

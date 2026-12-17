@@ -7,5 +7,5 @@ export default defineModule({
   dependsOn: ['settings'],
   collections: [COLL.books, COLL.collections],
   screens: [{ name: 'LibraryDiagnostics', component: DiagnosticsScreen }],
-  slots: [{ slot: 'settings.sections', order: 89, component: LibraryDiagnosticsSection }],
+  slots: [{ slot: 'settings.sections', group: 'advanced', order: 89, component: LibraryDiagnosticsSection }],
 });

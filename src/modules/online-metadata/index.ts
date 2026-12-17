@@ -12,7 +12,7 @@ export default defineModule({
   dependsOn: ['settings', 'book-detail'],
   collections: [COLL.books],
   slots: [
-    { slot: 'settings.sections', order: 80, component: OnlineMetadataSection },
+    { slot: 'settings.sections', group: 'data', order: 80, component: OnlineMetadataSection },
     { slot: 'detail.actions', order: 40, component: OnlineMetadataButton },
   ],
 });

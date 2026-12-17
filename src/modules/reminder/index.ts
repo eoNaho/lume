@@ -15,7 +15,7 @@ export default defineModule({
   id: 'reminder',
   dependsOn: ['settings'],
   collections: [COLL.sessions, COLL.books],
-  slots: [{ slot: 'settings.sections', order: 30, component: ReminderSection }],
+  slots: [{ slot: 'settings.sections', group: 'reading', order: 30, component: ReminderSection }],
   setup() {
     void loadReminder().then(() => replan().catch(logFailure('lembrete diário')));
     const sub = AppState.addEventListener('change', (s) => s === 'active' && void replan().catch(logFailure('lembrete diário')));

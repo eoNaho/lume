@@ -14,6 +14,6 @@ export default defineModule({
   dependsOn: ['settings'],
   collections: [COLL.books, COLL.progress, COLL.sessions, THEMES_COLLECTION],
   screens: [{ name: 'Widgets', component: WidgetsScreen }],
-  slots: [{ slot: 'settings.sections', order: 18, component: WidgetsEntry }],
+  slots: [{ slot: 'settings.sections', group: 'appearance', order: 18, component: WidgetsEntry }],
   setup: startReadingWidget,
 });

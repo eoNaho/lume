@@ -1,5 +1,4 @@
 import { TextInput, View } from 'react-native';
-import { Slot } from '@/core/Slot';
 import { useT, type MessageKey } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav } from '@/core/routes';
@@ -14,6 +13,7 @@ import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen, TwoUp } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { LanguageSection } from './LanguageSection';
+import { AppearanceSections, GroupLinks } from './SettingsGroups';
 
 declare module '@/core/routes' {
   interface RouteMap {
@@ -147,7 +147,8 @@ export function SettingsScreen() {
         <Stepper label={t('settings.goal.yearly')} value={prefs.yearGoalBooks} unit={t('settings.goal.yearlyUnit')} min={1} max={200} step={1} onChange={(v) => set({ yearGoalBooks: v })} />
       </Reveal>
 
-      <Slot name="settings.sections" />
+      <AppearanceSections />
+      <GroupLinks />
     </Screen>
   );
 }

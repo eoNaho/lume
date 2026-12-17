@@ -10,6 +10,6 @@ export default defineModule({
   id: 'backup',
   dependsOn: ['settings'],
   collections: [...BACKUP_COLLECTIONS],
-  slots: [{ slot: 'settings.sections', order: 90, component: BackupSection }],
+  slots: [{ slot: 'settings.sections', group: 'data', order: 90, component: BackupSection }],
   setup: startAutomaticBackup,
 });

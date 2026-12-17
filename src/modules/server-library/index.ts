@@ -17,6 +17,6 @@ export default defineModule({
   slots: [
     { slot: 'library.actions', order: 5, component: OpenServerLibraryButton },
     { slot: 'detail.actions', order: 25, component: PublishButton },
-    { slot: 'settings.sections', order: 85, component: CatalogSettings },
+    { slot: 'settings.sections', group: 'account', order: 85, component: CatalogSettings },
   ],
 });

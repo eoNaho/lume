@@ -9,6 +9,11 @@ appId: app.lume.reader
 - tapOn: "AMOLED"
 - scrollUntilVisible:
     element:
+      text: "Dados e fontes|Data and sources|Datos y fuentes"
+    direction: DOWN
+- tapOn: "Dados e fontes|Data and sources|Datos y fuentes"
+- scrollUntilVisible:
+    element:
       text: "Restaurar de arquivo|Restore from file|Restaurar desde archivo"
     direction: DOWN
 - tapOn: "Restaurar de arquivo|Restore from file|Restaurar desde archivo"

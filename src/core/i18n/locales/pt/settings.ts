@@ -3,6 +3,14 @@ import type { Dict } from '../../types';
 /** Ajustes gerais e idioma. */
 export const settingsPt = {
   'settings.title': 'Ajustes',
+  'settings.group.reading': 'Leitura',
+  'settings.group.reading.hint': 'Lembretes, dicionário e primeiros passos',
+  'settings.group.account': 'Conta e servidor',
+  'settings.group.account.hint': 'Sincronização, catálogo e administração',
+  'settings.group.data': 'Dados e fontes',
+  'settings.group.data.hint': 'Backup, metadados, OPDS, Audiobookshelf e coleções automáticas',
+  'settings.group.advanced': 'Avançado',
+  'settings.group.advanced.hint': 'Atualizações e diagnóstico da biblioteca',
   'settings.name': 'Seu nome',
   'settings.theme': 'Tema',
   'settings.mode.amoled.hint': 'Preto puro',

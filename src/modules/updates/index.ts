@@ -6,7 +6,7 @@ export default defineModule({
   id: 'updates',
   dependsOn: ['settings'],
   slots: [
-    { slot: 'settings.sections', order: 15, component: UpdatesSection },
+    { slot: 'settings.sections', group: 'advanced', order: 15, component: UpdatesSection },
     { slot: 'home.body', order: 5, component: UpdateNotice },
   ],
   setup: startUpdateChecks,
