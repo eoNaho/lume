@@ -127,3 +127,19 @@ export function bookQueryPredicate(query: string): (book: Book) => boolean {
     return !term || plain([book.title, book.author, book.narrator, book.genre, book.series, book.isbn, ...(book.tags ?? [])].join(' ')).includes(term);
   };
 }
+
+/**
+ * Quão bem o livro responde ao texto livre da busca (maior = melhor): título igual, começa com,
+ * palavra do título começa com, título contém, autor ou série contém. Os filtros de campo não entram.
+ */
+export function bookScore(book: Pick<Book, 'title' | 'author' | 'series'>, query: string): number {
+  const term = plain(parseBookQuery(query).text);
+  if (!term) return 0;
+  const title = plain(book.title);
+  if (title === term) return 5;
+  if (title.startsWith(term)) return 4;
+  if (title.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(term))) return 3;
+  if (title.includes(term)) return 2;
+  if (plain(book.author).includes(term) || plain(book.series ?? '').includes(term)) return 1;
+  return 0;
+}

@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { SectionList, TextInput, View } from 'react-native';
+import { ScrollView, SectionList, TextInput, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { logFailure } from '@/core/diagnostics';
 import { useNav, type RouteMap } from '@/core/routes';
 import { docStore } from '@/data/docStore';
-import { useLocale, useT } from '@/core/i18n';
+import { useLocale, useT, type MessageKey } from '@/core/i18n';
 import { snippetMark, supportsLibrarySearch, type SearchHit } from '@/data/books/librarySearch';
 import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
+import { bookScore } from '@/domain/bookQuery';
 import { bookQueryPredicate } from '@/domain/shelves';
-import type { Book, Note, VocabWord } from '@/domain/types';
+import { statusOf, type Book, type BookFormat, type BookStatus, type Note, type VocabWord } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
@@ -68,6 +69,8 @@ export function SearchIndexDiagnostics() {
 }
 
 const HISTORY_KEY = 'search.history';
+const FORMATS: BookFormat[] = ['epub', 'pdf', 'cbz', 'txt', 'audio'];
+const STATUSES: BookStatus[] = ['reading', 'unread', 'finished'];
 
 export function SearchScreen() {
   const t = useT();
@@ -82,6 +85,8 @@ export function SearchScreen() {
   const scopeId = inBook ? bookId : undefined;
   const [query, setQuery] = useState('');
   const [history, setHistory] = useState<string[]>([]);
+  const [formatFilter, setFormatFilter] = useState<BookFormat | null>(null);
+  const [statusFilter, setStatusFilter] = useState<BookStatus | null>(null);
   useEffect(() => {
     void docStore.getMeta(HISTORY_KEY).then((raw) => setHistory(parseHistory(raw)));
   }, []);
@@ -114,7 +119,10 @@ export function SearchScreen() {
     const query = searchableText(term);
     const matches = (...fields: (string | undefined)[]) => fields.some((field) => field && searchableText(field).includes(query));
     const matchesBook = bookQueryPredicate(term);
-    const matchingBooks: Result[] = scopeId ? [] : books.filter(matchesBook).slice(0, 30)
+    const matchingBooks: Result[] = scopeId ? [] : books
+      .filter((book) => matchesBook(book) && (!formatFilter || book.format === formatFilter) && (!statusFilter || statusOf(book) === statusFilter))
+      .sort((a, b) => bookScore(b, term) - bookScore(a, term))
+      .slice(0, 30)
       .map((book) => ({ kind: 'book', key: book.id, book }));
     const matchingNotes: Result[] = notes.filter((note) => (!scopeId || note.bookId === scopeId) && matches(note.quote, note.text)).slice(0, 50)
       .map((note) => ({ kind: 'note', key: note.id, note, bookTitle: known.get(note.bookId)?.title }));
@@ -135,7 +143,7 @@ export function SearchScreen() {
       groups.set(sectionKey, group);
     }
     return [...groups.values()];
-  }, [books, notes, words, results, term, t, scopeId]);
+  }, [books, notes, words, results, term, t, scopeId, formatFilter, statusFilter]);
 
   // a busca em fontes vive em outro módulo; só oferece se a rota existir neste app
   const canSearchSources = nav.getState()?.routeNames?.includes('ServerLibrary') ?? false;
@@ -174,6 +182,12 @@ export function SearchScreen() {
           {error ? t('search.updateError') : running ? t('search.indexingShort', { done, total })
             : t('search.indexReady', { done: Math.max(0, done - skipped), total, skipped })}
         </Text>
+        {!scopeId && term.length >= 2 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {FORMATS.map((f) => <ChoiceChip key={f} label={t(`search.format.${f}` as MessageKey)} selected={formatFilter === f} onPress={() => setFormatFilter(formatFilter === f ? null : f)} />)}
+            {STATUSES.map((s) => <ChoiceChip key={s} label={t(`search.status.${s}` as MessageKey)} selected={statusFilter === s} onPress={() => setStatusFilter(statusFilter === s ? null : s)} />)}
+          </ScrollView>
+        ) : null}
         {bookId ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <ChoiceChip label={t('search.scope.book')} selected={inBook} onPress={() => setInBook(true)} />

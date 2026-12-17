@@ -51,3 +51,15 @@ test('texto livre também acha pelo narrador; campo e texto se combinam', () => 
   assert.deepEqual(ids('casmurro formato:epub'), ['b']);
   assert.deepEqual(ids(''), ['b', 'a', 'c']);
 });
+
+test('melhor correspondência: título igual > começa com > palavra > contém > autor', async () => {
+  const { bookScore } = await import('../src/domain/bookQuery');
+  const b = (title: string, author = 'X') => ({ title, author });
+  assert.equal(bookScore(b('Dom Casmurro'), 'dom casmurro'), 5);
+  assert.equal(bookScore(b('Dom Casmurro'), 'dom'), 4);
+  assert.equal(bookScore(b('O Dom da Vida'), 'dom'), 3);
+  assert.equal(bookScore(b('Freedom'), 'dom'), 2);
+  assert.equal(bookScore(b('Outro', 'Dom Pedro'), 'dom'), 1);
+  assert.equal(bookScore(b('Nada'), 'dom'), 0);
+  assert.equal(bookScore(b('Dom'), 'autor:x'), 0);
+});
