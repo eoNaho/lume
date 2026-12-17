@@ -15,6 +15,8 @@ export const statsEn: LocaleDict = {
   'stats.tile.goalDays': ({ n }) => `days on your ${n} min goal`,
   'stats.trend.title': 'Last 8 weeks',
   'stats.trend.a11y': ({ start, n }) => `Week from ${start}: ${n}`,
+  'stats.goals.edit': 'Edit goals',
+  'stats.goals.title': 'Reading goals',
   'stats.weekMinutes': 'Minutes this week',
   'stats.weekProgress': ({ done, goal }) => `${done} of ${goal} min`,
   'stats.tile.pages': 'pages',

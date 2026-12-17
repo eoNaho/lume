@@ -15,6 +15,8 @@ export const statsPt = {
   'stats.tile.goalDays': ({ n }) => `dias na meta de ${n} min`,
   'stats.trend.title': 'Últimas 8 semanas',
   'stats.trend.a11y': ({ start, n }) => `Semana a partir de ${start}: ${n}`,
+  'stats.goals.edit': 'Editar metas',
+  'stats.goals.title': 'Metas de leitura',
   'stats.weekMinutes': 'Minutos nesta semana',
   'stats.weekProgress': ({ done, goal }) => `${done} de ${goal} min`,
   'stats.tile.pages': 'páginas',

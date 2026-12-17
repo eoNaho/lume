@@ -9,10 +9,12 @@ import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import type { Book, ReadingSession } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
-import { Button } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { ProgressBar, Ring } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
 import { Segmented } from '@/ui/Segmented';
+import { Sheet } from '@/ui/Sheet';
+import { Stepper } from '@/ui/Stepper';
 import { Text } from '@/ui/Text';
 import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
 import { BookSpine } from '@/visual-engine/renderers/BookSpine';
@@ -43,6 +45,8 @@ export function StatsScreen() {
   const locale = useLocale();
   const { c, accent, isLight } = useTheme();
   const prefs = usePrefs((s) => s.prefs);
+  const setPrefs = usePrefs((s) => s.set);
+  const [goalsOpen, setGoalsOpen] = useState(false);
   const books = useBooks();
   const sessions = useDocs<ReadingSession>(COLL.sessions);
   const [wrapOpen, setWrapOpen] = useState(false);
@@ -89,7 +93,10 @@ export function StatsScreen() {
     <Screen tabBar glow="right" contentStyle={{ gap: 12 }}>
       <Reveal style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <Text variant="display">{t('stats.title')}</Text>
-        <Text variant="small" color="dim">{new Date().getFullYear()}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text variant="small" color="dim">{new Date().getFullYear()}</Text>
+          <IconButton icon="sliders" label={t('stats.goals.edit')} onPress={() => setGoalsOpen(true)} />
+        </View>
       </Reveal>
 
       <Reveal i={1}>
@@ -290,6 +297,14 @@ export function StatsScreen() {
       <Reveal i={8}>
         <Button label={t('stats.seeFinished')} variant="light" size="lg" onPress={() => nav.navigate('Collections', {})} />
       </Reveal>
+
+      <Sheet open={goalsOpen} title={t('stats.goals.title')} onClose={() => setGoalsOpen(false)}>
+        <View style={{ gap: 8 }}>
+          <Stepper label={t('settings.goal.daily')} value={prefs.dailyGoalMin} unit={t('settings.goal.dailyUnit')} min={5} max={240} step={5} onChange={(v) => setPrefs({ dailyGoalMin: v })} />
+          <Stepper label={t('settings.goal.weekly')} value={prefs.weeklyGoalMin} unit={t('settings.goal.weeklyUnit')} min={30} max={1680} step={30} onChange={(v) => setPrefs({ weeklyGoalMin: v })} />
+          <Stepper label={t('settings.goal.yearly')} value={prefs.yearGoalBooks} unit={t('settings.goal.yearlyUnit')} min={1} max={200} step={1} onChange={(v) => setPrefs({ yearGoalBooks: v })} />
+        </View>
+      </Sheet>
 
       <YearWrapSheet
         open={wrapOpen}

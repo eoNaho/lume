@@ -8,6 +8,7 @@ import { COVER_EFFECTS } from '@/theme/fx';
 import { Cover } from '@/ui/Cover';
 import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
+import { Stepper } from '@/ui/Stepper';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/Pressable';
 import { Reveal, Screen, TwoUp } from '@/ui/Screen';
@@ -26,23 +27,6 @@ const MODES: { id: ThemeMode; label?: MessageKey; hint: MessageKey }[] = [
   { id: 'light', label: 'settings.mode.light', hint: 'settings.mode.light.hint' },
   { id: 'system', label: 'settings.mode.system', hint: 'settings.mode.system.hint' },
 ];
-
-function Stepper({ label, value, unit, onChange, min, max, step }: { label: string; value: number; unit: string; onChange: (v: number) => void; min: number; max: number; step: number }) {
-  const { c } = useTheme();
-  const t = useT();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.surface2, borderRadius: 20, padding: 14 }}>
-      <View>
-        <Text variant="body" weight={700}>{label}</Text>
-        <Text variant="small" color="dim">{value} {unit}</Text>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <IconButton icon="minus" label={t('settings.stepper.decrease', { label })} tone="ghost" onPress={() => onChange(Math.max(min, value - step))} />
-        <IconButton icon="plus" label={t('settings.stepper.increase', { label })} onPress={() => onChange(Math.min(max, value + step))} />
-      </View>
-    </View>
-  );
-}
 
 /** Aparência e metas. Outros módulos acrescentam seções pelo slot `settings.sections`. */
 const SAMPLE_COVER = { bg: '#1E2633', fg: '#C8372D', shape: 'dot' as const };
