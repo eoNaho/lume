@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, ScrollView, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useLocale, useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
 import { useNav, type RouteMap } from '@/core/routes';
 import { useDocs } from '@/data/hooks';
-import { COLL, createCollection, deleteCollection, moveCollection, renameCollection } from '@/domain/actions';
+import { COLL, createCollection, deleteCollection, moveCollection, renameCollection, reorderCollections } from '@/domain/actions';
 import {
   AUTO_COLLECTION_KINDS,
   deriveAutoCollections,
   type AutoCollectionKind,
 } from '@/domain/autoCollections';
-import { canMoveCollection, collectionPath, collectionsUnder } from '@/domain/collections';
+import { canMoveCollection, collectionPath, collectionsUnder, reorderedIds, sortCollections } from '@/domain/collections';
 import type { Book, Collection, Note } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button, IconButton } from '@/ui/Button';
@@ -45,6 +45,7 @@ function ShelfGroupCard({
   emptyHint,
   countLabel,
   preview,
+  trailing,
 }: {
   name: string;
   books: Book[];
@@ -54,6 +55,8 @@ function ShelfGroupCard({
   countLabel?: string;
   /** Nomes dos grupos: no lugar das lombadas, que misturariam os grupos. */
   preview?: string;
+  /** Controles no canto do cartão (reordenar). */
+  trailing?: ReactNode;
 }) {
   const t = useT();
   const { c, accent, isLight } = useTheme();
@@ -78,6 +81,7 @@ function ShelfGroupCard({
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <Text variant="title" size={16} numberOfLines={1} style={{ flex: 1 }}>{name}</Text>
           <Text variant="small" color="dim">{count}</Text>
+          {trailing}
         </View>
         {spines.length > 0 ? (
           <View>
@@ -134,7 +138,8 @@ export function CollectionsScreen() {
   const selected = collectionId ? byId.get(collectionId) : undefined;
   const path = selected ? collectionPath(byId, selected.id) : [];
   const parent = path.at(-2);
-  const subcollections = collectionsUnder(byId, selected?.id).sort((a, b) => a.name.localeCompare(b.name, locale));
+  const subcollections = sortCollections(collectionsUnder(byId, selected?.id), locale);
+  const [reordering, setReordering] = useState(false);
   const autos = useMemo(() => deriveAutoCollections(books, autoRules, locale), [books, autoRules, locale]);
   const autoSelected = autoId ? autos.find((g) => g.id === autoId) : undefined;
   const autoOfKind = useMemo(() => autos.filter((g) => g.kind === autoKind), [autos, autoKind]);
@@ -343,6 +348,15 @@ export function CollectionsScreen() {
         )
       ) : mode === 1 && !selected && !autoKind && (subcollections.length > 0 || kindSummaries.length > 0) ? (
         <View style={{ gap: 16, marginTop: 8 }}>
+          {subcollections.length > 1 ? (
+            <Button
+              label={t(reordering ? 'collections.reorderDone' : 'collections.reorder')}
+              variant="ghost"
+              size="sm"
+              style={{ alignSelf: 'flex-start' }}
+              onPress={() => setReordering((on) => !on)}
+            />
+          ) : null}
           {subcollections.map((col, idx) => {
             const colBooks = col.bookIds.map((id) => books.find((b) => b.id === id)).filter((b): b is Book => !!b);
             return (
@@ -353,6 +367,14 @@ export function CollectionsScreen() {
                 index={idx}
                 emptyHint={t('collections.openShelfHint')}
                 onPress={() => openCollection(col.id)}
+                trailing={reordering ? (
+                  <View style={{ flexDirection: 'row' }}>
+                    <IconButton icon="chevronDown" tone="ghost" label={t('collections.moveDown', { name: col.name })}
+                      onPress={idx < subcollections.length - 1 ? () => void reorderCollections(reorderedIds(subcollections, col.id, 1)) : undefined} />
+                    <IconButton icon="chevronUp" tone="ghost" label={t('collections.moveUp', { name: col.name })}
+                      onPress={idx > 0 ? () => void reorderCollections(reorderedIds(subcollections, col.id, -1)) : undefined} />
+                  </View>
+                ) : undefined}
               />
             );
           })}

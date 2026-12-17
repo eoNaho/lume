@@ -146,6 +146,8 @@ export interface Collection {
   name: string;
   /** Ausente em coleções na raiz e nas versões antigas. */
   parentId?: string;
+  /** Posição escolhida entre as coleções irmãs. Ausente = por nome, depois das que têm posição. */
+  order?: number;
   bookIds: string[];
   /** Cor da capa do cartão na tela Explorar. */
   color: string;

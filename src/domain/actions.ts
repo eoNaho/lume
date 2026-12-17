@@ -291,6 +291,14 @@ export async function moveCollection(id: string, parentId?: string) {
   await docStore.put(COLL.collections, { ...current, parentId });
 }
 
+/** Grava a posição de cada coleção irmã, na ordem dada. */
+export async function reorderCollections(ids: readonly string[]) {
+  for (const [order, id] of ids.entries()) {
+    const current = docStore.get<Collection>(COLL.collections, id);
+    if (current && current.order !== order) await docStore.put(COLL.collections, { ...current, order });
+  }
+}
+
 export async function deleteCollection(col: Collection) {
   const collections = new Map(docStore.snapshot<Collection>(COLL.collections).map((c) => [c.id, c]));
   const parentId = collectionPath(collections, col.id).at(-2)?.id;

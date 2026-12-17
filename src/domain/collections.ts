@@ -20,6 +20,25 @@ export function collectionsUnder(collections: ReadonlyMap<string, Collection>, p
   return [...collections.values()].filter((c) => collectionPath(collections, c.id).at(-2)?.id === parentId);
 }
 
+/** Ordem escolhida pela pessoa primeiro (`order`), depois as sem posição por nome. */
+export function sortCollections(list: readonly Collection[], locale?: string): Collection[] {
+  return [...list].sort((a, b) => {
+    if (a.order !== undefined && b.order !== undefined && a.order !== b.order) return a.order - b.order;
+    if ((a.order === undefined) !== (b.order === undefined)) return a.order === undefined ? 1 : -1;
+    return a.name.localeCompare(b.name, locale);
+  });
+}
+
+/** Ids na nova ordem depois de subir (-1) ou descer (1) uma coleção entre as irmãs. */
+export function reorderedIds(sorted: readonly Collection[], id: string, dir: -1 | 1): string[] {
+  const ids = sorted.map((c) => c.id);
+  const from = ids.indexOf(id);
+  const to = from + dir;
+  if (from < 0 || to < 0 || to >= ids.length) return ids;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return ids;
+}
+
 export function canMoveCollection(collections: ReadonlyMap<string, Collection>, id: string, parentId: string) {
   if (!collections.has(parentId) || id === parentId) return false;
   const seen = new Set([id]);
