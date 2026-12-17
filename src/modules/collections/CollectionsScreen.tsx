@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, ScrollView, View } from 'react-native';
+import { Alert, BackHandler, FlatList, ScrollView, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useLocale, useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
@@ -43,6 +43,7 @@ function ShelfGroupCard({
   onPress,
   emptyHint,
   countLabel,
+  preview,
 }: {
   name: string;
   books: Book[];
@@ -50,10 +51,12 @@ function ShelfGroupCard({
   onPress: () => void;
   emptyHint?: string;
   countLabel?: string;
+  /** Nomes dos grupos: no lugar das lombadas, que misturariam os grupos. */
+  preview?: string;
 }) {
   const t = useT();
   const { c, accent, isLight } = useTheme();
-  const spines = books.slice(0, 7).map((b) => buildBookSpineSpec(toVisualBook(b), { minHeight: 108, maxHeight: 136 }));
+  const spines = preview ? [] : books.slice(0, 7).map((b) => buildBookSpineSpec(toVisualBook(b), { minHeight: 108, maxHeight: 136 }));
   const count = countLabel ?? t('library.group.count', { n: books.length });
   return (
     <Reveal i={index}>
@@ -86,6 +89,8 @@ function ShelfGroupCard({
               <ShelfLedge color={index % 2 === 0 ? accent : c.surface3} height={11} isLight={isLight} />
             </View>
           </View>
+        ) : preview ? (
+          <Text variant="small" color="dim" numberOfLines={2}>{preview}</Text>
         ) : emptyHint ? (
           <Text variant="small" color="dim">{emptyHint}</Text>
         ) : null}
@@ -182,6 +187,18 @@ export function CollectionsScreen() {
   useEffect(() => {
     if (shelfWidth > 0 && n > 0) shelfRef.current?.scrollToOffset({ offset: fp * shelfWidth, animated: false });
   }, [fp, shelfWidth, n, mode, chip, selected?.id, autoId]);
+
+  // O botão físico de voltar sobe um nível por vez, em vez de sair da tela.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (mode !== 1) return false;
+      if (autoSelected) { setAutoId(undefined); setFocus(0); return true; }
+      if (autoKind) { setAutoKind(undefined); return true; }
+      if (selected) { setCollectionId(parent?.id); setFocus(0); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [mode, autoSelected, autoKind, selected, parent?.id]);
 
   const change = (nextMode: number) => {
     setMode(nextMode);
@@ -395,10 +412,12 @@ export function CollectionsScreen() {
                 <ShelfGroupCard
                   key={row.kind}
                   name={autoKindLabel(t, row.kind)}
-                  books={uniqueBooks(
-                    autos.filter((g) => g.kind === row.kind).flatMap((g) => g.bookIds),
-                    books,
-                  ).slice(0, 7)}
+                  books={[]}
+                  preview={autos
+                    .filter((g) => g.kind === row.kind)
+                    .slice(0, 5)
+                    .map((g) => autoCollectionLabel(t, g))
+                    .join(' · ') + (row.n > 5 ? ` · +${row.n - 5}` : '')}
                   index={idx}
                   countLabel={t('collections.auto.kindCount', { n: row.n })}
                   onPress={() => openAutoKind(row.kind)}
@@ -502,17 +521,4 @@ export function CollectionsScreen() {
       </Sheet>
     </Screen>
   );
-}
-
-function uniqueBooks(ids: string[], books: readonly Book[]) {
-  const seen = new Set<string>();
-  const out: Book[] = [];
-  for (const id of ids) {
-    if (seen.has(id)) continue;
-    const found = books.find((b) => b.id === id);
-    if (!found) continue;
-    seen.add(id);
-    out.push(found);
-  }
-  return out;
 }
