@@ -1,4 +1,4 @@
-import { useScreenEdge } from '@/ui/layout';
+import { useScreenEdge } from '@/ui/useScreenEdge';
 import { FlatList } from 'react-native';
 import type { RecommendedBook } from '@/data/discover/types';
 import { haptic } from '@/ui/haptics';

@@ -1,5 +1,5 @@
 import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useScreenEdge } from '@/ui/layout';
+import { useScreenEdge } from '@/ui/useScreenEdge';
 import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import type { DiscoverFeedMode, RecommendedBook } from '@/data/discover/types';

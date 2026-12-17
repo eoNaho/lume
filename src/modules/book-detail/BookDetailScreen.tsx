@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useScreenEdge } from '@/ui/layout';
+import { useScreenEdge } from '@/ui/useScreenEdge';
 import { View } from 'react-native';
 import { Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useRoute, type RouteProp } from '@react-navigation/native';
