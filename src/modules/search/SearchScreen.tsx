@@ -79,7 +79,7 @@ export function SearchScreen() {
   const books = useBooks();
   const notes = useDocs<Note>(COLL.notes);
   const words = useDocs<VocabWord>(COLL.vocabulary);
-  const { done, total, running, skipped, revision, error } = useSearchIndex();
+  const { done, total, running, skipped, revision, error, paused } = useSearchIndex();
   const bookId = useRoute<RouteProp<RouteMap, 'Search'>>().params?.bookId;
   const [inBook, setInBook] = useState(!!bookId);
   const scopeId = inBook ? bookId : undefined;
@@ -179,7 +179,7 @@ export function SearchScreen() {
           {query ? <IconButton icon="close" tone="ghost" size={44} label={t('search.clear')} onPress={() => setQuery('')} /> : null}
         </View>
         <Text variant="small" color="dim" accessibilityLiveRegion="polite">
-          {error ? t('search.updateError') : running ? t('search.indexingShort', { done, total })
+          {error ? t('search.updateError') : paused ? t('search.indexPaused') : running ? t('search.indexingShort', { done, total })
             : t('search.indexReady', { done: Math.max(0, done - skipped), total, skipped })}
         </Text>
         {!scopeId && term.length >= 2 ? (

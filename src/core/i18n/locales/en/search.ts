@@ -19,6 +19,7 @@ export const searchEn: LocaleDict = {
   'search.status.reading': 'Reading',
   'search.status.unread': 'Unread',
   'search.status.finished': 'Finished',
+  'search.indexPaused': 'Indexing paused: low battery. It resumes when you plug in.',
   'search.clear': 'Clear search',
 
   'search.indexTitle': 'Search index',

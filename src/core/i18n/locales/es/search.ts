@@ -19,6 +19,7 @@ export const searchEs = {
   'search.status.reading': 'Leyendo',
   'search.status.unread': 'Sin leer',
   'search.status.finished': 'Leídos',
+  'search.indexPaused': 'Indexación en pausa: batería baja. Continúa al enchufar.',
   'search.clear': 'Borrar búsqueda',
   'search.indexTitle': 'Índice de búsqueda',
   'search.indexError': 'No se pudo actualizar el índice.',

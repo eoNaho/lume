@@ -19,6 +19,7 @@ export const searchPt = {
   'search.status.reading': 'Lendo',
   'search.status.unread': 'Não lidos',
   'search.status.finished': 'Lidos',
+  'search.indexPaused': 'Indexação em pausa: bateria fraca. Continua ao ligar na tomada.',
   'search.clear': 'Limpar busca',
 
   'search.indexTitle': 'Índice de busca',

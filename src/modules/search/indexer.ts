@@ -12,6 +12,8 @@ import { docStore } from '@/data/docStore';
 import { localFileOf, useRemoteFiles } from '@/data/server/files';
 import { COLL } from '@/domain/actions';
 import type { Book } from '@/domain/types';
+import * as Battery from 'expo-battery';
+import { batteryAllowsIndexing } from './battery';
 import { extractPdfPages } from './pdfExtractor';
 import { booksSnapshot } from '@/domain/books';
 
@@ -24,6 +26,8 @@ interface IndexState {
   error: boolean;
   checkedAt?: number;
   stale?: boolean;
+  /** Esperando a bateria melhorar ou o aparelho ser ligado na tomada. */
+  paused?: boolean;
 }
 
 export const useSearchIndex = create<IndexState>(() => ({
@@ -123,7 +127,7 @@ async function refreshIndex() {
   const reindex = rebuild;
   retrySkipped = false;
   rebuild = false;
-  useSearchIndex.setState({ running: true, error: false });
+  useSearchIndex.setState({ running: true, error: false, paused: false });
   let done = 0;
   let skipped = 0;
   try {
@@ -162,6 +166,14 @@ async function refreshIndex() {
         return;
       }
       const previous = indexed.get(book.id);
+      const needsWork = reindex || previous?.fingerprint !== fingerprint || (retry && previous.issue);
+      if (needsWork && !(await batteryAllowsIndexing())) {
+        pending = true;
+        retrySkipped ||= retry;
+        rebuild ||= reindex;
+        useSearchIndex.setState({ paused: true });
+        return;
+      }
       if (reindex || previous?.fingerprint !== fingerprint || (retry && previous.issue)) {
         if (previous) {
           await db.withExclusiveTransactionAsync((tx) => removeEntry(tx, book.id));
@@ -210,8 +222,11 @@ export function startSearchIndex() {
   const app = AppState.addEventListener('change', (state) => {
     if (state === 'active') scheduleSearchIndex();
   });
+  // pausou por bateria: volta sozinho ao ligar na tomada ou sair da economia de energia
+  const power = Battery.addBatteryStateListener(() => { if (useSearchIndex.getState().paused) scheduleSearchIndex(); });
+  const saver = Battery.addLowPowerModeListener(() => { if (useSearchIndex.getState().paused) scheduleSearchIndex(); });
   scheduleSearchIndex();
-  return () => { docs(); local(); files(); app.remove(); };
+  return () => { docs(); local(); files(); app.remove(); power.remove(); saver.remove(); };
 }
 
 export async function findLibraryText(query: string): Promise<SearchHit[]> {
