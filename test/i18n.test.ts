@@ -81,3 +81,15 @@ test('números e datas seguem o idioma', () => {
   assert.match(formatNumber(12345, 'pt'), /12\.345/);
   assert.match(formatNumber(12345, 'es'), /12\.345/);
 });
+
+test('português escrito sem acento nas mensagens não volta', () => {
+  // só palavras que não existem sem acento em português (evita falso positivo com "para", "esta"...)
+  const semAcento = /\b(nao|possivel|voce|voces|invalido|invalida|obrigatorio|permissao|usuario|usuaria|configuracao|configuracoes|conexao|selecao|atualizacao|sincronizacao|notificacao|exportacao|importacao|descricao|informacao|informacoes|opcao|opcoes|ultimo|ultima|ultimos|titulo|pagina|paginas|numero|codigo|versao|sessao|nenhuma ha)\b/i;
+  const achados: string[] = [];
+  for (const [key, msg] of Object.entries(pt) as [string, Msg][]) {
+    const out: string = typeof msg === 'function' ? msg({ n: 2, name: 'Ana', page: 7, title: 'T', series: 1 }) : msg;
+    const m = semAcento.exec(out);
+    if (m) achados.push(`${key}: "${m[0]}"`);
+  }
+  assert.deepEqual(achados, [], `texto sem acento em pt: ${achados.slice(0, 8).join('; ')}`);
+});

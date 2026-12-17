@@ -1,7 +1,7 @@
 /**
  * Administração pela linha de comando, direto no banco (útil se você perder o acesso de admin).
  *   docker compose exec lume node dist/cli.js invite
- *   docker compose exec lume node dist/cli.js reset-password <usuario> <nova-senha>
+ *   docker compose exec lume node dist/cli.js reset-password <usuário> <nova-senha>
  *   docker compose exec lume node dist/cli.js backup
  *   docker compose exec lume node dist/cli.js users
  */
@@ -41,7 +41,7 @@ switch (cmd) {
   case 'reset-password': {
     const [username, password] = args;
     if (!username || !password || password.length < 8) {
-      console.error('Uso: reset-password <usuario> <nova-senha com 8+ caracteres>');
+      console.error('Uso: reset-password <usuário> <nova-senha com 8+ caracteres>');
       process.exit(1);
     }
     const row = db.prepare('SELECT id FROM users WHERE username = ?').get(username) as { id: string } | undefined;
@@ -60,6 +60,6 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Comandos: users | invite | reset-password <usuario> <senha> | backup');
+    console.log('Comandos: users | invite | reset-password <usuário> <senha> | backup');
 }
 db.close();
