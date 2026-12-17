@@ -94,6 +94,15 @@ function ShelfGroupCard({
   );
 }
 
+interface ViewMemory {
+  mode: number;
+  chip: number;
+  collectionId?: string;
+  autoKind?: AutoCollectionKind;
+  autoId?: string;
+}
+let lastView: ViewMemory | undefined;
+
 /**
  * Duas formas de olhar a mesma estante:
  *  - Lidos: o histórico de livros terminados, filtrado por ano
@@ -110,16 +119,22 @@ export function CollectionsScreen() {
   const cols = useDocs<Collection>(COLL.collections);
   const notes = useDocs<Note>(COLL.notes);
 
-  const [mode, setMode] = useState(params?.collectionId || params?.mode === 'collections' ? 1 : 0);
-  const [chip, setChip] = useState(0);
-  const [collectionId, setCollectionId] = useState(params?.collectionId);
+  const fromParams = !!(params?.collectionId || params?.mode);
+  const start = fromParams ? undefined : lastView;
+  const [mode, setMode] = useState(start?.mode ?? (params?.collectionId || params?.mode === 'collections' ? 1 : 0));
+  const [chip, setChip] = useState(start?.chip ?? 0);
+  const [collectionId, setCollectionId] = useState(start ? start.collectionId : params?.collectionId);
   const [focus, setFocus] = useState(0);
   const [shelfWidth, setShelfWidth] = useState(0);
   const shelfRef = useRef<FlatList<Book>>(null);
   const [prompt, setPrompt] = useState<'new' | 'rename' | null>(null);
   const [moving, setMoving] = useState(false);
-  const [autoKind, setAutoKind] = useState<AutoCollectionKind>();
-  const [autoId, setAutoId] = useState<string>();
+  const [autoKind, setAutoKind] = useState<AutoCollectionKind | undefined>(start?.autoKind);
+  const [autoId, setAutoId] = useState<string | undefined>(start?.autoId);
+  // Lembra onde a pessoa estava: voltar de um livro não zera a navegação.
+  useEffect(() => {
+    lastView = { mode, chip, collectionId, autoKind, autoId };
+  }, [mode, chip, collectionId, autoKind, autoId]);
   const [rulesOpen, setRulesOpen] = useState(false);
   const autoRules = usePrefs((s) => s.prefs.autoCollections);
 
@@ -220,9 +235,11 @@ export function CollectionsScreen() {
 
   return (
     <Screen glow="right">
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <IconButton icon="arrowLeft" label={t('common.back')} onPress={() => nav.goBack()} />
-        <Segmented options={[t('collections.mode.read'), t('collections.mode.collections')]} index={mode} onChange={(i) => change(i)} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Segmented options={[t('collections.mode.read'), t('collections.mode.collections')]} index={mode} onChange={(i) => change(i)} />
+        </View>
         {mode === 1 && !autoKind && !autoSelected ? (
           <View style={{ flexDirection: 'row' }}>
             <IconButton icon="sliders" label={t('collections.auto.rules')} onPress={() => setRulesOpen(true)} />

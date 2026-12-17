@@ -1,5 +1,6 @@
 import { canonicalLanguage, plain } from './bookQuery';
 import { authorKey, displayAuthor } from './author';
+import { isPlaceholderGenre } from './libraryShelves';
 import { seriesGroups } from './series';
 import type { Book, BookFormat } from './types';
 
@@ -84,7 +85,7 @@ export function deriveAutoCollections(
     if (rules.genre) {
       const name = book.genre.trim();
       const key = plain(name);
-      if (key) add('genre', key, name, book.id);
+      if (key && !isPlaceholderGenre(name)) add('genre', key, name, book.id);
     }
     if (rules.author) {
       const name = displayAuthor(book.author);
