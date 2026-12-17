@@ -239,7 +239,7 @@ export async function importDownloaded(files: Incoming[], known: KnownMeta = {})
 }
 
 /** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
-export async function importBooks(): Promise<ImportResult> {
+export async function importBooks(onProgress?: (done: number, total: number) => void): Promise<ImportResult> {
   const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
   // sem cópia intermediária no cache: o arquivo é copiado uma vez só, direto para a pasta dos livros
   // (um audiolivro de 500 MB não ocupa o dobro durante a importação; no Expo Go, o cache do seletor nem é legível)
@@ -248,9 +248,18 @@ export async function importBooks(): Promise<ImportResult> {
   // várias faixas de áudio escolhidas juntas (MP3 e afins; M4B já é o livro inteiro) viram UM audiolivro
   const tracks = res.assets.filter((a) => isAudioExt(extOf(a.name)) && extOf(a.name) !== 'm4b');
   const grouped = tracks.length >= 2 ? new Set(tracks) : new Set<(typeof tracks)[number]>();
-  if (grouped.size) await importAudioTracks([...grouped], result);
+  const total = res.assets.length - grouped.size + (grouped.size ? 1 : 0);
+  let done = 0;
+  onProgress?.(0, total);
+  if (grouped.size) {
+    await importAudioTracks([...grouped], result);
+    onProgress?.(++done, total);
+  }
   for (const asset of res.assets) {
-    if (!grouped.has(asset)) await importOne(asset, result);
+    if (!grouped.has(asset)) {
+      await importOne(asset, result);
+      onProgress?.(++done, total);
+    }
     dropTemp(asset.uri);
   }
   return result;

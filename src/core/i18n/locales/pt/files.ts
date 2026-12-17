@@ -4,6 +4,7 @@ import type { Dict } from '../../types';
 export const filesPt = {
   'files.import': 'Importar livros',
   'files.importing': 'Importando livros',
+  'files.importingProgress': ({ done, total }) => `Importando ${done} de ${total}`,
   'files.importFailed': 'Não deu para importar',
 
   'files.attach': 'Anexar arquivo',

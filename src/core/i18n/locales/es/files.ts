@@ -4,6 +4,7 @@ import type { LocaleDict } from '../../core';
 export const filesEs: LocaleDict = {
   'files.import': 'Importar libros',
   'files.importing': 'Importando libros',
+  'files.importingProgress': ({ done, total }) => `Importando ${done} de ${total}`,
   'files.importFailed': 'No se pudo importar',
 
   'files.attach': 'Adjuntar archivo',
