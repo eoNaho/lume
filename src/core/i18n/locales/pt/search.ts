@@ -5,6 +5,12 @@ export const searchPt = {
   'search.title': 'Buscar na biblioteca',
   'search.inputLabel': 'Buscar em livros, notas e vocabulário',
   'search.placeholder': 'Título, passagem, anotação ou palavra',
+  'search.scope.book': 'Neste livro',
+  'search.scope.library': 'Toda a biblioteca',
+  'search.history.title': 'Buscas recentes',
+  'search.history.clear': 'Limpar',
+  'search.sources.open': 'Procurar nas fontes',
+  'search.inBook': 'Buscar neste livro',
   'search.clear': 'Limpar busca',
 
   'search.indexTitle': 'Índice de busca',

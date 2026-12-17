@@ -5,6 +5,12 @@ export const searchEn: LocaleDict = {
   'search.title': 'Search library',
   'search.inputLabel': 'Search books, notes and vocabulary',
   'search.placeholder': 'Title, passage, note or word',
+  'search.scope.book': 'This book',
+  'search.scope.library': 'Whole library',
+  'search.history.title': 'Recent searches',
+  'search.history.clear': 'Clear',
+  'search.sources.open': 'Search the sources',
+  'search.inBook': 'Search this book',
   'search.clear': 'Clear search',
 
   'search.indexTitle': 'Search index',
