@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { achievements, yearSummary } from '../src/modules/stats/calc';
+import { achievements, goalStreak, pagesByDay, weeklyTotals, yearSummary } from '../src/modules/stats/calc';
+import { daysAgo } from '../src/core/date';
 import type { Book, ReadingSession } from '../src/domain/types';
 
 const book = (id: string, genre: string, finishedAt?: number, read = 0): Book => ({
@@ -43,4 +44,22 @@ test('conquistas: progresso parcial e concluídas', () => {
   assert.equal(list.five.progress, 0.4);
   assert.equal(list.hours10.progress, 0.2);
   assert.equal(list.streak7.progress, 2 / 7);
+});
+
+test('sequência na meta: hoje sem meta ainda não quebra, ontem sem meta quebra', () => {
+  const byDay = new Map([[daysAgo(1), 30], [daysAgo(2), 45], [daysAgo(3), 10], [daysAgo(4), 60]]);
+  assert.equal(goalStreak(byDay, 30), 2);
+  byDay.set(daysAgo(0), 31);
+  assert.equal(goalStreak(byDay, 30), 3);
+  assert.equal(goalStreak(new Map(), 30), 0);
+});
+
+test('totais por semana: janelas de 7 dias terminando hoje, ignorando o que está fora', () => {
+  const sessions = [sess(daysAgo(0), 10, 5), sess(daysAgo(6), 20, 7), sess(daysAgo(7), 40, 9), sess(daysAgo(55), 5, 1), sess(daysAgo(56), 999, 999)];
+  const w = weeklyTotals(sessions, 8);
+  assert.equal(w.length, 8);
+  assert.deepEqual([w[7].minutes, w[7].pages, w[7].current], [30, 12, true]);
+  assert.deepEqual([w[6].minutes, w[6].pages], [40, 9]);
+  assert.deepEqual([w[0].minutes, w[0].pages], [5, 1]);
+  assert.equal(pagesByDay(sessions).get(daysAgo(0)), 5);
 });

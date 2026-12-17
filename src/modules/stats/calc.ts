@@ -7,6 +7,51 @@ export function minutesByDay(sessions: readonly ReadingSession[]): Map<string, n
   return m;
 }
 
+export function pagesByDay(sessions: readonly ReadingSession[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const s of sessions) m.set(s.day, (m.get(s.day) ?? 0) + s.pages);
+  return m;
+}
+
+/** Dias seguidos batendo a meta diária, de hoje para trás (hoje ainda sem meta não quebra a sequência). */
+export function goalStreak(byDay: Map<string, number>, goalMin: number): number {
+  const hit = (day: string) => (byDay.get(day) ?? 0) >= goalMin;
+  let offset = hit(daysAgo(0)) ? 0 : 1;
+  let n = 0;
+  while (hit(daysAgo(offset))) {
+    n++;
+    offset++;
+  }
+  return n;
+}
+
+export interface WeekTotal {
+  /** Primeiro dia da janela de 7 dias (YYYY-MM-DD). */
+  start: string;
+  minutes: number;
+  pages: number;
+  current: boolean;
+}
+
+/** Últimas `weeks` janelas de 7 dias terminando hoje, da mais antiga para a atual. */
+export function weeklyTotals(sessions: readonly ReadingSession[], weeks = 8): WeekTotal[] {
+  const out: WeekTotal[] = Array.from({ length: weeks }, (_, i) => ({
+    start: daysAgo((weeks - i) * 7 - 1),
+    minutes: 0,
+    pages: 0,
+    current: i === weeks - 1,
+  }));
+  const today = daysAgo(0);
+  for (const s of sessions) {
+    const ago = dayDiff(today, s.day);
+    if (ago < 0 || ago >= weeks * 7) continue;
+    const w = out[weeks - 1 - Math.floor(ago / 7)];
+    w.minutes += s.minutes;
+    w.pages += s.pages;
+  }
+  return out;
+}
+
 /** Dias seguidos lendo, contando de hoje para trás (ontem ainda conta se hoje ainda não leu). */
 export function currentStreak(byDay: Map<string, number>): number {
   let offset = byDay.has(daysAgo(0)) ? 0 : 1;

@@ -12,13 +12,14 @@ import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { ProgressBar, Ring } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
+import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
 import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
 import { BookSpine } from '@/visual-engine/renderers/BookSpine';
 import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
 import { YearWrapSheet } from './YearWrapCard';
-import { achievements, finishedThisYear, genreShares, lastWeek, longestStreak, minutesByDay, yearSummary } from './calc';
+import { achievements, currentStreak, finishedThisYear, genreShares, goalStreak, lastWeek, longestStreak, minutesByDay, pagesByDay, weeklyTotals, yearSummary } from './calc';
 import { useBooks } from '@/domain/books';
 
 const BAR_MAX = 90;
@@ -45,11 +46,21 @@ export function StatsScreen() {
   const books = useBooks();
   const sessions = useDocs<ReadingSession>(COLL.sessions);
   const [wrapOpen, setWrapOpen] = useState(false);
+  const [metric, setMetric] = useState(0); // 0 minutos, 1 páginas
 
   const byDay = useMemo(() => minutesByDay(sessions), [sessions]);
-  const week = useMemo(() => lastWeek(byDay), [byDay]);
+  const pagesDay = useMemo(() => pagesByDay(sessions), [sessions]);
+  const week = useMemo(
+    () => lastWeek(metric === 0 ? byDay : pagesDay),
+    [byDay, pagesDay, metric],
+  );
+  const weekMinutes = useMemo(() => lastWeek(byDay).reduce((a, d) => a + d.minutes, 0), [byDay]);
   const weekTotal = week.reduce((a, d) => a + d.minutes, 0);
   const max = Math.max(...week.map((d) => d.minutes), 1);
+  const trend = useMemo(() => weeklyTotals(sessions, 8), [sessions]);
+  const trendMax = Math.max(...trend.map((w) => (metric === 0 ? w.minutes : w.pages)), 1);
+  const streakNow = useMemo(() => currentStreak(byDay), [byDay]);
+  const goalDays = useMemo(() => goalStreak(byDay, prefs.dailyGoalMin), [byDay, prefs.dailyGoalMin]);
   const done = finishedThisYear(books);
   const goal = prefs.yearGoalBooks;
   const pagesRead = books.reduce((a, b) => a + b.read, 0);
@@ -99,12 +110,19 @@ export function StatsScreen() {
       <Reveal i={2}>
         <View style={{ backgroundColor: c.surface2, borderRadius: 28, padding: 18 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="title" size={15}>{t('stats.weekMinutes')}</Text>
-            <Text variant="small" color="dim">{t('stats.weekProgress', { done: weekTotal, goal: weekGoal })}</Text>
+            <Text variant="title" size={15}>{t(metric === 0 ? 'stats.weekMinutes' : 'stats.weekPages')}</Text>
+            <Text variant="small" color="dim">
+              {metric === 0 ? t('stats.weekProgress', { done: weekMinutes, goal: weekGoal }) : t('stats.weekPagesTotal', { n: weekTotal })}
+            </Text>
           </View>
           <View style={{ marginTop: 10 }}>
-            <ProgressBar value={weekTotal / weekGoal} height={6} delay={120} />
+            <Segmented options={[t('stats.metric.minutes'), t('stats.metric.pages')]} index={metric} onChange={setMetric} />
           </View>
+          {metric === 0 ? (
+            <View style={{ marginTop: 10 }}>
+              <ProgressBar value={weekMinutes / weekGoal} height={6} delay={120} />
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 140, marginTop: 14 }}>
             {week.map((d, i) => (
               <View key={d.day} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
@@ -124,6 +142,38 @@ export function StatsScreen() {
             <Text variant="caption" weight={600} color={fg}>{k}</Text>
           </View>
         ))}
+      </Reveal>
+
+      <Reveal i={3} style={{ flexDirection: 'row', gap: 8 }}>
+        {[
+          [String(streakNow), t('stats.tile.streak')],
+          [String(goalDays), t('stats.tile.goalDays', { n: prefs.dailyGoalMin })],
+        ].map(([v, k]) => (
+          <View key={k} style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 20, padding: 14 }}>
+            <Text variant="headline" size={26}>{v}</Text>
+            <Text variant="caption" weight={600} color="dim">{k}</Text>
+          </View>
+        ))}
+      </Reveal>
+
+      <Reveal i={4}>
+        <View style={{ backgroundColor: c.surface2, borderRadius: 24, padding: 18 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text variant="title" size={15}>{t('stats.trend.title')}</Text>
+            <Text variant="small" color="dim">{t(metric === 0 ? 'stats.metric.minutes' : 'stats.metric.pages')}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 120, marginTop: 12 }}>
+            {trend.map((w, i) => {
+              const v = metric === 0 ? w.minutes : w.pages;
+              return (
+                <View key={w.start} accessible accessibilityLabel={t('stats.trend.a11y', { start: w.start, n: v })} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                  <Text variant="caption" color="dim">{v}</Text>
+                  <Bar minutes={v} max={trendMax} index={i} active={w.current} />
+                </View>
+              );
+            })}
+          </View>
+        </View>
       </Reveal>
 
       <Reveal i={4}>
