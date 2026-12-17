@@ -15,6 +15,13 @@ export const homePt = {
   'home.emptyHint': 'Importe um EPUB, PDF, CBZ ou TXT pela Estante para começar a ler.',
   'home.noCurrentHint': 'Abra um livro da estante para começar a ler.',
   'home.openLibrary': 'Abrir a estante',
+  'home.customize': 'Personalizar o Início',
+  'home.moveDown': ({ title }) => `Descer ${title}`,
+  'home.hide': ({ title }) => `Ocultar ${title}`,
+  'home.show': ({ title }) => `Mostrar ${title}`,
+  'home.block.progress': 'Meta do dia e sequência',
+  'home.block.queue': 'Fila quero ler',
+  'home.block.ranking': 'Placar da semana',
   'home.wantToRead': 'Quero ler',
   'home.seeLibrary': 'Ver estante →',
 } satisfies Dict;

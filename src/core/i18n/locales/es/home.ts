@@ -15,6 +15,13 @@ export const homeEs: LocaleDict = {
   'home.emptyHint': 'Importa un EPUB, PDF, CBZ o TXT desde la Estantería para empezar a leer.',
   'home.noCurrentHint': 'Abre un libro de la estantería para empezar a leer.',
   'home.openLibrary': 'Abrir la estantería',
+  'home.customize': 'Personalizar el Inicio',
+  'home.moveDown': ({ title }) => `Bajar ${title}`,
+  'home.hide': ({ title }) => `Ocultar ${title}`,
+  'home.show': ({ title }) => `Mostrar ${title}`,
+  'home.block.progress': 'Meta del día y racha',
+  'home.block.queue': 'Cola por leer',
+  'home.block.ranking': 'Marcador de la semana',
   'home.wantToRead': 'Quiero leer',
   'home.seeLibrary': 'Ver estantería →',
 };

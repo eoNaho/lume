@@ -11,5 +11,5 @@ export default defineModule({
   id: 'stats',
   collections: [COLL.books, COLL.sessions],
   tabs: [{ name: 'Stats', title: 'Estatísticas', titleKey: 'shell.tab.stats', icon: 'chart', order: 3, component: StatsScreen }],
-  slots: [{ slot: 'home.body', order: 10, component: HomeProgress }],
+  slots: [{ slot: 'home.body', id: 'progress', titleKey: 'home.block.progress', order: 10, component: HomeProgress }],
 });

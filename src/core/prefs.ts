@@ -59,6 +59,10 @@ export interface Prefs extends Doc {
   hideUndownloadable: boolean;
   /** Quais eixos viram coleção automática na tela Coleções. */
   autoCollections: AutoCollectionRules;
+  /** Ordem dos blocos do Início (ids de `home.body` e `want`). Vazio = padrão. */
+  homeOrder: string[];
+  /** Blocos do Início que a pessoa escondeu. */
+  homeHidden: string[];
 }
 
 export const defaultPrefs: Prefs = {
@@ -97,6 +101,8 @@ export const defaultPrefs: Prefs = {
   themeId: '',
   hideUndownloadable: false,
   autoCollections: DEFAULT_AUTO_COLLECTION_RULES,
+  homeOrder: [],
+  homeHidden: [],
 };
 
 function mergePrefs(saved?: Partial<Prefs> | null): Prefs {
@@ -105,6 +111,8 @@ function mergePrefs(saved?: Partial<Prefs> | null): Prefs {
     ...saved,
     id: 'prefs',
     autoCollections: normalizeAutoCollectionRules(saved?.autoCollections),
+    homeOrder: Array.isArray(saved?.homeOrder) ? saved.homeOrder.filter((id) => typeof id === 'string') : [],
+    homeHidden: Array.isArray(saved?.homeHidden) ? saved.homeHidden.filter((id) => typeof id === 'string') : [],
   };
 }
 

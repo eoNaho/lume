@@ -15,6 +15,13 @@ export const homeEn: LocaleDict = {
   'home.emptyHint': 'Import an EPUB, PDF, CBZ or TXT from the Library to start reading.',
   'home.noCurrentHint': 'Open a book from your shelf to start reading.',
   'home.openLibrary': 'Open the library',
+  'home.customize': 'Customize Home',
+  'home.moveDown': ({ title }) => `Move ${title} down`,
+  'home.hide': ({ title }) => `Hide ${title}`,
+  'home.show': ({ title }) => `Show ${title}`,
+  'home.block.progress': 'Daily goal and streak',
+  'home.block.queue': 'Want-to-read queue',
+  'home.block.ranking': 'Weekly leaderboard',
   'home.wantToRead': 'Want to read',
   'home.seeLibrary': 'See library →',
 };

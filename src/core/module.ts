@@ -69,6 +69,9 @@ export type SlotSpec<K extends SlotName = SlotName> = {
   order?: number;
   /** Só para `settings.sections`: em qual grupo dos Ajustes a seção entra. Obrigatório ali (um teste confere). */
   group?: SettingsGroup;
+  /** Só para `home.body`: identifica o bloco para a pessoa poder ocultar e reordenar, com o nome em `titleKey`. */
+  id?: string;
+  titleKey?: MessageKey;
   component: ComponentType<SlotPropsMap[P]>;
   }
 }[K];

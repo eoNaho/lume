@@ -1,6 +1,11 @@
 import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
+import { Fragment, useState, type ComponentType } from 'react';
 import { Slot } from '@/core/Slot';
+import { registry } from '@/core/registry';
+import { moveBlock, orderBlocks } from '@/domain/homeBlocks';
+import { IconButton } from '@/ui/Button';
+import { Sheet } from '@/ui/Sheet';
 import { greetingKey } from '@/core/i18n';
 import { useT } from '@/core/i18n';
 import { usePrefs } from '@/core/prefs';
@@ -27,6 +32,14 @@ export function HomeScreen() {
   const { c, accent, isLight } = useTheme();
   const name = usePrefs((s) => s.prefs.name);
   const books = useBooks();
+  const prefs = usePrefs((s) => s.prefs);
+  const setPrefs = usePrefs((s) => s.set);
+  const [customizing, setCustomizing] = useState(false);
+  const slotBlocks = registry.slot('home.body');
+  const named = slotBlocks.filter((s) => s.id);
+  const blocks = orderBlocks([...named.map((s) => s.id as string), 'want'], prefs.homeOrder);
+  const hidden = prefs.homeHidden;
+  const blockTitle = (id: string) => (id === 'want' ? t('home.wantToRead') : t(named.find((s) => s.id === id)?.titleKey ?? 'home.wantToRead'));
 
   const current = useMemo(
     () =>
@@ -127,10 +140,18 @@ export function HomeScreen() {
         </Reveal>
       )}
 
-      <Slot name="home.body" />
+      {slotBlocks.filter((s) => !s.id).map((s, i) => {
+        const C = s.component as ComponentType;
+        return <Fragment key={`fixed-${i}`}><C /></Fragment>;
+      })}
 
-      {want.length > 0 ? (
-        <Reveal i={5}>
+      {blocks.filter((id) => !hidden.includes(id)).map((id) => {
+        if (id !== 'want') {
+          const C = slotBlocks.find((s) => s.id === id)?.component as ComponentType | undefined;
+          return C ? <Fragment key={id}><C /></Fragment> : null;
+        }
+        return want.length > 0 ? (
+        <Reveal key="want" i={5}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <Text variant="title" size={15}>{t('home.wantToRead')}</Text>
             <Button label={t('home.seeLibrary')} size="sm" onPress={() => nav.navigate('Tabs', { screen: 'Library' })} />
@@ -149,7 +170,32 @@ export function HomeScreen() {
             ))}
           </ScrollView>
         </Reveal>
-      ) : null}
+        ) : null;
+      })}
+
+      <Button
+        label={t('home.customize')}
+        variant="ghost"
+        size="sm"
+        style={{ alignSelf: 'center', marginTop: 8 }}
+        onPress={() => setCustomizing(true)}
+      />
+      <Sheet open={customizing} title={t('home.customize')} onClose={() => setCustomizing(false)}>
+        <View style={{ gap: 8 }}>
+          {blocks.map((id, i) => {
+            const off = hidden.includes(id);
+            return (
+              <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, paddingLeft: 12, borderRadius: 16, backgroundColor: c.surface2 }}>
+                <Text variant="body" weight={600} style={{ flex: 1 }} color={off ? c.faint : c.text}>{blockTitle(id)}</Text>
+                <IconButton icon="chevronDown" tone="ghost" label={t('home.moveDown', { title: blockTitle(id) })}
+                  onPress={i < blocks.length - 1 ? () => setPrefs({ homeOrder: moveBlock(blocks, id, 1) }) : undefined} />
+                <IconButton icon={off ? 'plus' : 'close'} tone="ghost" label={t(off ? 'home.show' : 'home.hide', { title: blockTitle(id) })}
+                  onPress={() => setPrefs({ homeHidden: off ? hidden.filter((h) => h !== id) : [...hidden, id] })} />
+              </View>
+            );
+          })}
+        </View>
+      </Sheet>
     </Screen>
   );
 }

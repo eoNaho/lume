@@ -10,5 +10,5 @@ export default defineModule({
   id: 'ranking',
   dependsOn: ['home'],
   screens: [{ name: 'Leaderboard', component: LeaderboardScreen }],
-  slots: [{ slot: 'home.body', order: 20, component: HomeRanking }],
+  slots: [{ slot: 'home.body', id: 'ranking', titleKey: 'home.block.ranking', order: 20, component: HomeRanking }],
 });

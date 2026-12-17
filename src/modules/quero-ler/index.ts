@@ -12,7 +12,7 @@ export default defineModule({
   dependsOn: ['home', 'book-detail'],
   collections: [COLL.books],
   slots: [
-    { slot: 'home.body', order: 15, component: QueueCard },
+    { slot: 'home.body', id: 'queue', titleKey: 'home.block.queue', order: 15, component: QueueCard },
     { slot: 'detail.menu', order: 5, component: QueueButton },
   ],
 });
