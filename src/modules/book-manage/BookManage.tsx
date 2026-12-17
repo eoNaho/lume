@@ -38,7 +38,7 @@ export function BookOptionsScreen() {
         <IconButton icon="arrowLeft" label={t('bookManage.backToShelf')} onPress={() => nav.goBack()} />
         {book ? (
           <>
-            <Text variant="title">{book.title}</Text>
+            <Text variant="title" numberOfLines={3}>{book.title}</Text>
             <Slot name="book-options.sections" props={{ book }} />
             <BookManage key={book.id} book={book} />
           </>

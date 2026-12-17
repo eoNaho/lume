@@ -28,7 +28,7 @@ export function SeriesDetail({ book }: { book: Book }) {
     : t('library.series.volumeWithCount', { volume, count });
   return (
     <View style={{ backgroundColor: c.surface2, borderRadius: 16, padding: 14, gap: 6 }}>
-      <Text variant="title">{group.name}</Text>
+      <Text variant="title" numberOfLines={2}>{group.name}</Text>
       <Text variant="small" color="dim">{label}</Text>
       {next ? (
         <>

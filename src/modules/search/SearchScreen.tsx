@@ -223,7 +223,7 @@ export function SearchScreen() {
             action={{ label: t('search.sources.open'), onPress: () => nav.navigate('ServerLibrary', { query: term, tab: 'sources' }) }}
           />
         ) : <Text variant="small" color="dim">{empty}</Text>}
-        renderSectionHeader={({ section }) => <Text variant="title" style={{ marginTop: 10 }}>{section.title}</Text>}
+        renderSectionHeader={({ section }) => <Text variant="title" numberOfLines={2} style={{ marginTop: 10 }}>{section.title}</Text>}
         ListFooterComponent={sections.length && term.length >= 2 && (results?.query !== term || results?.error)
           ? <Text variant="small" color="dim">{results?.query === term ? t('search.footer.indexError') : t('search.footer.searching')}</Text>
           : undefined}
@@ -237,8 +237,8 @@ export function SearchScreen() {
                 onPress={() => { remember(term); nav.navigate('BookDetail', { bookId: book.id }); }}
                 style={{ minHeight: 44, padding: 12, borderRadius: 16, backgroundColor: c.surface2 }}
               >
-                <Text variant="small" weight={700}>{book.title}</Text>
-                <Text variant="caption" color="dim">{book.author}{book.series ? ` · ${book.series}` : ''}</Text>
+                <Text variant="small" weight={700} numberOfLines={2}>{book.title}</Text>
+                <Text variant="caption" color="dim" numberOfLines={1}>{book.author}{book.series ? ` · ${book.series}` : ''}</Text>
               </PressableScale>
             );
           }

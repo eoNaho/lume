@@ -78,8 +78,8 @@ export function OpdsScreen() {
       {title ? <Text variant="title">{title}</Text> : null}
       {entries.map((e) => (
         <View key={`${e.title}-${e.nav ?? e.files[0]?.url}`} style={{ backgroundColor: c.surface2, borderRadius: 16, padding: 14, gap: 8 }}>
-          <Text variant="body" weight={700}>{e.title}</Text>
-          {e.author ? <Text variant="small" color="dim">{e.author}</Text> : null}
+          <Text variant="body" weight={700} numberOfLines={2}>{e.title}</Text>
+          {e.author ? <Text variant="small" color="dim" numberOfLines={1}>{e.author}</Text> : null}
           {e.nav ? (
             <Button size="sm" label={t('opds.openSection')} onPress={() => void load(e.nav!)} />
           ) : (

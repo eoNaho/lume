@@ -81,15 +81,15 @@ export function LeaderboardScreen() {
       <Text variant="label" color="faint">{t('ranking.personal')}</Text>
       {recentBooks.length ? recentBooks.map((book) => (
         <PressableScale key={book.id} accessibilityLabel={book.title} onPress={() => nav.navigate('BookDetail', { bookId: book.id })} style={{ padding: 14, borderRadius: 16, backgroundColor: c.surface2 }}>
-          <Text variant="body" weight={700}>{book.title}</Text>
-          <Text variant="small" color="dim">{book.author} · {ago(book.lastReadAt!)}</Text>
+          <Text variant="body" weight={700} numberOfLines={2}>{book.title}</Text>
+          <Text variant="small" color="dim" numberOfLines={1}>{book.author} · {ago(book.lastReadAt!)}</Text>
         </PressableScale>
       )) : <Text variant="small" color="dim">{t('ranking.personalEmpty')}</Text>}
       <Text variant="label" color="faint" style={{ marginTop: 8 }}>{t('ranking.recommendations')}</Text>
       {recommendations.length ? recommendations.map((book) => (
         <View key={book.id} style={{ padding: 14, borderRadius: 16, backgroundColor: c.surface2 }}>
-          <Text variant="body" weight={700}>{book.title}</Text>
-          <Text variant="small" color="dim">{book.author}</Text>
+          <Text variant="body" weight={700} numberOfLines={2}>{book.title}</Text>
+          <Text variant="small" color="dim" numberOfLines={1}>{book.author}</Text>
         </View>
       )) : <Text variant="small" color="dim">{t('ranking.recommendationsEmpty')}</Text>}
       {!token ? (

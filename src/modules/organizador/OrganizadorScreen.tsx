@@ -54,8 +54,8 @@ export function OrganizerScreen() {
             <Text variant="small" color="dim">{t(`organizer.reason.${reason}`)}</Text>
             {[first, second].map((book) => (
               <View key={book.id} style={{ gap: 4 }}>
-                <Text variant="body" weight={700}>{book.title}</Text>
-                <Text variant="small" color="dim">{book.author} · {book.format.toUpperCase()}{book.isbn ? ` · ISBN ${book.isbn}` : ''}</Text>
+                <Text variant="body" weight={700} numberOfLines={2}>{book.title}</Text>
+                <Text variant="small" color="dim" numberOfLines={2}>{book.author} · {book.format.toUpperCase()}{book.isbn ? ` · ISBN ${book.isbn}` : ''}</Text>
                 <Text variant="small" color="dim">{t('organizer.bookInfo', { pages: book.pages, read: book.read })}{book.uri ? ` · ${book.uri}` : ''}</Text>
                 <Button label={t('organizer.reviewBook')} variant="ghost" onPress={() => nav.navigate('BookDetail', { bookId: book.id })} />
               </View>

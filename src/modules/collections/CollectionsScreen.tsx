@@ -425,7 +425,7 @@ export function CollectionsScreen() {
           </View>
 
           <Reveal i={3} style={{ alignItems: 'center', marginTop: 14 }}>
-            <Text variant="headline" size={32} align="center">{featured.title}</Text>
+            <Text variant="headline" size={32} align="center" numberOfLines={3}>{featured.title}</Text>
             <Text variant="label" color="accent" style={{ marginTop: 4 }}>{subtitle}</Text>
             <Text variant="small" color="dim" style={{ marginTop: 4 }}>{subtitle2}</Text>
           </Reveal>
