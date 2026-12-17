@@ -164,8 +164,7 @@ export function LibraryScreen() {
           <View style={{ gap: 6, marginBottom: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text variant="title" style={{ flex: 1 }}>{t('library.displayTitle')}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
-                <Slot name="library.actions" />
+              <View style={{ flexDirection: 'row', gap: 8, flexShrink: 0 }}>
                 {books.length > 0 ? (
                   <IconButton icon="sliders" label={t('library.controls.open')} onPress={() => setControlsOpen(true)} />
                 ) : null}
@@ -173,6 +172,9 @@ export function LibraryScreen() {
               </View>
             </View>
             <Text variant="small" color="dim" weight={600}>{t('library.shelfCount', { n: books.length })}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+              <Slot name="library.actions" />
+            </ScrollView>
           </View>
         ) : null}
 
