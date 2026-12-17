@@ -63,3 +63,15 @@ test('totais por semana: janelas de 7 dias terminando hoje, ignorando o que est�
   assert.deepEqual([w[0].minutes, w[0].pages], [5, 1]);
   assert.equal(pagesByDay(sessions).get(daysAgo(0)), 5);
 });
+
+test('variação e CSV das sessões', async () => {
+  const { pctChange, sessionsToCsv } = await import('../src/modules/stats/calc');
+  assert.equal(pctChange(150, 100), 50);
+  assert.equal(pctChange(50, 100), -50);
+  assert.equal(pctChange(10, 0), null);
+  const csv = sessionsToCsv(
+    [sess('2025-02-02', 10, 3, 'b2'), sess('2025-02-01', 30, 9, 'b1')],
+    [{ id: 'b1', title: 'Dom, Casmurro', author: 'Machado' }, { id: 'b2', title: 'Aspas "x"', author: 'Y' }],
+  );
+  assert.equal(csv, 'day,title,author,minutes,pages\n2025-02-01,"Dom, Casmurro",Machado,30,9\n2025-02-02,"Aspas ""x""",Y,10,3\n');
+});

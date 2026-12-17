@@ -170,3 +170,22 @@ export function yearSummary(books: readonly Book[], sessions: readonly ReadingSe
 }
 
 export const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Variação em % de `now` sobre `before`; nulo quando não há base para comparar. */
+export function pctChange(now: number, before: number): number | null {
+  return before > 0 ? Math.round(((now - before) / before) * 100) : null;
+}
+
+const csvCell = (value: string | number) => {
+  const text = String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+/** Uma linha por sessão (dia, livro, minutos, páginas), do dia mais antigo ao mais novo. Abre em planilha. */
+export function sessionsToCsv(sessions: readonly ReadingSession[], books: readonly Pick<Book, 'id' | 'title' | 'author'>[]): string {
+  const byId = new Map(books.map((b) => [b.id, b]));
+  const rows = [...sessions]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map((s) => [s.day, byId.get(s.bookId)?.title ?? '', byId.get(s.bookId)?.author ?? '', s.minutes, s.pages].map(csvCell).join(','));
+  return ['day,title,author,minutes,pages', ...rows].join('\n') + '\n';
+}

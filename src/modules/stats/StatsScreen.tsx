@@ -9,6 +9,9 @@ import { useDocs } from '@/data/hooks';
 import { COLL } from '@/domain/actions';
 import type { Book, ReadingSession } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
+import { Alert } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { Button, IconButton } from '@/ui/Button';
 import { ProgressBar, Ring } from '@/ui/Progress';
 import { Reveal, Screen } from '@/ui/Screen';
@@ -21,7 +24,7 @@ import { BookSpine } from '@/visual-engine/renderers/BookSpine';
 import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
 import { YearWrapSheet } from './YearWrapCard';
-import { achievements, currentStreak, finishedThisYear, genreShares, goalStreak, lastWeek, longestStreak, minutesByDay, pagesByDay, weeklyTotals, yearSummary } from './calc';
+import { achievements, currentStreak, pctChange, sessionsToCsv, finishedThisYear, genreShares, goalStreak, lastWeek, longestStreak, minutesByDay, pagesByDay, weeklyTotals, yearSummary } from './calc';
 import { useBooks } from '@/domain/books';
 
 const BAR_MAX = 90;
@@ -63,6 +66,21 @@ export function StatsScreen() {
   const max = Math.max(...week.map((d) => d.minutes), 1);
   const trend = useMemo(() => weeklyTotals(sessions, 8), [sessions]);
   const trendMax = Math.max(...trend.map((w) => (metric === 0 ? w.minutes : w.pages)), 1);
+  const change = pctChange(
+    metric === 0 ? trend[7].minutes : trend[7].pages,
+    metric === 0 ? trend[6].minutes : trend[6].pages,
+  );
+  const exportCsv = async () => {
+    try {
+      if (!(await Sharing.isAvailableAsync())) throw new Error(t('notes.shareUnavailable'));
+      const file = new File(Paths.cache, 'lume-leitura.csv');
+      file.create({ overwrite: true });
+      file.write(sessionsToCsv(sessions, books));
+      await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: t('stats.csv.title'), UTI: 'public.comma-separated-values-text' });
+    } catch (e) {
+      Alert.alert(t('notes.exportError'), e instanceof Error ? e.message : String(e));
+    }
+  };
   const streakNow = useMemo(() => currentStreak(byDay), [byDay]);
   const goalDays = useMemo(() => goalStreak(byDay, prefs.dailyGoalMin), [byDay, prefs.dailyGoalMin]);
   const done = finishedThisYear(books);
@@ -129,6 +147,11 @@ export function StatsScreen() {
             <View style={{ marginTop: 10 }}>
               <ProgressBar value={weekMinutes / weekGoal} height={6} delay={120} />
             </View>
+          ) : null}
+          {change !== null ? (
+            <Text variant="small" color={change >= 0 ? accent : 'dim'} style={{ marginTop: 8 }}>
+              {t(change >= 0 ? 'stats.vsBefore.up' : 'stats.vsBefore.down', { n: Math.abs(change) })}
+            </Text>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 140, marginTop: 14 }}>
             {week.map((d, i) => (
@@ -296,6 +319,7 @@ export function StatsScreen() {
 
       <Reveal i={8}>
         <Button label={t('stats.seeFinished')} variant="light" size="lg" onPress={() => nav.navigate('Collections', {})} />
+        {sessions.length > 0 ? <Button label={t('stats.csv.export')} variant="ghost" style={{ marginTop: 8 }} onPress={() => void exportCsv()} /> : null}
       </Reveal>
 
       <Sheet open={goalsOpen} title={t('stats.goals.title')} onClose={() => setGoalsOpen(false)}>
