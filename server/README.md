@@ -38,6 +38,20 @@ MagicDNS do host. O contêiner Tailscale fica disponível pelo perfil `sidecar` 
 (atributo `funnel`). Com Funnel, qualquer um na internet alcança o login, então mantenha
 `LUME_REGISTRATION=invite` e senhas fortes.
 
+## Testar sem reconstruir o Docker
+
+Para ver uma mudança do servidor na hora, pare o contêiner e rode direto do código. Usa o mesmo `./data`, então
+o contêiner precisa estar parado:
+
+```bash
+cd server
+docker compose stop lume
+npm run dev:env        # lê o .env (LUME_PROVIDERS, etc.) e reinicia ao salvar
+```
+
+No emulador Android o servidor local é `http://10.0.2.2:3000`; no celular, o IP do computador na rede.
+Quando terminar, `docker compose start lume`.
+
 Sem Tailscale (só LAN/VPS com Caddy): descomente `ports` no compose e aponte seu proxy para `lume:3000`.
 
 ## Primeiro uso
