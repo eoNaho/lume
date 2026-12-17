@@ -15,7 +15,7 @@ import { useReaderFont } from './readerFont';
  * Leitor de .txt. O texto vira parágrafos HTML e usa a mesma página do EPUB (rolagem, seleção de palavra,
  * grifo, voz alta), como se o livro tivesse um capítulo só. A página é estimada pelo tamanho do texto.
  */
-export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, highlights, highlightColors, onTools, pageMode, pageAnimation, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
+export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, highlights, highlightColors, onTools, pageMode, pageAnimation, tapZones, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
   const t = useT();
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
@@ -62,9 +62,9 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
     live.current.ready = false;
     setDocument({
       id,
-      html: buildDocument(text.body, '', { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css, pageMode, pageAnimation, columns, indent, paragraphGap, fontWeight }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
+      html: buildDocument(text.body, '', { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css, pageMode, pageAnimation, tapZones, columns, indent, paragraphGap, fontWeight }, { ratio: live.current.ratio, documentId: id, highlights: live.current.highlights, highlightColors: colors.current }),
     });
-  }, [text, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css, pageMode, pageAnimation, columns, indent, paragraphGap, fontWeight]);
+  }, [text, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css, pageMode, pageAnimation, tapZones, columns, indent, paragraphGap, fontWeight]);
 
   const pageAt = (ratio: number) => Math.min(live.current.pages, Math.max(0, Math.round(ratio * live.current.pages)));
 

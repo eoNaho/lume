@@ -8,6 +8,7 @@ import { useTheme } from '@/theme/useTheme';
 import { IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/Pressable';
 import { ProgressBar } from '@/ui/Progress';
+import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
 import { Sheet } from '@/ui/Sheet';
 import type { BookFormat } from '@/domain/types';
@@ -167,6 +168,14 @@ export function SettingsSheet({ open, onClose, bookId, format }: Props) {
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
               <Text variant="small" style={{ flex: 1 }}>{t('reader.settings.pageMode')}</Text>
               <Switch accessibilityLabel={t('reader.settings.pageMode')} value={prefs.readerPaged} onValueChange={(readerPaged) => set({ readerPaged })} />
+            </View>
+            <View style={{ gap: 6, marginTop: 4 }}>
+              <Text variant="small">{t('reader.settings.tapZones')}</Text>
+              <Segmented
+                options={[t('reader.settings.tapZones.default'), t('reader.settings.tapZones.wide'), t('reader.settings.tapZones.swapped')]}
+                index={['default', 'wide', 'swapped'].indexOf(prefs.readerTapZones)}
+                onChange={(i) => set({ readerTapZones: (['default', 'wide', 'swapped'] as const)[i] })}
+              />
             </View>
             {prefs.readerPaged ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>

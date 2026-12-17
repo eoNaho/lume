@@ -33,6 +33,7 @@ export interface RenderOpts {
   language?: string;
   pageMode?: 'scroll' | 'page';
   pageAnimation?: boolean;
+  tapZones?: 'default' | 'wide' | 'swapped';
   columns?: 1 | 2;
   indent?: number;
   paragraphGap?: number;
@@ -212,8 +213,9 @@ ${SELECTION_BRIDGE}
     if(!tap||zoomed||String(window.getSelection())) return;
     if(e.target.closest&&e.target.closest('a')) return;
     var x=p.clientX/window.innerWidth;
-    if(x<0.28) turn(-1);
-    else if(x>0.72) turn(1);
+    var edge=cfg.zones==='wide'?0.4:0.28, flip=cfg.zones==='swapped'?-1:1;
+    if(x<edge) turn(-flip);
+    else if(x>1-edge) turn(flip);
     else post({t:'chrome'});
   },{passive:true});
 
@@ -404,6 +406,7 @@ export function buildDocument(body: string, bookCss: string, opts: RenderOpts, c
     v: documentId, hl: highlights, colors,
     paged: opts.pageMode === 'page',
     anim: !!opts.pageAnimation,
+    zones: opts.tapZones === 'wide' || opts.tapZones === 'swapped' ? opts.tapZones : 'default',
     cols: opts.columns === 2 ? 2 : 1,
   }));
   const tag = opts.language?.trim().replace(/_/g, '-') ?? '';

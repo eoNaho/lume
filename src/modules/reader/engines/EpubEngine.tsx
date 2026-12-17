@@ -32,7 +32,7 @@ const pageAt = (data: Loaded, index: number, ratio: number) =>
   Math.min(data.pages, Math.max(0, Math.round(((data.cum[index] + ratio * data.weights[index]) / data.total) * data.pages)));
 
 /** Leitor de EPUB: cada capítulo vira uma página HTML na WebView; a posição global vem do peso (tamanho) dos capítulos. */
-export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, onFootnote, highlights, highlightColors, onTools, onReferenceReturn, pageMode, pageAnimation, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
+export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin, justify, hyphenate, theme, initialPage, onPage, onHighlight, onWord, onSelect, onChrome, onFootnote, highlights, highlightColors, onTools, onReferenceReturn, pageMode, pageAnimation, tapZones, columns, indent, paragraphGap, fontWeight }: ReaderEngineProps) {
   const t = useT();
   const fileState = useBookFile(book);
   const { family, css } = useReaderFont(fontFamily);
@@ -124,7 +124,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
       loaded.zip,
       loaded.pkg,
       chapter.index,
-      { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css, pageMode, pageAnimation, columns, indent, paragraphGap, fontWeight },
+      { theme, fontFamily: family, fontSize, lineSpacing, pageMargin, justify, hyphenate, fontFace: css, pageMode, pageAnimation, tapZones, columns, indent, paragraphGap, fontWeight },
       { ...live.current.place.position, documentId: id, highlights: live.current.highlights, highlightColors: colors.current },
     )
       .then((html) => !cancelled && setDocument({ html, id }))
@@ -132,7 +132,7 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
     return () => {
       cancelled = true;
     };
-  }, [loaded, chapter, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css, pageMode, pageAnimation, columns, indent, paragraphGap, fontWeight]);
+  }, [loaded, chapter, theme, family, fontSize, lineSpacing, pageMargin, justify, hyphenate, css, pageMode, pageAnimation, tapZones, columns, indent, paragraphGap, fontWeight]);
 
   // sumário: pula para o início do capítulo escolhido
   const goTo = useCallback((index: number, mark?: string, offset?: number) => {

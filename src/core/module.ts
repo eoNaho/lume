@@ -107,6 +107,8 @@ export interface ReaderEngineProps {
   pageMode?: 'scroll' | 'page';
   /** Anima a virada de página (rolagem suave). Respeita "reduzir movimento" do sistema. */
   pageAnimation?: boolean;
+  /** Onde tocar vira a página: padrão (bordas), largas ou invertidas (esquerda avança). */
+  tapZones?: 'default' | 'wide' | 'swapped';
   columns?: 1 | 2;
   indent?: number;
   paragraphGap?: number;

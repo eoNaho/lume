@@ -27,6 +27,8 @@ export interface Prefs extends Doc {
   readerPaged: boolean;
   /** Anima a virada de página no modo paginado (do aparelho, não por livro). */
   readerAnimate: boolean;
+  /** Zonas de toque que viram a página no EPUB e no TXT. */
+  readerTapZones: 'default' | 'wide' | 'swapped';
   readerColumns: 1 | 2;
   readerIndent: number;
   readerParagraphGap: number;
@@ -82,6 +84,7 @@ export const defaultPrefs: Prefs = {
   readerPdfZoom: 1,
   readerPaged: false,
   readerAnimate: false,
+  readerTapZones: 'default',
   readerColumns: 1,
   readerIndent: 0,
   readerParagraphGap: 0.9,
