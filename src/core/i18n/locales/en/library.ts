@@ -14,6 +14,7 @@ export const libraryEn: LocaleDict = {
   'library.group.bySeries': 'By series',
   'library.group.standalone': 'No series',
   'library.group.count': ({ n }) => `${n} ${Number(n) === 1 ? 'book' : 'books'}`,
+  'library.more': 'More',
   'library.shelfCount': ({ n }) => `My shelf · ${n} ${Number(n) === 1 ? 'book' : 'books'}`,
   'library.openCollections': 'Open collections',
   'library.displayTitle': 'Books',

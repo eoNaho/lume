@@ -8,13 +8,13 @@ import { logFailure } from '@/core/diagnostics';
 
 /**
  * Arquivos dos livros: importar do aparelho e guardar/baixar no servidor.
- * Encaixa um botão na Estante (`library.actions`) e o estado do arquivo na tela do livro (`detail.actions`).
+ * Encaixa um botão na Estante (`library.primary`) e o estado do arquivo na tela do livro (`detail.actions`).
  */
 export default defineModule({
   id: 'files',
   dependsOn: ['library', 'book-detail'],
   slots: [
-    { slot: 'library.actions', order: 10, component: ImportButton },
+    { slot: 'library.primary', order: 10, component: ImportButton },
     { slot: 'detail.actions', order: 20, component: BookFileActions },
   ],
   setup() {

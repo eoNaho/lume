@@ -1,4 +1,5 @@
-import type { StyleProp, ViewStyle } from 'react-native';
+import { createContext, useContext } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { PressableScale } from './Pressable';
 import { Icon, type IconName } from './Icon';
@@ -58,6 +59,9 @@ export function Button({ label, onPress, variant = 'surface', size = 'md', icon,
   );
 }
 
+/** Dentro de um menu, o `IconButton` vira uma linha com ícone e texto, em vez de só o ícone. */
+export const IconButtonLayout = createContext<'icon' | 'row'>('icon');
+
 interface IconButtonProps {
   icon: IconName;
   label: string;
@@ -73,6 +77,22 @@ export function IconButton({ icon, label, onPress, tone = 'surface', size = 44, 
   const { c, accent } = useTheme();
   const bg = tone === 'accent' ? accent : tone === 'surface' ? c.surface2 : 'transparent';
   const fg = color ?? (tone === 'accent' ? c.onAccent : c.text);
+  if (useContext(IconButtonLayout) === 'row') {
+    return (
+      <PressableScale
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={!onPress}
+        style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, borderRadius: 16, backgroundColor: c.surface2 }}
+      >
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: bg === 'transparent' ? c.surface3 : bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={18} color={fg} filled={filled} />
+        </View>
+        <Text variant="body" weight={600} style={{ flex: 1 }}>{label}</Text>
+      </PressableScale>
+    );
+  }
   return (
     <PressableScale
       onPress={onPress}

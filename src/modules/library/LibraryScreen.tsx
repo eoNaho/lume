@@ -14,7 +14,7 @@ import { seriesGroups, seriesKey, volumeOf } from '@/domain/series';
 import { statusOf, type Book } from '@/domain/types';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/theme/useTheme';
-import { Button, IconButton } from '@/ui/Button';
+import { Button, IconButton, IconButtonLayout } from '@/ui/Button';
 import { Cover } from '@/ui/Cover';
 import { Screen, Reveal } from '@/ui/Screen';
 import { ChoiceChip, Segmented } from '@/ui/Segmented';
@@ -51,6 +51,7 @@ export function LibraryScreen() {
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [editing, setEditing] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const batchLock = useRef(false);
   const selecting = selection !== null;
@@ -165,16 +166,15 @@ export function LibraryScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text variant="title" style={{ flex: 1 }}>{t('library.displayTitle')}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexShrink: 0 }}>
+                <Slot name="library.primary" />
                 {books.length > 0 ? (
                   <IconButton icon="sliders" label={t('library.controls.open')} onPress={() => setControlsOpen(true)} />
                 ) : null}
                 <IconButton icon="shelf" label={t('library.openCollections')} onPress={() => nav.navigate('Collections', { mode: 'collections' })} />
+                <IconButton icon="more" label={t('library.more')} onPress={() => setMoreOpen(true)} />
               </View>
             </View>
             <Text variant="small" color="dim" weight={600}>{t('library.shelfCount', { n: books.length })}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-              <Slot name="library.actions" />
-            </ScrollView>
           </View>
         ) : null}
 
@@ -318,6 +318,14 @@ export function LibraryScreen() {
         )}
       />
       {editing ? <BatchEditSheet count={selected.length} busy={applying} onClose={() => setEditing(false)} onApply={(action) => void runBatch(action)} /> : null}
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('library.more')}>
+        <IconButtonLayout.Provider value="row">
+          {/* tocar numa ação leva a outra tela; fecha o menu antes para não ficar aberto ao voltar */}
+          <View style={{ gap: 8 }} onTouchEnd={() => setTimeout(() => setMoreOpen(false), 250)}>
+            <Slot name="library.actions" />
+          </View>
+        </IconButtonLayout.Provider>
+      </Sheet>
       <Sheet open={controlsOpen} onClose={() => setControlsOpen(false)} title={t('library.controls.title')}>
         <Text variant="label" color="faint">{t('library.controls.sort')}</Text>
         <Segmented options={sorts} index={sort} onChange={setSort} />

@@ -14,6 +14,7 @@ export const libraryPt = {
   'library.group.bySeries': 'Por série',
   'library.group.standalone': 'Sem série',
   'library.group.count': ({ n }) => `${n} ${Number(n) === 1 ? 'livro' : 'livros'}`,
+  'library.more': 'Mais',
   'library.shelfCount': ({ n }) => `Minha estante · ${n} ${Number(n) === 1 ? 'livro' : 'livros'}`,
   'library.openCollections': 'Abrir coleções',
   'library.displayTitle': 'Livros',

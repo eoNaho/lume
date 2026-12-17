@@ -43,6 +43,9 @@ export interface SlotPropsMap {
   'tabs.above': { bottom: number };
   'home.header': Record<string, never>;
   'home.body': Record<string, never>;
+  /** Ação principal da Estante, sempre à vista no cabeçalho (importar). */
+  'library.primary': Record<string, never>;
+  /** Demais ações, num menu "Mais" com texto. Os `IconButton` viram linhas ali dentro. */
   'library.actions': Record<string, never>;
   'book-options.sections': { book: Book };
   'detail.actions': { book: Book };
