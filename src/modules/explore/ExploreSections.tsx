@@ -1,4 +1,5 @@
 import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useScreenEdge } from '@/ui/layout';
 import { useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import type { DiscoverFeedMode, RecommendedBook } from '@/data/discover/types';
@@ -226,6 +227,7 @@ export function TitledRail({ title, items, onSelect }: { title: string; items: R
 export function LocalResults({ title, books, inSeries }: { title: string; books: Book[]; inSeries: boolean }) {
   const t = useT();
   const nav = useNav();
+  const edge = useScreenEdge();
   return (
     <View style={{ marginTop: 24 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
@@ -249,8 +251,8 @@ export function LocalResults({ title, books, inSeries }: { title: string; books:
           showsHorizontalScrollIndicator={false}
           initialNumToRender={5}
           windowSize={5}
-          contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingHorizontal: 22 }}
-          style={{ marginHorizontal: -22 }}
+          contentContainerStyle={{ gap: 14, paddingBottom: 8, paddingLeft: edge.left, paddingRight: edge.right }}
+          style={{ marginLeft: -edge.left, marginRight: -edge.right }}
           renderItem={({ item: b }) => (
             <PressableScale
               pressedScale={0.98}

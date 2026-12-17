@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useScreenEdge } from '@/ui/layout';
 import { View } from 'react-native';
 import { Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useRoute, type RouteProp } from '@react-navigation/native';
@@ -29,6 +30,7 @@ declare module '@/core/routes' {
 
 
 export function BookDetailScreen() {
+  const edge = useScreenEdge();
   const nav = useNav();
   const t = useT();
   const { c, accent, isLight } = useTheme();
@@ -135,8 +137,10 @@ export function BookDetailScreen() {
         i={4}
         style={{
           marginTop: 22,
-          marginHorizontal: -22,
-          paddingHorizontal: 22,
+          marginLeft: -edge.left,
+          marginRight: -edge.right,
+          paddingLeft: edge.left,
+          paddingRight: edge.right,
           paddingTop: 22,
           paddingBottom: 12,
           backgroundColor: c.surface,

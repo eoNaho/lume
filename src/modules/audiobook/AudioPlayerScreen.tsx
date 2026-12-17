@@ -15,7 +15,7 @@ import { Reveal } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { haptic } from '@/ui/haptics';
-import { SCREEN_PADDING } from '@/ui/layout';
+import { edgePad } from '@/ui/layout';
 import { BACK_SECONDS, FORWARD_SECONDS, SPEEDS, jumpChapter, openBook, seekBy, seekGlobal, setRate, setSleep, togglePlay, usePlayer } from './player';
 import { SeekBar } from './SeekBar';
 
@@ -101,7 +101,7 @@ export function AudioPlayerScreen() {
   const offset = s.global - s.position;
   const chapter = s.chapters[s.chapter];
   // a capa ocupa o que sobra: no máximo a largura útil e ~40% da altura (cabe com os controles em telas pequenas)
-  const art = Math.round(Math.min(width - SCREEN_PADDING * 2, height * 0.4, 380));
+  const art = Math.round(Math.min(width - edgePad(insets.left) - edgePad(insets.right), height * 0.4, 380));
   const sleeping = !!s.sleepAt || s.sleepChapter !== null;
   const sleepCaption = s.sleepAt
     ? formatTime((s.sleepAt - Date.now()) / 1000)
@@ -115,7 +115,7 @@ export function AudioPlayerScreen() {
   });
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16, paddingHorizontal: SCREEN_PADDING }}>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16, paddingLeft: edgePad(insets.left), paddingRight: edgePad(insets.right) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
         <Text variant="label" color="faint">{t('audiobook.format')}</Text>
