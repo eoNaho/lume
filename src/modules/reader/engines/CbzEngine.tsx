@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, useWindowDimensions, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import { useT } from '@/core/i18n';
+import { useT, type MessageKey } from '@/core/i18n';
 import type { ReaderEngineProps } from '@/core/module';
 import { cbzPages, comicPages } from '@/data/books/cbz';
 import { groupOf, singleGroups, spreadGroups } from '@/data/books/comicSpreads';
 import { rarImagePages } from '@/data/books/rar';
 import { openRarFile, openTarFile, openZipFile } from '@/data/books/source';
 import { docStore } from '@/data/docStore';
-import { setComicMode, setComicRtl, setPages } from '@/domain/actions';
+import { setComicMode, setComicRtl, setComicView, setPages } from '@/domain/actions';
 import { convertComicOnDevice, convertCbrOnServer, isUnreadableCbr } from '@/data/server/files';
 import { comicNativeAvailable } from '@/data/books/comicArchive';
 import { useServer } from '@/data/server/session';
@@ -34,7 +34,8 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
   const [uri, setUri] = useState<string | null>(null);
   const [nextUri, setNextUri] = useState<string | null>(null);
   const { width, height } = useWindowDimensions();
-  const spread = width > height && width >= 600;
+  const view = book.comic?.view ?? 'auto';
+  const spread = view === 'double' ? width >= 360 : view === 'single' ? false : width > height && width >= 600;
   const [deviceRtl, setDeviceRtl] = useState(false);
   // mangá é por livro: do ComicInfo.xml ou do botão; sem marcação, vale o padrão antigo do aparelho
   const rtl = book.comic?.rtl ?? deviceRtl;
@@ -335,6 +336,15 @@ export function CbzEngine({ book, theme, initialPage, onPage, onChrome, onTools 
       {/* só deste livro: alternar aqui não muda os outros quadrinhos */}
       <View style={{ position: 'absolute', top: 0, right: 8, flexDirection: 'row' }}>
       {modeButton}
+      <PressableScale
+        accessibilityLabel={t('reader.comic.a11y.view', { view: t(`reader.comic.view.${view}` as MessageKey) })}
+        onPress={() => void setComicView(book.id, view === 'auto' ? 'double' : view === 'double' ? 'single' : 'auto')}
+        style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}
+      >
+        <View style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: theme.chip, justifyContent: 'center' }}>
+          <Text variant="caption" color={theme.fg}>{t(`reader.comic.view.${view}` as MessageKey)}</Text>
+        </View>
+      </PressableScale>
       <PressableScale
         accessibilityLabel={t(rtl ? 'reader.comic.a11y.manga' : 'reader.comic.a11y.comic')}
         onPress={() => void setComicRtl(book.id, !rtl)}

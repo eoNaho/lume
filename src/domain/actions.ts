@@ -14,7 +14,7 @@ import { normalizeIsbn } from '@/data/books/isbn';
 import { planBookBatch, planBookBatchUndo, type BatchSnapshot, type BookBatchAction } from './bookBatch';
 import { normalizeShelfFilter, SMART_SHELVES_COLLECTION } from './shelves';
 import { makeReadingReminder, READING_REMINDERS } from './readingReminder';
-import type { Book, Bookmark, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession, ShelfFilter, SmartShelf } from './types';
+import type { Book, Bookmark, ComicView, Collection, Note, VocabWord, ReadingPosition, ReadingReminder, ReadingSession, ShelfFilter, SmartShelf } from './types';
 
 /** Nomes das coleções do domínio. Um módulo que usa uma delas a declara em `collections`. */
 export const COLL = {
@@ -448,6 +448,13 @@ export async function setComicMode(bookId: string, mode: 'pages' | 'webtoon') {
   const current = docStore.get<Book>(COLL.books, bookId);
   if (!current) return;
   await docStore.put(COLL.books, { ...current, comic: { ...current.comic, mode } });
+}
+
+/** Uma página, duas lado a lado ou automático (duas só com o aparelho deitado), só deste quadrinho. */
+export async function setComicView(bookId: string, view: ComicView) {
+  const current = docStore.get<Book>(COLL.books, bookId);
+  if (!current) return;
+  await docStore.put(COLL.books, { ...current, comic: { ...current.comic, view } });
 }
 
 // ---------- audiolivro ----------
