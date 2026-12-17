@@ -13,11 +13,20 @@ export function queueOf(session: string) {
   return created;
 }
 
+/** Título de cada trabalho (por chave), para a lista de downloads mostrar o nome e não só o passo. */
+const titles = new Map<string, string>();
+export const downloadTitle = (key: string) => titles.get(key);
+export function setDownloadTitle(key: string, title: string) {
+  titles.set(key, title);
+}
+
 export function setDownloadStep(session: string, key: string, label: string | null) {
   useDownloadSteps.setState(({ bySession }) => {
     const steps = { ...bySession[session] };
-    if (label === null) delete steps[key];
-    else steps[key] = label;
+    if (label === null) {
+      delete steps[key];
+      titles.delete(key);
+    } else steps[key] = label;
     const next = { ...bySession };
     if (Object.keys(steps).length) next[session] = steps;
     else delete next[session];

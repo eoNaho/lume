@@ -32,7 +32,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { toast } from '@/ui/Toast';
 import { BookRow } from './BookRow';
-import { EMPTY_STEPS, queueOf, setDownloadStep, useDownloadSteps } from './downloadQueue';
+import { downloadTitle, EMPTY_STEPS, queueOf, setDownloadStep, setDownloadTitle, useDownloadSteps } from './downloadQueue';
 import { metaLine, rowState } from './logic';
 import { ProviderFilterPanel } from './ProviderFilterPanel';
 import { SeriesGroupCard, type SeriesEditionRowData } from './SeriesGroupCard';
@@ -139,6 +139,7 @@ export function ServerLibraryScreen() {
     const jobs = queueOf(session);
     if (!token || !sameSession() || jobs.has(key)) return;
     const setStep = (label: string | null) => setDownloadStep(session, key, label);
+    setDownloadTitle(key, title);
     setStep(t('serverLibrary.step.queued'));
     askNotifyPermissionOnce().catch(logFailure('permissão de notificação'));
     let entry: LibraryBook | undefined;
@@ -232,9 +233,20 @@ export function ServerLibraryScreen() {
         <Segmented options={[t('serverLibrary.tab.catalog'), t('serverLibrary.tab.sources')]} index={tab} onChange={setTab} width={260} />
       </View>
       {downloadCount > 0 ? (
-        <Text variant="caption" color="dim" accessibilityLiveRegion="polite">
-          {t('serverLibrary.queue', { n: downloadCount })}
-        </Text>
+        <View style={{ borderRadius: 18, backgroundColor: c.surface2, padding: 12, gap: 8 }}>
+          <Text variant="caption" weight={700} color="dim" accessibilityLiveRegion="polite">
+            {t('serverLibrary.queue', { n: downloadCount })}
+          </Text>
+          {Object.entries(steps).map(([key, step]) => (
+            <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text variant="small" weight={700} numberOfLines={1}>{downloadTitle(key) ?? key}</Text>
+                <Text variant="caption" color="dim" numberOfLines={1}>{step}</Text>
+              </View>
+              <IconButton icon="close" tone="ghost" size={44} label={t('serverLibrary.cancelDownload', { title: downloadTitle(key) ?? key })} onPress={() => cancelWork(key)} />
+            </View>
+          ))}
+        </View>
       ) : null}
 
       <View style={{ minHeight: 48, borderRadius: 24, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>

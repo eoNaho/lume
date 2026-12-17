@@ -60,6 +60,7 @@ export const serverLibraryPt = {
 
   'serverLibrary.failImport': 'Falha ao importar no servidor',
   'serverLibrary.failDownload': 'Falha ao baixar para o aparelho',
+  'serverLibrary.cancelDownload': ({ title }) => `Cancelar download de ${title}`,
   'serverLibrary.retry': 'Tentar novamente',
   'serverLibrary.loadMore': 'Carregar mais',
 

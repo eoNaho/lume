@@ -60,6 +60,7 @@ export const serverLibraryEn: LocaleDict = {
 
   'serverLibrary.failImport': 'Failed to import to the server',
   'serverLibrary.failDownload': 'Failed to download to this device',
+  'serverLibrary.cancelDownload': ({ title }) => `Cancel download of ${title}`,
   'serverLibrary.retry': 'Try again',
   'serverLibrary.loadMore': 'Load more',
 
