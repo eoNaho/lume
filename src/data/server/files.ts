@@ -239,12 +239,29 @@ export async function importDownloaded(files: Incoming[], known: KnownMeta = {})
 }
 
 /** Escolhe um ou vários arquivos e cria os livros. Repetidos são pulados; um arquivo com erro não derruba os outros. */
-export async function importBooks(onProgress?: (done: number, total: number) => void): Promise<ImportResult> {
+export async function importBooks(
+  onProgress?: (done: number, total: number) => void,
+  /** Chamado antes de copiar, com os arquivos que já estão na estante. `false` cancela tudo. */
+  confirmDuplicates?: (names: string[]) => Promise<boolean>,
+): Promise<ImportResult> {
   const result: ImportResult = { added: [], restored: [], duplicates: [], failed: [] };
   // sem cópia intermediária no cache: o arquivo é copiado uma vez só, direto para a pasta dos livros
   // (um audiolivro de 500 MB não ocupa o dobro durante a importação; no Expo Go, o cache do seletor nem é legível)
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: false, multiple: true });
   if (res.canceled || !res.assets?.length) return result;
+  if (confirmDuplicates) {
+    const owned = booksSnapshot();
+    const repeated = res.assets
+      .filter((a) => {
+        const dup = findDuplicate(owned, isMobiName(a.name) ? epubName(a.name) : a.name, isMobiName(a.name) ? undefined : a.size ?? undefined);
+        return !!dup && localFileOf(dup).exists;
+      })
+      .map((a) => a.name);
+    if (repeated.length && !(await confirmDuplicates(repeated))) {
+      for (const asset of res.assets) dropTemp(asset.uri);
+      return result;
+    }
+  }
   // várias faixas de áudio escolhidas juntas (MP3 e afins; M4B já é o livro inteiro) viram UM audiolivro
   const tracks = res.assets.filter((a) => isAudioExt(extOf(a.name)) && extOf(a.name) !== 'm4b');
   const grouped = tracks.length >= 2 ? new Set(tracks) : new Set<(typeof tracks)[number]>();

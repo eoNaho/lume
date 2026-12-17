@@ -3,6 +3,9 @@ import type { LocaleDict } from '../../core';
 /** Importação e arquivos do livro. */
 export const filesEn: LocaleDict = {
   'files.import': 'Import books',
+  'files.duplicates.title': ({ n }) => `${n} already on your shelf`,
+  'files.duplicates.body': 'Repeated ones will be skipped. Import only the new ones?',
+  'files.duplicates.continue': 'Import new ones',
   'files.importing': 'Importing books',
   'files.importingProgress': ({ done, total }) => `Importing ${done} of ${total}`,
   'files.importFailed': "Couldn't import",

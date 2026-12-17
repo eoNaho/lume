@@ -3,6 +3,9 @@ import type { Dict } from '../../types';
 /** Importação e arquivos do livro. */
 export const filesPt = {
   'files.import': 'Importar livros',
+  'files.duplicates.title': ({ n }) => `${n} já ${Number(n) === 1 ? 'está' : 'estão'} na estante`,
+  'files.duplicates.body': 'Os repetidos serão pulados. Importar só os novos?',
+  'files.duplicates.continue': 'Importar os novos',
   'files.importing': 'Importando livros',
   'files.importingProgress': ({ done, total }) => `Importando ${done} de ${total}`,
   'files.importFailed': 'Não deu para importar',
