@@ -15,3 +15,10 @@ test('revisão sugere pares por ISBN, título e arquivo sem juntar ISBNs distint
   assert.ok(!pairs.some((p) => p.first.id === 'a' && p.second.id === 'c'));
   assert.equal(findReviewDuplicates([book('1', { title: 'A', uri: 'x.epub', size: 10 }), book('2', { title: 'B', uri: 'X.EPUB', size: 10 })])[0].reason, 'file');
 });
+
+test('revisão prioriza ISBN, evita repetir pares e separa arquivos de tamanhos diferentes', () => {
+  const same = { uri: 'mesmo.epub', isbn: '9780261102217' };
+  const rows = findReviewDuplicates([book('a', same), book('b', same), book('c', { ...same, isbn: '9780547928227' })]);
+  assert.deepEqual(rows.map(p => [p.first.id, p.second.id, p.reason]), [['a', 'b', 'isbn']]);
+  assert.equal(findReviewDuplicates([book('a', { uri: 'x', size: 1 }), book('b', { title: 'Outro', uri: 'X', size: 2 })]).length, 0);
+});

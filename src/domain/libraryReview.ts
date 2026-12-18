@@ -10,16 +10,30 @@ const key = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toL
 /** Sugestões para revisão: ISBNs diferentes nunca são tratados como a mesma edição. */
 export function findReviewDuplicates<T extends ReviewBook>(books: readonly T[]): DuplicatePair<T>[] {
   const pairs: DuplicatePair<T>[] = [];
-  for (let i = 0; i < books.length; i++) for (let j = i + 1; j < books.length; j++) {
-    const first = books[i]; const second = books[j];
-    const a = normalizeIsbn(first.isbn ?? ''); const b = normalizeIsbn(second.isbn ?? '');
-    if (a && b && a !== b) continue;
-    let reason: DuplicateReason | undefined;
-    if (a && b && a === b) reason = 'isbn';
-    else if (first.uri && second.uri && first.uri.trim().toLowerCase() === second.uri.trim().toLowerCase()
-      && (first.size === undefined || second.size === undefined || first.size === second.size)) reason = 'file';
-    else if (key(first.title) && key(first.author) && key(first.title) === key(second.title) && key(first.author) === key(second.author)) reason = 'title';
-    if (reason) pairs.push({ first, second, reason });
-  }
+  const buckets = new Map<string, number[]>();
+  const editions = books.map(book => normalizeIsbn(book.isbn ?? ''));
+  books.forEach((second, index) => {
+    const isbn = editions[index];
+    const file = second.uri?.trim().toLowerCase();
+    const title = key(second.title);
+    const author = key(second.author);
+    const seen = new Set<number>();
+    const match = (reason: DuplicateReason, value: string) => {
+      const bucket = reason + ':' + value;
+      const previous = buckets.get(bucket) ?? [];
+      for (const i of previous) {
+        if (seen.has(i) || (isbn && editions[i] && isbn !== editions[i])) continue;
+        const first = books[i];
+        if (reason === 'file' && first.size !== undefined && second.size !== undefined && first.size !== second.size) continue;
+        seen.add(i);
+        pairs.push({ first, second, reason });
+      }
+      previous.push(index);
+      buckets.set(bucket, previous);
+    };
+    if (isbn) match('isbn', isbn);
+    if (file) match('file', file);
+    if (title && author) match('title', title + '|' + author);
+  });
   return pairs;
 }
