@@ -26,7 +26,7 @@ export function BookFileActions({ book }: { book: Book }) {
   const [attaching, setAttaching] = useState(false);
   const [tick, setTick] = useState(0); // força reler o disco depois de baixar/remover
 
-  const local = hasLocalFile(book);
+  const local = hasLocalFile(book) && localFileOf(book).size > 0;
   let localSize: number | null = null;
   if (local) {
     try { localSize = localFileOf(book).size; } catch { /* O arquivo pode ter sido removido. */ }
@@ -91,7 +91,7 @@ export function BookFileActions({ book }: { book: Book }) {
           ) : null}
         </View>
       ) : null}
-      {token ? (
+      {working ? null : token ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {local && !remote && !inCatalog ? <Button label={t('files.upload')} icon="upload" variant="accent" size="sm" onPress={() => void run(() => uploadBook(book))} /> : null}
           {!local && remote ? <Button label={t('files.download')} icon="download" variant="accent" size="sm" onPress={() => void run(() => downloadBook(book))} /> : null}

@@ -2,7 +2,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { create } from 'zustand';
 import { api, authHeader, buildUrl } from './api';
-import { isLoggedIn } from './session';
+import { tNow } from '@/core/i18n';
+import { isLoggedIn, useServer } from './session';
 import { docStore } from '../docStore';
 import { COLL } from '@/domain/actions';
 import { uid } from '@/core/date';
@@ -454,20 +455,62 @@ export async function uploadBook(book: Book) {
 export async function downloadBook(book: Book) {
   const remote = useRemoteFiles.getState().files[book.id];
   if (!remote) throw new Error('O servidor não tem o arquivo deste livro.');
+  if (useRemoteFiles.getState().busy[book.id] !== undefined) return;
+  const { url, token } = useServer.getState();
   const ext = extOf(remote.filename) || book.format;
-  const dest = new File(booksDir(), `${book.id}.${ext}`);
+  const dir = booksDir();
+  const dest = new File(dir, `${book.id}.${ext}`);
+  const tempName = uid('download') + '.part';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stalled = false;
   setBusy(book.id, 0);
   try {
-    const task = File.createDownloadTask(buildUrl(`/v1/files/${encodeURIComponent(book.id)}`), dest, {
+    let written = 0;
+    const resetTimeout = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { stalled = true; task.cancel(); }, 60_000);
+    };
+    const task = File.createDownloadTask(buildUrl(`/v1/files/${encodeURIComponent(book.id)}`), new File(dir, tempName), {
       headers: authHeader(),
-      onProgress: (p: { bytesWritten: number; totalBytes: number }) => setBusy(book.id, p.totalBytes ? p.bytesWritten / p.totalBytes : 0),
+      onProgress: ({ bytesWritten, totalBytes }) => {
+        if (bytesWritten > written) {
+          written = bytesWritten;
+          resetTimeout();
+        }
+        setBusy(book.id, totalBytes > 0 ? bytesWritten / totalBytes : 0);
+      },
     });
+    resetTimeout();
     const out = await task.downloadAsync();
-    if (!out) throw new Error('Download interrompido.');
-    // garante que a extensão guardada no livro bate com a do arquivo baixado
-    if (book.uri !== remote.filename) await docStore.put(COLL.books, { ...book, uri: remote.filename });
+    clearTimeout(timer);
+    if (!out || !out.size || out.size !== remote.size) throw new Error(tNow('files.incomplete'));
+    const current = docStore.get<Book>(COLL.books, book.id);
+    const session = useServer.getState();
+    if (!current || docStore.isDeleting(COLL.books, book.id) || current.uri !== book.uri || current.format !== book.format
+      || session.token !== token || session.url !== url || useRemoteFiles.getState().files[book.id]?.sha256 !== remote.sha256
+      || (dest.exists && dest.size > 0) || (hasLocalFile(current) && localFileOf(current).size > 0)) throw new Error(tNow('files.changed'));
+    if (dest.exists) dest.delete();
+    out.move(dest);
+    try {
+      if (current.uri !== remote.filename || current.size !== remote.size) {
+        const updated: Book = { ...current, uri: remote.filename, size: remote.size };
+        await docStore.writeBatch([{ collection: COLL.books, doc: updated }]);
+      }
+    } catch (error) {
+      if (dest.exists) dest.delete();
+      throw error;
+    }
+    events.emit('book:file-changed', { bookId: book.id });
+  } catch (error) {
+    if (stalled) throw new Error(tNow('files.stalled'));
+    throw error;
   } finally {
+    clearTimeout(timer);
     setBusy(book.id, null);
+    try {
+      const temp = new File(dir, tempName);
+      if (temp.exists) temp.delete();
+    } catch (error) { logFailure('limpeza do download')(error); }
   }
 }
 

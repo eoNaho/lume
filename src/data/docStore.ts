@@ -68,6 +68,12 @@ class DocStore {
   private snaps = new Map<string, readonly unknown[]>();
   private listeners = new Map<string, Set<Listener>>();
   private anyListeners = new Set<Listener>();
+  private pendingDeletes = new Set<string>();
+
+  isDeleting(collection: string, id: string) {
+    return this.pendingDeletes.has(collection + '/' + id);
+  }
+
   /** Última data conhecida de cada documento. Garante que uma edição local sempre seja mais nova que a já vista. */
   private stamps = new Map<string, number>();
 
@@ -154,7 +160,10 @@ class DocStore {
       json: 'doc' in write ? JSON.stringify(write.doc) : '{}',
     }));
     // Reserva as versões antes do await para uma gravação concorrente sempre ganhar uma data maior.
-    for (const row of rows) this.stamps.set(row.key, row.updatedAt);
+    for (const row of rows) {
+      this.stamps.set(row.key, row.updatedAt);
+      if (row.deleted) this.pendingDeletes.add(row.key);
+    }
     try {
       await this.db.runAsync(
         WRITE_LOCAL_BATCH,
@@ -167,6 +176,8 @@ class DocStore {
         else this.stamps.set(row.key, row.previous);
       }
       throw error;
+    } finally {
+      for (const row of rows) if (row.deleted) this.pendingDeletes.delete(row.key);
     }
     const touched = new Set<string>();
     for (const { key, id, write, collection, updatedAt } of rows) {
