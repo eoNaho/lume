@@ -3,7 +3,7 @@
     "name": "Lume",
     "slug": "lume",
     "scheme": "lume",
-    "version": "0.2.11",
+    "version": "0.2.12",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -78,7 +78,7 @@
     },
     "android": {
       "package": "app.lume.reader",
-      "versionCode": 22,
+      "versionCode": 23,
       "permissions": [
         "REQUEST_INSTALL_PACKAGES"
       ],

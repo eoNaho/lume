@@ -2,6 +2,16 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.12 · 2026-12-17
+
+### Novidades
+
+- **leitor:** Seleção de texto nativa do Android no EPUB e no TXT, com Grifar e Mais na barra
+
+### Correções
+
+- **leitura-em-voz:** Botão de play só aparece com a barra do leitor
+
 ## 0.2.11 · 2026-12-17
 
 ### Novidades
