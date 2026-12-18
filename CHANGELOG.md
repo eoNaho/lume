@@ -2,6 +2,29 @@
 
 Todas as versões do Lume, da mais nova para a mais antiga. Gerado por `npm run release`.
 
+## 0.2.11 · 2026-12-17
+
+### Novidades
+
+- **organizador:** Reúne edição, coleções, duplicados, pendências e armazenamento
+
+### Correções
+
+- **interface:** Pílula do Segmented não balança mais ao abrir nem ao trocar
+- **interface:** Mantém os botões dos painéis acima do teclado no Android
+- **arquivos:** Confere integridade dos downloads e contabiliza todas as faixas
+- **leitura-em-voz:** Normaliza acentos inválidos em UTF-8
+- **download:** Valida a transferência e preserva edições feitas durante a baixa
+- **biblioteca:** Apaga e restaura livros e progresso em uma única operação
+
+### Desempenho
+
+- **biblioteca:** Indexa ISBN, arquivo e autoria na revisão de duplicados
+
+### Outras mudanças
+
+- **organizador:** Cobre seleção, cancelamento e navegação das cinco seções
+
 ## 0.2.10 · 2026-12-17
 
 ### Novidades
