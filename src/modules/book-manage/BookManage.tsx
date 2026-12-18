@@ -6,7 +6,7 @@ import { useNav, type RouteMap } from '@/core/routes';
 import { Slot } from '@/core/Slot';
 import { docStore } from '@/data/docStore';
 import { useDoc } from '@/data/hooks';
-import { COLL, deleteBook, restoreBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
+import { COLL, deleteBook, setFinished, setRating, updateBookInfo } from '@/domain/actions';
 import { parseTags } from '@/domain/tags';
 import { parseSeriesVolume } from '@/domain/series';
 import { statusOf, type Book } from '@/domain/types';
@@ -66,9 +66,10 @@ export function BookManage({ book }: { book: Book }) {
         text: t('bookManage.deleteConfirm'),
         style: 'destructive',
         onPress: () => {
-          haptic.success();
-          nav.goBack();
           void deleteBook(book).then((deleted) => {
+            if (!deleted.count) return;
+            haptic.success();
+            nav.goBack();
             // o arquivo só some depois do aviso: desfazer precisa dele
             let undone = false;
             setTimeout(() => {
@@ -84,7 +85,9 @@ export function BookManage({ book }: { book: Book }) {
               onPress: () => {
                 undone = true;
                 haptic.success();
-                void restoreBook(deleted).catch(() => toast.show(t('bookManage.restoreFailed')));
+                void deleted.undo().then(({ restored, total }) => {
+                  if (restored !== total) toast.show(t(restored ? 'library.batch.partlyUndone' : 'library.batch.undoConflict'));
+                }).catch(() => toast.show(t('bookManage.restoreFailed')));
               },
             });
           }).catch(() => toast.show(t('bookManage.deleteFailed')));

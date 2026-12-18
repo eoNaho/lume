@@ -1,3 +1,5 @@
+import type { ReadingProgress } from './progress';
+import type { ListeningPosition } from './audiobook';
 import { parseTags } from './tags';
 import { statusOf, type Book, type Bookmark, type Collection, type Note, type ReadingReminder } from './types';
 
@@ -12,6 +14,8 @@ export type BookBatchAction =
 
 export interface BatchSnapshot {
   books: readonly Book[];
+  progress: readonly ReadingProgress[];
+  listening: readonly ListeningPosition[];
   collections: readonly Collection[];
   notes: readonly Note[];
   bookmarks: readonly Bookmark[];
@@ -77,6 +81,11 @@ export function planBookBatch(snapshot: BatchSnapshot, ids: readonly string[], a
     for (const collection of snapshot.collections) {
       const remaining = collection.bookIds.filter((id) => !selected.has(id));
       if (remaining.length !== collection.bookIds.length) editCollection(collection, remaining);
+    }
+    for (const name of ['progress', 'listening'] as const) {
+      for (const doc of snapshot[name]) {
+        if (selected.has(doc.id)) changes.push({ collection: name, before: doc });
+      }
     }
     for (const name of ['notes', 'bookmarks', 'readingReminders'] as const) {
       for (const doc of snapshot[name]) {

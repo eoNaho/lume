@@ -10,7 +10,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   format: 'epub', cover: { bg: '#111111', fg: '#EEEEEE', shape: 'arch' }, addedAt: 1, ...extra,
 });
 const snapshot = (values: Partial<BatchSnapshot> = {}): BatchSnapshot => ({
-  books: [], collections: [], notes: [], bookmarks: [], readingReminders: [], ...values,
+  books: [], progress: [], listening: [], collections: [], notes: [], bookmarks: [], readingReminders: [], ...values,
 });
 
 test('autor e série em lote podem ser desfeitos sem alterar o volume nem edições posteriores', () => {
@@ -103,4 +103,13 @@ test('um lote persiste 50 documentos e respeita versões mais novas e tombstones
   } finally {
     db.close();
   }
+});
+
+test('exclusão e desfazer incluem as posições de leitura e áudio apenas dos selecionados', () => {
+  const progress = { id: 'a', read: 7, lastReadAt: 1 };
+  const listening = { id: 'a', track: 1, position: 22, updatedAt: 1 };
+  const plan = planBookBatch(snapshot({ books: [book('a'), book('b')], progress: [progress, { ...progress, id: 'b' }], listening: [listening] }), ['a'], { kind: 'delete' }, 2);
+  assert.deepEqual(plan.changes.map(c => c.before), [book('a'), progress, listening]);
+  const undo = planBookBatchUndo(snapshot({ listening: [{ ...listening, position: 30 }] }), plan);
+  assert.deepEqual(undo.map(w => w.doc), [book('a'), progress]);
 });

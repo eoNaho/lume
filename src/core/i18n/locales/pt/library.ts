@@ -72,7 +72,7 @@ export const libraryPt = {
   'library.batch.queueHint': 'A fila aceita livros que você ainda não começou.',
   'library.batch.addQueue': 'Adicionar à fila',
   'library.batch.removeQueue': 'Remover da fila',
-  'library.batch.deleteWarning': 'Os livros saem da estante e das coleções. Os arquivos deste aparelho também serão apagados. Você pode desfazer logo depois.',
+  'library.batch.deleteWarning': 'Os livros saem da estante e das coleções. Os arquivos deste aparelho também serão apagados. Você pode desfazer logo depois. Notas, marcadores, lembretes e progresso também serão apagados.',
   'library.batch.deleteSelected': 'Apagar livros selecionados',
   'library.batch.addToCollection': 'Adicionar à coleção',
   'library.batch.removeFromCollection': 'Remover da coleção',

@@ -72,7 +72,7 @@ export const libraryEn: LocaleDict = {
   'library.batch.queueHint': 'The queue takes books you have not started yet.',
   'library.batch.addQueue': 'Add to queue',
   'library.batch.removeQueue': 'Remove from queue',
-  'library.batch.deleteWarning': 'The books leave your shelf and collections. The files on this device are deleted too. You can undo right after.',
+  'library.batch.deleteWarning': 'The books leave your shelf and collections. The files on this device are deleted too. You can undo right after. Notes, bookmarks, reminders and progress will also be deleted.',
   'library.batch.deleteSelected': 'Delete selected books',
   'library.batch.addToCollection': 'Add to collection',
   'library.batch.removeFromCollection': 'Remove from collection',

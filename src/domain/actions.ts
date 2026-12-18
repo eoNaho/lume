@@ -75,6 +75,8 @@ const currentBooks = () => mergeProgress(docStore.snapshot<Book>(COLL.books), do
 
 const batchSnapshot = (): BatchSnapshot => ({
   books: currentBooks(),
+  progress: docStore.snapshot<ReadingProgress>(COLL.progress),
+  listening: docStore.snapshot<ListeningPosition>(COLL.listening),
   collections: docStore.snapshot<Collection>(COLL.collections),
   notes: docStore.snapshot<Note>(COLL.notes),
   bookmarks: docStore.snapshot<Bookmark>(COLL.bookmarks),
@@ -363,43 +365,9 @@ export function updateBookInfo(book: Book, info: Partial<BookInfo>) {
   return docStore.put(COLL.books, next);
 }
 
-/** O que `deleteBook` apagou, para `restoreBook` devolver. */
-export interface DeletedBook {
-  book: Book;
-  notes: Note[];
-  bookmarks: Bookmark[];
-  collectionIds: string[];
-  reminder?: ReadingReminder;
-  progress?: ReadingProgress;
-}
-
-/** Apaga o livro, as notas dele e tira o livro das coleções. As horas lidas (sessões) ficam nas estatísticas. */
-export async function deleteBook(book: Book): Promise<DeletedBook> {
-  const notes = docStore.snapshot<Note>(COLL.notes).filter((n) => n.bookId === book.id);
-  const cols = docStore.snapshot<Collection>(COLL.collections).filter((col) => col.bookIds.includes(book.id));
-  const bookmarks = docStore.snapshot<Bookmark>(COLL.bookmarks).filter((m) => m.bookId === book.id);
-  const reminder = docStore.get<ReadingReminder>(COLL.readingReminders, book.id);
-  const progress = docStore.get<ReadingProgress>(COLL.progress, book.id);
-  for (const n of notes) await docStore.remove(COLL.notes, n.id);
-  for (const m of bookmarks) await docStore.remove(COLL.bookmarks, m.id);
-  if (reminder) await removeReadingReminder(book.id);
-  for (const col of cols) await setBookInCollection(col, book.id, false);
-  if (progress) await docStore.remove(COLL.progress, book.id);
-  await docStore.remove(COLL.books, book.id);
-  return { book, notes, bookmarks, reminder, progress, collectionIds: cols.map((col) => col.id) };
-}
-
-/** Desfaz `deleteBook`: o livro, as notas, os marcadores e as coleções voltam como estavam. */
-export async function restoreBook(d: DeletedBook) {
-  await docStore.put(COLL.books, d.book);
-  for (const n of d.notes) await docStore.put(COLL.notes, n);
-  for (const m of d.bookmarks) await docStore.put(COLL.bookmarks, m);
-  if (d.reminder) await docStore.put(COLL.readingReminders, d.reminder);
-  if (d.progress) await docStore.put(COLL.progress, d.progress);
-  for (const id of d.collectionIds) {
-    const col = docStore.get<Collection>(COLL.collections, id);
-    if (col) await setBookInCollection(col, d.book.id, true);
-  }
+// A exclusão individual usa a mesma gravação atômica e o mesmo desfazer do lote.
+export function deleteBook(book: Book) {
+  return applyToMany([book.id], { kind: 'delete' });
 }
 
 // ---------- marcadores ----------

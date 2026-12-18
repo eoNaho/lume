@@ -5,7 +5,7 @@ export const bookManageEn: LocaleDict = {
   'bookManage.backToShelf': 'Back to the shelf',
   'bookManage.gone': 'This book is no longer on your shelf.',
   'bookManage.deleteTitle': ({ title }) => `Delete "${title}"?`,
-  'bookManage.deleteMessage': 'The book leaves your shelf and collections. Its notes, reminder and the file on this device are removed too. You can undo right after.',
+  'bookManage.deleteMessage': 'The book leaves your shelf and collections. Its notes, reminder and the file on this device are removed too. You can undo right after. This also deletes progress and bookmarks.',
   'bookManage.deleteConfirm': 'Delete',
   'bookManage.deleted': ({ title }) => `"${title}" deleted`,
   'bookManage.restoreFailed': 'Could not restore the book.',

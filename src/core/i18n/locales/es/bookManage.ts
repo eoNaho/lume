@@ -5,7 +5,7 @@ export const bookManageEs: LocaleDict = {
   'bookManage.backToShelf': 'Volver a la estantería',
   'bookManage.gone': 'Este libro ya no está en la estantería.',
   'bookManage.deleteTitle': ({ title }) => `¿Eliminar "${title}"?`,
-  'bookManage.deleteMessage': 'El libro sale de la estantería y de las colecciones. Sus notas, el recordatorio y el archivo de este dispositivo también se eliminan. Puedes deshacer justo después.',
+  'bookManage.deleteMessage': 'El libro sale de la estantería y de las colecciones. Sus notas, el recordatorio y el archivo de este dispositivo también se eliminan. Puedes deshacer justo después. También se eliminan el progreso y los marcadores.',
   'bookManage.deleteConfirm': 'Eliminar',
   'bookManage.deleted': ({ title }) => `"${title}" eliminado`,
   'bookManage.restoreFailed': 'No se pudo restaurar el libro.',

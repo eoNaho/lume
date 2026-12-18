@@ -5,7 +5,7 @@ export const bookManagePt = {
   'bookManage.backToShelf': 'Voltar à estante',
   'bookManage.gone': 'Este livro saiu da estante.',
   'bookManage.deleteTitle': ({ title }) => `Apagar "${title}"?`,
-  'bookManage.deleteMessage': 'O livro sai da estante e das coleções. As notas, o lembrete e o arquivo deste aparelho também são removidos. Dá para desfazer logo depois.',
+  'bookManage.deleteMessage': 'O livro sai da estante e das coleções. As notas, o lembrete e o arquivo deste aparelho também são removidos. Dá para desfazer logo depois. Isso também apaga o progresso e os marcadores.',
   'bookManage.deleteConfirm': 'Apagar',
   'bookManage.deleted': ({ title }) => `"${title}" apagado`,
   'bookManage.restoreFailed': 'Não foi possível restaurar o livro.',

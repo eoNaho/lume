@@ -72,7 +72,7 @@ export const libraryEs: LocaleDict = {
   'library.batch.queueHint': 'La cola acepta libros que todavía no has empezado.',
   'library.batch.addQueue': 'Añadir a la cola',
   'library.batch.removeQueue': 'Quitar de la cola',
-  'library.batch.deleteWarning': 'Los libros salen de la estantería y de las colecciones. Los archivos de este dispositivo también se borran. Puedes deshacer justo después.',
+  'library.batch.deleteWarning': 'Los libros salen de la estantería y de las colecciones. Los archivos de este dispositivo también se borran. Puedes deshacer justo después. También se eliminarán las notas, los marcadores, los recordatorios y el progreso.',
   'library.batch.deleteSelected': 'Eliminar libros seleccionados',
   'library.batch.addToCollection': 'Añadir a la colección',
   'library.batch.removeFromCollection': 'Quitar de la colección',
