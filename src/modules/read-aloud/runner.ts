@@ -24,8 +24,8 @@ function clearAudio() {
 }
 
 /**
- * Com a tela apagada o Android pode suspender o app e a voz para. Um áudio mudo em loop, com a tela de bloqueio ativa,
- * mantém o serviço de mídia (em primeiro plano) vivo até a leitura acabar.
+ * Com a tela apagada o Android pode suspender o app e a voz para. Um Ã¡udio mudo em loop, com a tela de bloqueio ativa,
+ * mantÃ©m o serviÃ§o de mÃ­dia (em primeiro plano) vivo atÃ© a leitura acabar.
  */
 let keepAlive: AudioPlayer | null = null;
 let keepFile: File | null = null;
@@ -55,9 +55,9 @@ function stopKeepAlive() {
   if (p) {
     try { p.setActiveForLockScreen(false); } catch (e) { logFailure('leitura em voz alta: tela de bloqueio')(e); }
     p.remove();
-    void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(logFailure('leitura em voz alta: restaurar modo de áudio'));
+    void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(logFailure('leitura em voz alta: restaurar modo de Ã¡udio'));
   }
-  try { if (keepFile?.exists) keepFile.delete(); } catch (e) { logFailure('limpar áudio mudo')(e); }
+  try { if (keepFile?.exists) keepFile.delete(); } catch (e) { logFailure('limpar Ã¡udio mudo')(e); }
   keepFile = null;
 }
 
