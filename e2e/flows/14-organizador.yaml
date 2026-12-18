@@ -1,0 +1,26 @@
+# Usa o EPUB do fluxo 02 e fecha a confirmação sem remover o livro.
+appId: app.lume.reader
+---
+- launchApp
+- tapOn: "Estante|Library|Estantería"
+- tapOn: "Organizar|Organize"
+- tapOn: "Buscar na estante|Search your shelf|Buscar en la estantería"
+- inputText: "Lume E2E EPUB"
+- hideKeyboard
+- tapOn: "Lume E2E EPUB.*"
+- tapOn: "Editar seleção|Edit selection|Editar selección"
+- scrollUntilVisible:
+    element:
+      text: "Apagar livros|Delete books|Eliminar libros"
+    direction: DOWN
+- tapOn: "Apagar livros|Delete books|Eliminar libros"
+- assertVisible: "Apagar livros selecionados|Delete selected books|Eliminar libros seleccionados"
+- back
+- back
+- tapOn: "Coleções|Collections|Colecciones"
+- assertVisible: "Nova coleção|New collection|Nueva colección"
+- tapOn: "Duplicados|Duplicates"
+- tapOn: "Pendências|To review|Pendientes"
+- tapOn: "Armazenamento|Storage|Almacenamiento"
+- assertVisible: "Verificar arquivos|Check files|Comprobar archivos"
+- back

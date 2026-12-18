@@ -29,13 +29,14 @@ Downloads do aparelho e roda os fluxos.
 | `11-tema-e-backup` | alterna o tema e restaura uma coleção de um backup de teste |
 | `12-busca-e-menu` | abre o menu Mais da Estante e a busca da biblioteca, com filtro de formato |
 | `13-ajustes-e-inicio` | grupos dos Ajustes, personalizar o Início e editar metas nas Estatísticas |
+| `14-organizador` | busca e seleção, cancelamento da exclusão e acesso às cinco seções |
 
 Os textos procurados aceitam português, inglês e espanhol, então o idioma do aparelho não importa.
 Se mudar um texto de botão em `src/core/i18n`, atualize o fluxo correspondente.
 
 Na CI: **Actions → E2E → Run workflow** (manual; compila o APK e roda num emulador).
 
-Os fluxos 08 e 09 usam o EPUB importado pelo fluxo 02; execute o conjunto completo antes de executá-los isoladamente.
+Os fluxos 08, 09 e 14 usam o EPUB importado pelo fluxo 02; execute o conjunto completo antes de executá-los isoladamente.
 O fluxo 01 apaga os dados do app; use um aparelho ou emulador dedicado a testes.
 
 Ainda sem fluxo: exportação pelo compartilhamento do Android, sincronização entre dois aparelhos, seleção de texto (dicionário, grifo), voz alta e controles do audiolivro na tela de bloqueio,
