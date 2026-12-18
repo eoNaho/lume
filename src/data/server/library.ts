@@ -1,3 +1,5 @@
+import { events } from '@/core/events';
+import { tNow } from '@/core/i18n';
 import { File } from 'expo-file-system';
 import { COLL } from '@/domain/actions';
 import type { Book, BookFormat } from '@/domain/types';
@@ -204,7 +206,7 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
   if (!token) throw new Error('Entre no servidor para baixar livros.');
   if (outer?.aborted) throw new Error('Download cancelado.');
   const existing = localBookOf(entry.id);
-  if (existing && hasLocalFile(existing)) return existing;
+  if (existing && hasLocalFile(existing) && localFileOf(existing).size > 0) return existing;
   const key = libraryKey(entry.id);
   const dir = booksDir();
   const tempName = `${entry.id}.download`;
@@ -247,7 +249,6 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
     }
     if (!file) throw new Error('Download interrompido.');
     onSaving?.();
-    setBusy(key, null);
     if (file.size !== entry.size || (await file.digest('SHA-256')) !== entry.sha256) {
       throw new Error('O arquivo não veio completo. Atualize o catálogo e tente de novo.');
     }
@@ -256,7 +257,10 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
     const thumb = meta?.thumb ?? (entry.hasCover && !existing ? await coverThumb(entry.id) : undefined);
     if (useServer.getState().token !== token) throw new Error('A sessão mudou. Tente baixar de novo.');
 
+    if (outer?.aborted) throw new Error('Download cancelado.');
     const current = localBookOf(entry.id);
+    if ((existing && (!current || current.id !== existing.id || current.uri !== existing.uri))
+      || docStore.isDeleting(COLL.books, current?.id ?? `bk_${entry.id}`)) throw new Error(tNow('files.changed'));
     const [bg, fg] = COVERS[hash(entry.id) % COVERS.length];
     const book: Book = current ?? {
       id: `bk_${entry.id}`,
@@ -276,8 +280,17 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
       addedAt: Date.now(),
     };
     const dest = localFileOf(book);
-    if (!dest.exists) file.moveSync(dest);
-    if (!current) await docStore.put(COLL.books, book);
+    if (!current && docStore.get(COLL.books, book.id)) throw new Error(tNow('files.changed'));
+    if (dest.exists && dest.size > 0) {
+      if (!current && await dest.digest('SHA-256') !== entry.sha256) throw new Error(tNow('files.changed'));
+      if (!current && (docStore.get(COLL.books, book.id) || docStore.isDeleting(COLL.books, book.id)
+        || useServer.getState().token !== token || outer?.aborted)) throw new Error(tNow('files.changed'));
+    } else {
+      if (dest.exists) dest.delete();
+      file.moveSync(dest);
+    }
+    if (!current) await docStore.writeBatch([{ collection: COLL.books, doc: book }]);
+    events.emit('book:file-changed', { bookId: book.id });
     return localBookOf(entry.id) ?? book;
   } finally {
     // move atualiza a URI do objeto File, então confira sempre o caminho temporário original.
@@ -289,7 +302,10 @@ async function saveLibraryBook(entry: LibraryBook, token: string | null, onSavin
 /** Baixa de novo o arquivo de um livro que já está na estante e tem `libraryId` (outro aparelho, ou espaço liberado). */
 export async function downloadCatalogBook(book: Book): Promise<Book> {
   if (!book.libraryId) throw new Error('Este livro não está no catálogo do servidor.');
-  return downloadFromLibrary(await fetchLibraryBook(book.libraryId));
+  const token = useServer.getState().token;
+  const entry = await fetchLibraryBook(book.libraryId);
+  if (token !== useServer.getState().token || localBookOf(entry.id)?.id !== book.id) throw new Error(tNow('files.changed'));
+  return downloadFromLibrary(entry);
 }
 
 /**

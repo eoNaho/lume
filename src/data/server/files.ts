@@ -95,6 +95,23 @@ export function localFileOf(book: Book): File {
   return new File(booksDir(), `${book.id}.${ext}`);
 }
 
+export function bookFiles(book: Book): File[] {
+  return book.audio && book.audio.tracks.length > 1
+    ? book.audio.tracks.map((_, index) => audioTrackFile(book, index)) : [localFileOf(book)];
+}
+
+export function fileInventory(book: Book) {
+  const files = bookFiles(book);
+  let total = 0;
+  let missing = false;
+  for (const file of files) {
+    const size = file.exists ? file.size : 0;
+    if (!size) missing = true;
+    total += size;
+  }
+  return { files, total, missing: missing && !!(book.uri || book.audio?.tracks.length) };
+}
+
 export const hasLocalFile = (book: Book) => !!localFileOf(book)?.exists;
 
 
@@ -483,14 +500,14 @@ export async function downloadBook(book: Book) {
     resetTimeout();
     const out = await task.downloadAsync();
     clearTimeout(timer);
-    if (!out || !out.size || out.size !== remote.size) throw new Error(tNow('files.incomplete'));
+    if (!out || !out.size || out.size !== remote.size || await out.digest('SHA-256') !== remote.sha256) throw new Error(tNow('files.incomplete'));
     const current = docStore.get<Book>(COLL.books, book.id);
     const session = useServer.getState();
     if (!current || docStore.isDeleting(COLL.books, book.id) || current.uri !== book.uri || current.format !== book.format
       || session.token !== token || session.url !== url || useRemoteFiles.getState().files[book.id]?.sha256 !== remote.sha256
       || (dest.exists && dest.size > 0) || (hasLocalFile(current) && localFileOf(current).size > 0)) throw new Error(tNow('files.changed'));
     if (dest.exists) dest.delete();
-    out.move(dest);
+    out.moveSync(dest);
     try {
       if (current.uri !== remote.filename || current.size !== remote.size) {
         const updated: Book = { ...current, uri: remote.filename, size: remote.size };
@@ -608,8 +625,7 @@ export async function convertCbrOnServer(book: Book): Promise<void> {
 
 /** Remove só a cópia deste aparelho (o servidor continua com o arquivo). */
 export function removeLocalFile(book: Book) {
-  const tracks = book.audio?.tracks.length ?? 0;
-  const files = tracks > 1 ? book.audio!.tracks.map((_, i) => audioTrackFile(book, i)) : [localFileOf(book)];
+  const files = bookFiles(book);
   let removed = false;
   for (const f of files) {
     if (f?.exists) {
