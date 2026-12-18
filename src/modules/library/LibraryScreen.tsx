@@ -1,14 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Slot } from '@/core/Slot';
 import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
-import { useDocs } from '@/data/hooks';
-import { docStore } from '@/data/docStore';
-import { removeLocalFile } from '@/data/server/files';
-import { applyToMany, COLL } from '@/domain/actions';
-import type { BookBatchAction } from '@/domain/bookBatch';
 import { libraryGenreShelves } from '@/domain/libraryShelves';
 import { seriesGroups, seriesKey, volumeOf } from '@/domain/series';
 import { progressOf, statusOf, type Book } from '@/domain/types';
@@ -24,12 +19,11 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { PressableScale } from '@/ui/Pressable';
 import { drop, growX, stagger } from '@/ui/motion';
-import { toast } from '@/ui/Toast';
 import { buildBookSpineSpec } from '@/visual-engine/generators/seed';
 import { BookSpine } from '@/visual-engine/renderers/BookSpine';
 import { ShelfLedge } from '@/visual-engine/renderers/ShelfLedge';
 import { toVisualBook } from '@/visual-engine/types';
-import { BatchEditSheet } from './BatchEditSheet';
+import { BatchEditor } from './BatchEditSheet';
 import { useBooks } from '@/domain/books';
 
 const COVER_W = 74;
@@ -58,8 +52,6 @@ export function LibraryScreen() {
   const [editing, setEditing] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [applying, setApplying] = useState(false);
-  const batchLock = useRef(false);
   const selecting = selection !== null;
   const selected = books.filter((book) => selection?.has(book.id));
 
@@ -98,46 +90,6 @@ export function LibraryScreen() {
     setSelection(null);
     nav.navigate('BookOptions', { bookId: id });
   };
-  const runBatch = async (action: BookBatchAction) => {
-    if (batchLock.current || !selected.length) return;
-    batchLock.current = true;
-    setApplying(true);
-    try {
-      const result = await applyToMany(selected.map(({ id }) => id), action);
-      if (!result.count) {
-        toast.show(t('library.batch.noChange'));
-        setEditing(false);
-        return;
-      }
-      setEditing(false);
-      setSelection(null);
-      let undoing = false;
-      for (const [index, book] of result.deletedBooks.entries()) {
-        setTimeout(() => {
-          if (undoing || docStore.get<Book>(COLL.books, book.id)) return;
-          try { removeLocalFile(book); } catch (error) { console.warn('Não foi possível limpar o arquivo', book.id, error); }
-        }, 5500 + index * 16);
-      }
-      toast.show(t(action.kind === 'delete' ? 'library.batch.deleted' : 'library.batch.changed', { n: result.count }), {
-        label: t('library.batch.undo'),
-        onPress: () => {
-          undoing = true;
-          void result.undo().then(({ restored, total }) => {
-            toast.show(restored === total ? t('library.batch.undone')
-              : restored ? t('library.batch.partlyUndone')
-              : t('library.batch.undoConflict'));
-          }).catch(() => toast.show(t('library.batch.undoFailed')));
-        },
-      });
-    } catch (error) {
-      setEditing(false);
-      toast.show(error instanceof Error ? error.message : t('library.batch.failed'));
-    } finally {
-      batchLock.current = false;
-      setApplying(false);
-    }
-  };
-
   return (
     <Screen tabBar glow="right" scroll={false}>
       {selecting ? (
@@ -180,7 +132,10 @@ export function LibraryScreen() {
                 <IconButton icon="more" label={t('library.more')} onPress={() => setMoreOpen(true)} />
               </View>
             </View>
-            <Text variant="small" color="dim" weight={600}>{t('library.shelfCount', { n: books.length })}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text variant="small" color="dim" weight={600} style={{ flex: 1 }}>{t('library.shelfCount', { n: books.length })}</Text>
+              <Slot name="library.organize" />
+            </View>
           </View>
         ) : null}
 
@@ -341,11 +296,11 @@ export function LibraryScreen() {
           </View>
         )}
       />
-      {editing ? <BatchEditSheet count={selected.length} busy={applying} onClose={() => setEditing(false)} onApply={(action) => void runBatch(action)} /> : null}
+      {editing ? <BatchEditor selected={selected} onClose={() => setEditing(false)} onDone={() => { setEditing(false); setSelection(null); }} /> : null}
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('library.more')}>
-        <IconButtonLayout.Provider value="row">
+        <IconButtonLayout.Provider value={() => setMoreOpen(false)}>
           {/* tocar numa ação leva a outra tela; fecha o menu antes para não ficar aberto ao voltar */}
-          <View style={{ gap: 8 }} onTouchEnd={() => setTimeout(() => setMoreOpen(false), 250)}>
+          <View style={{ gap: 8 }}>
             <Slot name="library.actions" />
           </View>
         </IconButtonLayout.Provider>

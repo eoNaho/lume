@@ -5,11 +5,9 @@ import { useLocale, useT } from '@/core/i18n';
 import { useNav } from '@/core/routes';
 import { Slot } from '@/core/Slot';
 import { events } from '@/core/events';
-import { findDuplicate } from '@/data/books/duplicates';
-import { normalizeIsbn } from '@/data/books/isbn';
-import { docStore } from '@/data/docStore';
+import { findReviewDuplicates } from '@/domain/libraryReview';
 import { useDocs } from '@/data/hooks';
-import { booksDir, localFileOf, useRemoteFiles } from '@/data/server/files';
+import { booksDir, fileInventory, useRemoteFiles } from '@/data/server/files';
 import { COLL } from '@/domain/actions';
 import type { Book, Collection } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
@@ -27,31 +25,27 @@ declare module '@/core/routes' {
 
 declare module '@/core/module' {
   interface SlotPropsMap {
+    'organizer.storage': Record<string, never>;
     'diagnostics.index': Record<string, never>;
   }
 }
 
-function inventory(books: readonly Book[], collections: readonly Collection[]) {
+function inventory(books: readonly Book[], collections: readonly Collection[], review = false) {
   const paths = new Set<string>();
   const bytes = new Map<string, number>();
   const missing: Book[] = [];
-  const duplicates: Book[] = [];
-  const seen: Book[] = [];
-  const editions = new Set<string>();
+  const duplicates = review ? findReviewDuplicates(books) : [];
+  const ids = new Set(books.map(book => book.id));
   for (const book of books) {
-    const file = localFileOf(book);
-    paths.add(file.uri);
-    if (file.exists && file.size > 0) bytes.set(book.id, file.size);
-    else missing.push(book);
-    const isbn = normalizeIsbn(book.isbn ?? '');
-    if ((isbn && editions.has(isbn)) || (book.uri && findDuplicate(seen, book.uri, book.size))) duplicates.push(book);
-    if (isbn) editions.add(isbn);
-    seen.push(book);
+    const info = fileInventory(book);
+    for (const file of info.files) paths.add(file.uri);
+    if (info.total) bytes.set(book.id, info.total);
+    if (info.missing) missing.push(book);
   }
   const orphans = booksDir().list().filter((item): item is File => item instanceof File
     && /^bk[_-][\w-]+\.(epub|pdf|cbz|cbr|txt)$/i.test(item.name) && !paths.has(item.uri));
   const orphanLinks = collections.reduce((sum, collection) =>
-    sum + collection.bookIds.filter((id) => !books.some((book) => book.id === id)).length, 0);
+    sum + collection.bookIds.filter((id) => !ids.has(id)).length, 0);
   return { missing, orphans, duplicates, bytes, orphanLinks };
 }
 
@@ -67,6 +61,18 @@ export function LibraryDiagnosticsSection() {
 
 export function DiagnosticsScreen() {
   const t = useT();
+  const nav = useNav();
+  return <Screen contentStyle={{ gap: 14 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
+      <Text variant="title" style={{ flex: 1 }}>{t('diagnostics.title')}</Text>
+    </View>
+    <StoragePanel showDuplicates />
+  </Screen>;
+}
+
+export function StoragePanel({ showDuplicates = false }: { showDuplicates?: boolean }) {
+  const t = useT();
   const locale = useLocale();
   const nav = useNav();
   const { c } = useTheme();
@@ -79,12 +85,12 @@ export function DiagnosticsScreen() {
   const [cache, setCache] = useState(0);
   const scan = useCallback(() => {
     try {
-      setData(inventory(books, collections));
+      setData(inventory(books, collections, showDuplicates));
       setCache(cacheBytes());
     } catch {
       setMessage(t('diagnostics.scanFailed'));
     }
-  }, [books, collections, t]);
+  }, [books, collections, t, showDuplicates]);
 
   useEffect(() => {
     scan();
@@ -121,11 +127,7 @@ export function DiagnosticsScreen() {
 
   const card = { borderRadius: 18, padding: 14, gap: 8, backgroundColor: c.surface2 };
   return (
-    <Screen contentStyle={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <IconButton icon="back" label={t('common.back')} onPress={() => nav.goBack()} />
-        <Text variant="title" style={{ flex: 1 }}>{t('diagnostics.title')}</Text>
-      </View>
+    <View style={{ gap: 14 }}>
       <Button label={t('diagnostics.scan')} onPress={() => { setMessage(''); scan(); }} />
       {message ? <Text variant="small" accessibilityLiveRegion="polite">{message}</Text> : null}
       {data ? <>
@@ -138,11 +140,10 @@ export function DiagnosticsScreen() {
           {data.missing.some((book) => remote[book.id] || book.libraryId)
             ? <Text variant="small" color="dim">{t('diagnostics.serverCopies')}</Text> : null}
         </View>
-        <View style={card}>
+        {showDuplicates ? <View style={card}>
           <Text variant="title">{t('diagnostics.duplicatesTitle', { n: data.duplicates.length })}</Text>
-          {data.duplicates.map((book) => <Button key={book.id} variant="ghost" label={book.title}
-            onPress={() => nav.navigate('BookDetail', { bookId: book.id })} />)}
-        </View>
+          {data.duplicates.length ? <Button label={t('organizer.duplicates')} onPress={() => nav.navigate('Organizer', { section: 'duplicates' })} /> : null}
+        </View> : null}
         <View style={card}>
           <Text variant="title">{t('diagnostics.orphansTitle', { n: data.orphans.length })}</Text>
           {data.orphans.map((file) => <Text key={file.uri} variant="small">{file.name} · {formatSize(file.size, locale)}</Text>)}
@@ -169,6 +170,6 @@ export function DiagnosticsScreen() {
         }} /> : null}
       </View>
       <View style={card}><Slot name="diagnostics.index" /></View>
-    </Screen>
+    </View>
   );
 }

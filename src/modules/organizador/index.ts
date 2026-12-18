@@ -7,7 +7,7 @@ import { OrganizerEntry, OrganizerScreen } from './OrganizadorScreen';
 export default defineModule({
   id: 'organizador',
   dependsOn: ['library', 'collections', 'libraryDiagnostics'],
-  collections: ['books'],
+  collections: ['books', 'progress', 'collections'],
   screens: [{ name: 'Organizer', component: OrganizerScreen }],
-  slots: [{ slot: 'library.actions', order: 20, component: OrganizerEntry }],
+  slots: [{ slot: 'library.organize', order: 20, component: OrganizerEntry }],
 });

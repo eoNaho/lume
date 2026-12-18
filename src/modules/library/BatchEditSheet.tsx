@@ -1,20 +1,25 @@
-import { useMemo, useState } from 'react';
+import { logFailure } from '@/core/diagnostics';
+import { docStore } from '@/data/docStore';
+import { removeLocalFile } from '@/data/server/files';
+import { toast } from '@/ui/Toast';
+import { useMemo, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useLocale, useT } from '@/core/i18n';
 import { useDocs } from '@/data/hooks';
-import { COLL } from '@/domain/actions';
+import { applyToMany, COLL } from '@/domain/actions';
 import type { BookBatchAction } from '@/domain/bookBatch';
 import { collectionPath } from '@/domain/collections';
 import { parseTags } from '@/domain/tags';
-import type { Collection } from '@/domain/types';
+import type { Book, Collection } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 import { Button } from '@/ui/Button';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 type Step = 'actions' | BookBatchAction['kind'];
-export function BatchEditSheet({ count, busy, onClose, onApply }: {
+export function BatchEditSheet({ count, busy, onClose, onApply, removal }: {
   count: number;
+  removal?: Book;
   busy: boolean;
   onClose: () => void;
   onApply: (action: BookBatchAction) => void;
@@ -23,7 +28,7 @@ export function BatchEditSheet({ count, busy, onClose, onApply }: {
   const t = useT();
   const locale = useLocale();
   const all = useDocs<Collection>(COLL.collections);
-  const [step, setStep] = useState<Step>('actions');
+  const [step, setStep] = useState<Step>(removal ? 'delete' : 'actions');
   const [input, setInput] = useState('');
   const folders = useMemo(() => {
     const map = new Map(all.map((col) => [col.id, col]));
@@ -33,7 +38,7 @@ export function BatchEditSheet({ count, busy, onClose, onApply }: {
   const [folderId, setFolderId] = useState<string>();
   const closeOrBack = () => {
     if (busy) return;
-    if (step === 'actions') onClose();
+    if (removal || step === 'actions') onClose();
     else { setInput(''); setFolderId(undefined); setStep('actions'); }
   };
   const actionButton = (label: string, action: BookBatchAction, disabled = false) => (
@@ -93,8 +98,13 @@ export function BatchEditSheet({ count, busy, onClose, onApply }: {
         ) : null}
         {step === 'delete' ? (
           <>
-            <Text variant="body">{t('library.batch.deleteWarning')}</Text>
-            <Button label={t('library.batch.deleteSelected')} variant="accent" onPress={busy ? undefined : () => onApply({ kind: 'delete' })} />
+            {removal ? <>
+              <Text weight={700}>{removal.title} · {removal.author}</Text>
+              <Text>{removal.uri ?? removal.isbn} · {removal.format.toUpperCase()}</Text>
+              <Text>{t('organizer.bookInfo', { pages: removal.pages, read: removal.read })}</Text>
+            </> : null}
+            <Text variant="body">{t(removal ? 'bookManage.deleteMessage' : 'library.batch.deleteWarning')}</Text>
+            <Button label={t(removal ? 'organizer.removeCopy' : 'library.batch.deleteSelected')} variant="accent" onPress={busy ? undefined : () => onApply({ kind: 'delete' })} />
           </>
         ) : null}
       </ScrollView>
@@ -104,7 +114,61 @@ export function BatchEditSheet({ count, busy, onClose, onApply }: {
           {actionButton(t('library.batch.removeFromCollection'), { kind: 'collection', id: folderId, include: false })}
         </View>
       ) : null}
-      <Button label={t(step === 'actions' ? 'common.close' : 'library.batch.backToActions')} variant="ghost" onPress={busy ? undefined : closeOrBack} />
+      <Button label={t(removal ? 'common.cancel' : step === 'actions' ? 'common.close' : 'library.batch.backToActions')} variant="ghost" onPress={busy ? undefined : closeOrBack} />
     </Sheet>
   );
+}
+
+type EditorProps = { removeCopy?: boolean; selected: Book[]; onClose: () => void; onDone: () => void };
+declare module '@/core/module' {
+  interface SlotPropsMap {
+    'organizer.batch': EditorProps;
+    'library.organize': Record<string, never>;
+  }
+}
+
+export function BatchEditor({ removeCopy, selected, onClose, onDone }: EditorProps) {
+  const t = useT();
+  const [applying, setApplying] = useState(false);
+  const batchLock = useRef(false);
+  const runBatch = async (action: BookBatchAction) => {
+    if (batchLock.current || !selected.length) return;
+    batchLock.current = true;
+    setApplying(true);
+    try {
+      const result = await applyToMany(selected.map(({ id }) => id), action);
+      if (!result.count) {
+        toast.show(t('library.batch.noChange'));
+        onClose();
+        return;
+      }
+      onDone();
+      let undoing = false;
+      for (const [index, book] of result.deletedBooks.entries()) {
+        setTimeout(() => {
+          if (undoing || docStore.get<Book>(COLL.books, book.id)) return;
+          try { removeLocalFile(book); } catch (error) { logFailure('limpeza do livro')(error); }
+        }, 5500 + index * 16);
+      }
+      toast.show(t(action.kind === 'delete' ? 'library.batch.deleted' : 'library.batch.changed', { n: result.count }), {
+        label: t('library.batch.undo'),
+        onPress: () => {
+          undoing = true;
+          void result.undo().then(({ restored, total }) => {
+            toast.show(restored === total ? t('library.batch.undone')
+              : restored ? t('library.batch.partlyUndone')
+              : t('library.batch.undoConflict'));
+          }).catch(() => toast.show(t('library.batch.undoFailed')));
+        },
+      });
+    } catch (error) {
+      onClose();
+      toast.show(error instanceof Error ? error.message : t('library.batch.failed'));
+    } finally {
+      batchLock.current = false;
+      setApplying(false);
+    }
+  };
+
+  return <BatchEditSheet removal={removeCopy ? selected[0] : undefined} count={selected.length} busy={applying} onClose={onClose} onApply={action => void runBatch(action)} />;
 }

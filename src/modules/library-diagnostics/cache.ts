@@ -14,7 +14,7 @@ function entries(): CacheEntry[] {
   for (const item of Paths.cache.list() as Array<File | Directory>) {
     try {
       const modified = item instanceof File ? item.modificationTime : null;
-      out.push({ item, size: item.size ?? 0, old: modified === null ? true : Date.now() - modified > MIN_AGE_MS });
+      out.push({ item, size: item.size ?? 0, old: modified !== null && Date.now() - modified > MIN_AGE_MS });
     } catch {
       /* sumiu enquanto listava */
     }

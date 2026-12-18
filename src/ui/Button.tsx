@@ -60,7 +60,7 @@ export function Button({ label, onPress, variant = 'surface', size = 'md', icon,
 }
 
 /** Dentro de um menu, o `IconButton` vira uma linha com ícone e texto, em vez de só o ícone. */
-export const IconButtonLayout = createContext<'icon' | 'row'>('icon');
+export const IconButtonLayout = createContext<(() => void) | null>(null);
 
 interface IconButtonProps {
   icon: IconName;
@@ -77,10 +77,11 @@ export function IconButton({ icon, label, onPress, tone = 'surface', size = 44, 
   const { c, accent } = useTheme();
   const bg = tone === 'accent' ? accent : tone === 'surface' ? c.surface2 : 'transparent';
   const fg = color ?? (tone === 'accent' ? c.onAccent : c.text);
-  if (useContext(IconButtonLayout) === 'row') {
+  const closeMenu = useContext(IconButtonLayout);
+  if (closeMenu) {
     return (
       <PressableScale
-        onPress={onPress}
+        onPress={onPress ? () => { closeMenu(); onPress(); } : undefined}
         accessibilityRole="button"
         accessibilityLabel={label}
         disabled={!onPress}
