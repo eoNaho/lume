@@ -53,7 +53,7 @@ export interface SlotPropsMap {
   /** Botões da tela do livro, recolhidos sob "Mais ações". */
   'detail.menu': { book: Book };
   /** Por cima do leitor (folhas e avisos de um módulo). Recebe o livro aberto. */
-  'reader.overlay': { book: Book; tools: ReaderTools | null };
+  'reader.overlay': { book: Book; tools: ReaderTools | null; chromeVisible: boolean };
   'settings.sections': Record<string, never>;
 }
 export type SlotName = keyof SlotPropsMap;

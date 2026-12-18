@@ -305,7 +305,7 @@ function ReaderSession({ bookId, passage }: RouteMap['Reader']) {
         onReminder={() => setEditingReminder(position.current)}
       />
 
-      <Slot name="reader.overlay" props={{ book, tools }} />
+      <Slot name="reader.overlay" props={{ book, tools, chromeVisible: !immersive }} />
       <SettingsSheet open={sheet} bookId={book.id} format={book.format} onClose={() => setSheet(false)} />
       {pendingSelect && !pendingHighlight ? (
         <SelectionSheet

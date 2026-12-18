@@ -30,7 +30,7 @@ const LANGS = [
 const indexOf = <T,>(list: T[], v: T) => Math.max(0, list.indexOf(v));
 
 /** Encaixado em `reader.overlay`: botão e folha de controles da leitura em voz alta. Só aparece se o motor sabe entregar texto. */
-export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | null }) {
+export function ReadAloud({ book, tools, chromeVisible }: { book: Book; tools: ReaderTools | null; chromeVisible: boolean }) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const rate = usePrefs((s) => s.prefs.ttsRate);
@@ -92,14 +92,17 @@ export function ReadAloud({ book, tools }: { book: Book; tools: ReaderTools | nu
 
   return (
     <>
-      <View style={{ position: 'absolute', right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 }}>
-        <IconButton
-          icon={speaking ? 'close' : 'play'}
-          label={t(speaking ? 'readAloud.a11y.active' : 'readAloud.a11y.start')}
-          tone={speaking ? 'accent' : 'surface'}
-          onPress={() => setOpen(true)}
-        />
-      </View>
+      {/* O botão só aparece com a barra do leitor: no modo de leitura ele ficava por cima do texto. */}
+      {chromeVisible ? (
+        <View style={{ position: 'absolute', right: edgePad(insets.right, FLOAT_MARGIN), bottom: insets.bottom + 96 }}>
+          <IconButton
+            icon={speaking ? 'close' : 'play'}
+            label={t(speaking ? 'readAloud.a11y.active' : 'readAloud.a11y.start')}
+            tone={speaking ? 'accent' : 'surface'}
+            onPress={() => setOpen(true)}
+          />
+        </View>
+      ) : null}
 
       <Sheet open={open} onClose={() => setOpen(false)} title={t('readAloud.title')}>
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }}>
