@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import { useT } from '@/core/i18n';
+import { useNativeSelection } from './nativeSelection';
 import type { ReaderEngineProps } from '@/core/module';
 import { estimatePages, parseEpub, spineWeights, type EpubPackage } from '@/data/books/epub';
 import { events } from '@/core/events';
@@ -200,6 +201,12 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
     if (live.current.ready) web.current?.injectJavaScript(syncHighlightsScript(documentId.current, highlights, highlightColors));
   }, [highlights, highlightColors]);
 
+  const selection = useNativeSelection({
+    onSelect,
+    onHighlight,
+    page: () => (loaded ? pageAt(loaded, live.current.place.index, live.current.place.position.ratio) : 0),
+    chapter: () => live.current.label,
+  });
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
       if (!loaded) return;
@@ -263,17 +270,15 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
       } else if (m.t === 'speech') {
         speechWaiter.current?.(typeof m.text === 'string' ? m.text : '');
         speechWaiter.current = null;
-      } else if (m.t === 'select' && typeof m.q === 'string' && m.q) {
-        const page = pageAt(loaded, index, live.current.place.position.ratio);
-        const context = typeof m.c === 'string' ? m.c : undefined;
-        onSelect?.({ quote: m.q, context, page, chapter: live.current.label });
+      } else if (m.t === 'sel') {
+        selection.onSel(m);
       } else if (m.t === 'word' && typeof m.q === 'string' && m.q) {
         onWord?.(m.q, typeof m.c === 'string' ? m.c : undefined);
       } else if (m.t === 'highlight' && m.q) {
         onHighlight?.(m.q, pageAt(loaded, index, live.current.place.position.ratio), live.current.label);
       }
     },
-    [loaded, onHighlight, onWord, onSelect, onChrome, onFootnote, onPage, onReferenceReturn, back, open],
+    [loaded, selection.onSel, onHighlight, onWord, onChrome, onFootnote, onPage, onReferenceReturn, back, open],
   );
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
@@ -290,6 +295,8 @@ export function EpubEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin
         source={source}
         originWhitelist={['*']}
         onMessage={onMessage}
+        menuItems={selection.menuItems}
+        onCustomMenuSelection={selection.onCustomMenuSelection}
         javaScriptEnabled
         domStorageEnabled={false}
         allowFileAccess={false}

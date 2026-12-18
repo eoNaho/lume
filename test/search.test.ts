@@ -68,7 +68,7 @@ test('o HTML do EPUB monta uma ponte válida para abrir a passagem', () => {
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.doesNotThrow(() => new Function(scripts[1][1]));
   assert.match(scripts[1][1], /window\.__focusMatch/);
-  assert.match(scripts[1][1], /t:'select'/);
+  assert.match(scripts[1][1], /t:'sel'/);
   assert.match(scripts[1][1], /t:'chrome'/);
 });
 

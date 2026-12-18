@@ -150,6 +150,7 @@ export const readerEn: LocaleDict = {
   'reader.selection.define': 'Define in dictionary',
   'reader.selection.find': 'Search in book',
   'reader.selection.highlight': 'Highlight',
+  'reader.selection.more': 'More',
   'reader.selection.copy': 'Copy',
   'reader.selection.copied': 'Copied.',
   'reader.selection.send': 'Send',

@@ -150,6 +150,7 @@ export const readerPt = {
   'reader.selection.define': 'Definir no dicionário',
   'reader.selection.find': 'Procurar no livro',
   'reader.selection.highlight': 'Grifar',
+  'reader.selection.more': 'Mais',
   'reader.selection.copy': 'Copiar',
   'reader.selection.copied': 'Copiado.',
   'reader.selection.send': 'Enviar',

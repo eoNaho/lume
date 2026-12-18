@@ -25,6 +25,9 @@ export interface AppWebViewProps {
   onShouldStartLoadWithRequest?: (req: { url: string }) => boolean;
   overScrollMode?: 'always' | 'content' | 'never';
   showsVerticalScrollIndicator?: boolean;
+  /** Itens extras na barra nativa de seleção de texto (Android e iOS). */
+  menuItems?: { key: string; label: string }[];
+  onCustomMenuSelection?: (e: { nativeEvent: { key: string; label: string; selectedText: string } }) => void;
   style?: object;
   containerStyle?: object;
 }

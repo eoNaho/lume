@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewHandle, type WebViewMessageEvent } from '@/ui/WebView';
 import { useT } from '@/core/i18n';
+import { useNativeSelection } from './nativeSelection';
 import type { ReaderEngineProps } from '@/core/module';
 import { events } from '@/core/events';
 import { buildDocument, openPassageScript, syncHighlightsScript } from '@/data/books/epubRender';
@@ -113,6 +114,7 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
     if (live.current.ready) web.current?.injectJavaScript(syncHighlightsScript(documentId.current, highlights, highlightColors));
   }, [highlights, highlightColors]);
 
+  const selection = useNativeSelection({ onSelect, onHighlight, page: () => pageAt(live.current.ratio) });
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
       let m: { t: string; v: number; p?: { ratio: number }; q?: string; c?: string; text?: string; rebase?: boolean };
@@ -136,8 +138,8 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
         onPage(pageAt(m.p.ratio), live.current.pages, { rebase: live.current.rebase || m.rebase === true });
         live.current.rebase = false;
       } else if (m.t === 'chrome') onChrome?.();
-      else if (m.t === 'select' && m.q) {
-        onSelect?.({ quote: m.q, context: m.c, page: pageAt(live.current.ratio) });
+      else if (m.t === 'sel') {
+        selection.onSel(m);
       } else if (m.t === 'highlight' && m.q) {
         onHighlight?.(m.q, pageAt(live.current.ratio));
       } else if (m.t === 'word' && m.q) onWord?.(m.q, m.c);
@@ -147,7 +149,7 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onPage, onHighlight, onWord, onSelect, onChrome],
+    [onPage, onHighlight, onWord, selection.onSel, onChrome],
   );
 
   const source = useMemo(() => (document ? { html: document.html, baseUrl: 'about:blank' } : null), [document]);
@@ -164,6 +166,8 @@ export function TxtEngine({ book, fontFamily, fontSize, lineSpacing, pageMargin,
         source={source}
         originWhitelist={['*']}
         onMessage={onMessage}
+        menuItems={selection.menuItems}
+        onCustomMenuSelection={selection.onCustomMenuSelection}
         javaScriptEnabled
         domStorageEnabled={false}
         allowFileAccess={false}
