@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useTheme } from '@/theme/useTheme';
@@ -17,17 +17,25 @@ interface Props {
 /** Chave de duas ou mais opções com a pílula deslizando, em vez de trocar de repente. */
 export function Segmented({ options, index, onChange, width }: Props) {
   const { c, accent } = useTheme();
-  const [measured, setMeasured] = useState(width ?? 0);
-  const track = width ?? measured;
-  const slot = options.length && track ? (track - 8) / options.length : 0;
-  const x = useSharedValue(index * slot);
+  const count = Math.max(1, options.length);
+  // Largura e posição vivem em valores compartilhados: a pílula nunca depende de re-render para saber onde fica,
+  // então a primeira medição não "desliza" do zero e a largura não dessincroniza do deslocamento.
+  const trackW = useSharedValue(width ?? 0);
+  const pos = useSharedValue(index);
   useEffect(() => {
-    x.value = withSpring(index * slot, { damping: 20, stiffness: 260 });
-  }, [index, slot, x]);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+    if (width) trackW.value = width;
+  }, [width, trackW]);
+  useEffect(() => {
+    // Sem sobrepasso: com mola solta a pílula passava do ponto e voltava, parecendo balançar.
+    pos.value = withSpring(index, { damping: 28, stiffness: 320, mass: 0.8, overshootClamping: true });
+  }, [index, pos]);
+  const thumb = useAnimatedStyle(() => {
+    const slot = Math.max(0, (trackW.value - 8) / count);
+    return { width: slot, opacity: slot > 0 ? 1 : 0, transform: [{ translateX: pos.value * slot }] };
+  });
   const onLayout = (e: LayoutChangeEvent) => {
     if (width) return;
-    setMeasured(e.nativeEvent.layout.width);
+    trackW.value = e.nativeEvent.layout.width;
   };
   return (
     <View
@@ -35,11 +43,10 @@ export function Segmented({ options, index, onChange, width }: Props) {
       onLayout={onLayout}
       style={{ width: width ?? '100%', minHeight: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, padding: 4, flexDirection: 'row' }}
     >
-      {slot > 0 ? (
-        <Animated.View
-          style={[{ position: 'absolute', top: 4, left: 4, width: slot, height: 36, borderRadius: 18, backgroundColor: accent }, thumb]}
-        />
-      ) : null}
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', top: 4, left: 4, height: 36, borderRadius: 18, backgroundColor: accent }, thumb]}
+      />
       {options.map((o, i) => (
         <PressableScale
           key={o}
